@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   expiryFromDays,
+  legacyTokenRow,
+  legacyTokenScopes,
   sortBySubdomain,
   tokenAccessLabel,
   tokenExpiryLabel,
@@ -61,5 +63,20 @@ describe('api token labels', () => {
     expect(tokenExpiryLabel('2026-11-01 00:00:00.000Z', now)).toBe('Expired 2026-11-01')
     expect(tokenLastUsedLabel('')).toBe('Never used')
     expect(tokenLastUsedLabel('2026-11-05 10:00:00.000Z')).toBe('Last used 2026-11-05')
+  })
+
+  it('maps legacy ph_pat_ tokens onto the instance scopes', () => {
+    expect(legacyTokenScopes({ scopes: ['read', 'write'], all_instances: true, instances: [] })).toEqual(['instances'])
+    expect(legacyTokenScopes({ scopes: ['read'], all_instances: false, instances: ['a', 'b'] })).toEqual([
+      'instances:read=a',
+      'instances:read=b',
+    ])
+    const byId = { a: { subdomain: 'alpha' } } as any
+    const base = { id: 'x', label: 'ci', hint: 'abcd', expires: '', last_used: '' }
+    const row = legacyTokenRow({ ...base, scopes: ['write'], all_instances: false, instances: ['a'] }, byId)
+    expect(row).toMatchObject({ legacy: true, name: 'ci', display: 'ph_pat_…abcd', access: 'Deploy + read' })
+    expect(row.scope).toBe('alpha')
+    const orphan = legacyTokenRow({ ...base, scopes: ['read'], all_instances: false, instances: [] }, byId)
+    expect(orphan).toMatchObject({ access: 'Read only', scope: 'No instances' })
   })
 })

@@ -4,17 +4,19 @@
   import FeatureTab from '$components/FeatureTab.svelte'
   import {
     API_TOKENS_PATH,
-    tokenAccessLabel,
-    tokenExpiryLabel,
-    tokenLastUsedLabel,
-    tokenScopeLabel,
+    apiTokenRow,
+    legacyTokenRow,
     type ApiToken,
+    type LegacyToken,
+    type TokenRow,
   } from '$lib/tokens/apiTokenLabels'
+  import { API_TOKEN_COLLECTION } from '@pockethost/server/common'
   import { client } from '$src/pocketbase-client'
   import { globalInstancesStore } from '$util/stores'
   import { onMount } from 'svelte'
 
   let tokens: ApiToken[] = []
+  let legacyTokens: LegacyToken[] = []
   let loading = true
   let errorMessage = ''
   let successMessage = ''
@@ -26,8 +28,17 @@
     loading = true
     errorMessage = ''
     try {
-      const res = await client().client.send<{ items: ApiToken[] }>(API_TOKENS_PATH, { method: 'GET' })
+      const pb = client().client
+      const [res, legacy] = await Promise.all([
+        pb.send<{ items: ApiToken[] }>(API_TOKENS_PATH, { method: 'GET' }),
+        // Old ph_pat_ tokens not used since they moved to API tokens. The collection goes once they're all gone.
+        pb
+          .collection(API_TOKEN_COLLECTION)
+          .getFullList<LegacyToken>({ sort: '-created', requestKey: null })
+          .catch(() => [] as LegacyToken[]),
+      ])
       tokens = res.items
+      legacyTokens = legacy
     } catch (error) {
       errorMessage = `${error}`
     } finally {
@@ -46,10 +57,21 @@
     await loadTokens()
   }
 
-  const revoke = async (id: string) => {
+  let rows: TokenRow[] = []
+  $: rows = [
+    ...tokens.map((t) => apiTokenRow(t, $globalInstancesStore)),
+    ...legacyTokens.map((t) => legacyTokenRow(t, $globalInstancesStore)),
+  ]
+  $: hasLegacy = legacyTokens.length > 0
+
+  const revoke = async (row: TokenRow) => {
     errorMessage = ''
     try {
-      await client().client.send(`${API_TOKENS_PATH}/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      if (row.legacy) {
+        await client().client.collection(API_TOKEN_COLLECTION).delete(row.id)
+      } else {
+        await client().client.send(`${API_TOKENS_PATH}/${encodeURIComponent(row.id)}`, { method: 'DELETE' })
+      }
       successMessage = 'Token revoked.'
       confirmRevokeId = ''
       await loadTokens()
@@ -69,7 +91,7 @@
   </svelte:fragment>
 
   <svelte:fragment slot="cta">
-    {#if !loading && tokens.length === 0 && !created}
+    {#if !loading && rows.length === 0 && !created}
       <wa-callout variant="neutral" class="wa-callout-padded wa-callout-subtle-border">
         <wa-icon slot="icon" name="key"></wa-icon>
         No tokens yet. Create one to deploy from GitHub Actions or another CI.
@@ -97,9 +119,16 @@
       <wa-icon name="spinner" class="animate-spin"></wa-icon>
       <span>Loading tokens…</span>
     </div>
-  {:else if tokens.length > 0}
+  {:else if rows.length > 0}
+    {#if hasLegacy}
+      <wa-callout variant="warning" class="wa-callout-padded wa-callout-subtle-border mb-4">
+        <wa-icon slot="icon" name="clock-rotate-left"></wa-icon>
+        Tokens marked Legacy start with <code>ph_pat_</code> and were made for the old npm CLI. They still work, and each
+        one becomes a regular API token the next time it's used. Revoke any you no longer need.
+      </wa-callout>
+    {/if}
     <div class="mb-8 space-y-3">
-      {#each tokens as token (token.id)}
+      {#each rows as token (token.id)}
         <div
           class="group flex flex-col sm:flex-row sm:items-center gap-4 rounded-xl border border-white/10 bg-white/[0.03] p-4 md:p-5 hover:border-white/20 transition-colors"
         >
@@ -112,16 +141,19 @@
           <div class="flex-1 min-w-0">
             <div class="flex flex-wrap items-center gap-2 mb-1">
               <span class="font-semibold text-white">{token.name}</span>
-              <wa-badge variant="neutral" pill>{tokenAccessLabel(token)}</wa-badge>
-              <wa-badge variant="neutral" pill>{tokenScopeLabel(token, $globalInstancesStore)}</wa-badge>
+              {#if token.legacy}
+                <wa-badge variant="warning" pill>Legacy</wa-badge>
+              {/if}
+              <wa-badge variant="neutral" pill>{token.access}</wa-badge>
+              <wa-badge variant="neutral" pill>{token.scope}</wa-badge>
             </div>
             <p class="font-mono text-xs text-white/45 truncate">
-              {token.prefix}… · {tokenLastUsedLabel(token.lastUsed)} · {tokenExpiryLabel(token.expires)}
+              {token.display} · {token.lastUsed} · {token.expires}
             </p>
           </div>
           {#if confirmRevokeId === token.id}
             <div class="flex shrink-0 gap-2">
-              <wa-button variant="danger" size="s" onclick={() => revoke(token.id)}>Revoke</wa-button>
+              <wa-button variant="danger" size="s" onclick={() => revoke(token)}>Revoke</wa-button>
               <wa-button variant="neutral" size="s" appearance="plain" onclick={() => (confirmRevokeId = '')}>
                 Cancel
               </wa-button>
