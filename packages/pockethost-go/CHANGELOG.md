@@ -33,6 +33,10 @@ the two version numbers don't match.
 
 - `pockethost --version` and `-v` print the version without reading `pocketone.yaml` or its `.env`, so they work on an edge from any shell. They used to fail with "not set in the .env or the environment" unless the edge's env file was passed.
 
+### PocketOne
+
+- Built on PocketOne main at [`1b1287a43`](https://github.com/pocketonehq/pocketone/commit/1b1287a43) (PocketBase v0.42.3): `--version` and `-v` answer before the config is read, and a jsvm `Do` that times out while the VM closes no longer panics.
+
 ## v5.0.0-alpha.12 (2026-11-27)
 
 ### Fixed
