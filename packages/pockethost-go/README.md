@@ -15,6 +15,7 @@ this, plus PocketHost's server commands, which most users never run (`docker` re
 | `pockethost docker seed --config pocketone.yaml --env-file .env` | downloads the releases the mothership lists that this docker edge doesn't have yet |
 | `pockethost mothership serve\|migrate\|superuser\|version\|hooks export` | the mothership (hooks, migrations and admin add-on embedded) |
 | `pockethost mothership versions list\|update [minor ...]` | the PocketBase/PocketOne versions PocketHost supports (see Versions) |
+| `pockethost --version` (or `-v`) | prints this release and the PocketOne and PocketBase it's built on; reads no config, so it works on an edge from any shell |
 
 This package adds what PocketHost needs to run a business on PocketOne, as Go code that **imports** PocketOne (not a
 fork). The Node packages next to it retire as this binary replaces them. When a feature here needs a new hook in
