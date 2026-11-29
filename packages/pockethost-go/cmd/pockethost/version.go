@@ -16,7 +16,7 @@ var Version = "dev"
 // PocketOne is built on (v0.42.2 since PocketOne v0.0.1-alpha.6) and replaces it with PocketOne.
 const upstreamModule = "ganigeorgiev.com/pocketbase/pocketbase"
 
-// versionString is what `pockethost version` and `pockethost --version` print:
+// versionString is what `pockethost --version` prints:
 // "5.0.0-alpha.1 (PocketOne 0.0.1-alpha.2, PocketBase 0.41.1)". PocketOne's version is the release a release build
 // stamps in, else the pinned commit ("0.0.2-dev+4700768d").
 func versionString() string {
