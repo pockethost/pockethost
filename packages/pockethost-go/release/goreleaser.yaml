@@ -23,7 +23,7 @@ builds:
       - -trimpath
     ldflags:
       # this release, and the PocketOne release go.mod pins (empty when the pin is a commit between releases; then
-      # `pockethost version` names the commit)
+      # `pockethost --version` names the commit)
       - -s -w -X main.Version={{ .Version }} -X ganigeorgiev.com/pocketbase/pocketbase.Version={{ .Env.POCKETONE_VERSION }}
     env:
       - CGO_ENABLED=0
@@ -164,7 +164,7 @@ brews:
     install: |
       bin.install "pockethost"
     test: |
-      system "#{bin}/pockethost", "version"
+      system "#{bin}/pockethost", "--version"
 
 # The Scoop manifest in pockethost/scoop-bucket (Windows), pushed like the formula above, so it also points at a draft
 # until the release is published.

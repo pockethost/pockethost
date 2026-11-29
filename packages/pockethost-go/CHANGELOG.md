@@ -25,6 +25,14 @@ the two version numbers don't match.
 
 ## Unreleased
 
+### Upgrading
+
+- `pockethost version` is gone: use `pockethost --version` (or `-v`). Scripts that call `pockethost version` must switch.
+
+### Fixed
+
+- `pockethost --version` and `-v` print the version without reading `pocketone.yaml` or its `.env`, so they work on an edge from any shell. They used to fail with "not set in the .env or the environment" unless the edge's env file was passed.
+
 ## v5.0.0-alpha.12 (2026-11-27)
 
 ### Fixed

@@ -157,7 +157,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o pockethost ./cmd/poc
 ## Releases
 
 `pockethost` has its own versions, starting at `v5.0.0-alpha.1` (above the npm `pockethost` CLI's 4.x, which it will
-replace). `pockethost version` prints this release and the PocketOne and PocketBase versions it's built on. Every
+replace). `pockethost --version` prints this release and the PocketOne and PocketBase versions it's built on. Every
 PocketOne release is followed by a PocketHost release that pins it, and PocketHost can release in between.
 
 - [CHANGELOG.md](CHANGELOG.md): a line under `## Unreleased` for every user-visible change; its top says how to cut a

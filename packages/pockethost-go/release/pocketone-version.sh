@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prints the PocketOne release tag (v0.0.1-alpha.2) that go.mod pins, or nothing when the pin is a commit between
-# releases. release.sh stamps it into the binary, so `pockethost version` names the release instead of a commit.
+# releases. release.sh stamps it into the binary, so `pockethost --version` names the release instead of a commit.
 set -euo pipefail
 
 gomod="$(dirname "$0")/../go.mod"

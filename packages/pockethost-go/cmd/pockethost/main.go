@@ -5,7 +5,7 @@
 //	pockethost edge serve [--config pocketone.yaml] [--env-file .env]
 //	pockethost docker seed|update [--config pocketone.yaml] [--env-file .env]   (replaces PocketOne's docker command)
 //	pockethost mothership serve|migrate|superuser|version|hooks export|versions ...   (mothership.go)
-//	pockethost version   (also --version, -v: this release, and the PocketOne and PocketBase it's built on)
+//	pockethost --version   (or -v: this release, and the PocketOne and PocketBase it's built on; reads no config)
 //
 // An edge runs from pocketone.yaml: a runtime provider (pocker or docker), the firewall, and the `pockethost` section
 // (this edge, the mothership login); instances come from PocketHost's mothership, looked up as requests name them, the edge heartbeats and
@@ -44,12 +44,6 @@ func main() {
 				dockerCmd),
 			serverCommand("mothership", "Runs PocketHost's mothership (operators): mothership serve|migrate|superuser|version|hooks export|versions",
 				func(args []string) error { mothership(args); return nil }),
-			{
-				Use:   "version",
-				Short: "Prints this release, and the PocketOne and PocketBase it's built on",
-				Args:  cobra.NoArgs,
-				Run:   func(*cobra.Command, []string) { fmt.Println(versionString()) },
-			},
 		},
 	})
 }
