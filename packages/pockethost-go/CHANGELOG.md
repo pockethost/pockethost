@@ -35,6 +35,7 @@ the two version numbers don't match.
 
 ### PocketOne
 
+- Built on PocketOne main at [`f43534c45`](https://github.com/pocketonehq/pocketone/commit/f43534c45) (PocketBase v0.42.3): the mothership's watch server stops and waits for its resolves on terminate, so stopping the mothership no longer panics.
 - Built on PocketOne main at [`1b1287a43`](https://github.com/pocketonehq/pocketone/commit/1b1287a43) (PocketBase v0.42.3): `--version` and `-v` answer before the config is read, and a jsvm `Do` that times out while the VM closes no longer panics.
 
 ## v5.0.0-alpha.12 (2026-11-27)
