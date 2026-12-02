@@ -1,4 +1,3 @@
-import { refreshAndBroadcastLivePlatformStats } from '../../adminPlugins/platformStats'
 import { resetInstancesIdle } from '../../instance/bootstrap/resetInstancesIdle'
 import { applyLiveInstances } from '../lib/applyLiveInstances'
 
@@ -11,11 +10,8 @@ export const HandleMirrorSync = (e: core.RequestEvent) => {
   }
 
   const liveInstances = Array.isArray(body.instances) ? body.instances : []
+  // these writes skip record hooks; the live add-on's counts catch up on their per-minute recount (Go)
   const updated = applyLiveInstances($app, liveInstances)
-
-  if (body.resetIdle || updated > 0) {
-    refreshAndBroadcastLivePlatformStats()
-  }
 
   return e.json(200, { updated })
 }
