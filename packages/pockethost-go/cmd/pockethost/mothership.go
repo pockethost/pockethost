@@ -153,6 +153,7 @@ func mothership(args []string) {
 			registerSignupRoutes(e)     // GET/POST /api/signup
 			registerDownloadRoutes(e)   // signed archive and backup links under /_ph/
 			registerCloudflareRoutes(e) // custom hostname register, sweep, daily sweep cron
+			registerInstanceRoutes(e)   // the dashboard's instance create, update, duplicate, delete
 			live.serve(e)               // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
 			// the mothership keeps its own versions list (pocketbase_versions); nothing else writes it
 			scheduleVersions(e.App)

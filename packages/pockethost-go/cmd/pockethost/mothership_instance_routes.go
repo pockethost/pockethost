@@ -1,0 +1,599 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+
+	"ganigeorgiev.com/pocketbase/dbx"
+	"ganigeorgiev.com/pocketbase/pocketbase/apis"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+)
+
+// registerInstanceRoutes is the dashboard's instance endpoints, for the signed-in user who owns the instance:
+// POST /api/instance (create, placed on the least busy healthy edge in the chosen region), PUT /api/instance/{id}
+// (update; `secretsPatch` changes one secret without sending the rest), POST /api/instance/{id}/duplicate and
+// DELETE /api/instance/{id}. The instances record rules (versions, custom domains, ...) still run on every save.
+func registerInstanceRoutes(e *core.ServeEvent) {
+	e.Router.POST("/api/instance", handleInstanceCreate)
+	e.Router.PUT("/api/instance/{id}", handleInstanceUpdate)
+	e.Router.POST("/api/instance/{id}/duplicate", handleInstanceDuplicate)
+	e.Router.DELETE("/api/instance/{id}", handleInstanceDelete)
+}
+
+// instanceCaller is the signed-in user's id, or a 401.
+func instanceCaller(re *core.RequestEvent) (string, error) {
+	if re.Auth == nil {
+		return "", apis.NewUnauthorizedError("Sign in to the dashboard.", nil)
+	}
+	return re.Auth.Id, nil
+}
+
+// ownedInstance loads an instance the caller owns. Missing and not owned look the same.
+func ownedInstance(app core.App, uid, id string) (*core.Record, error) {
+	rec, err := app.FindRecordById("instances", id)
+	if err == nil {
+		if owner, _ := instanceOwner(app, rec.Id); owner == uid {
+			return rec, nil
+		}
+	}
+	return nil, apis.NewNotFoundError("Instance not found, or you cannot access it.", nil)
+}
+
+var secretKeyRe = regexp.MustCompile(`^[A-Z][A-Z0-9_]*$`)
+
+func instanceNameError(name string) string {
+	if instanceNameRe.MatchString(name) {
+		return ""
+	}
+	return "Instance name must begin with a letter, be between 3-40 characters, and can only contain a-z, 0-9, and hyphen (-)."
+}
+
+// checkNewInstanceName is the name rules for a new or renamed instance.
+func checkNewInstanceName(app core.App, name string) error {
+	if msg := instanceNameError(name); msg != "" {
+		return apis.NewBadRequestError(msg, nil)
+	}
+	if !instanceNameFree(app, name) {
+		return apis.NewBadRequestError("Instance name "+name+" is not available.", nil)
+	}
+	return nil
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// create
+
+const defaultRegion = "sfo"
+
+var regionNameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{1,31}$`)
+
+func handleInstanceCreate(re *core.RequestEvent) error {
+	uid, err := instanceCaller(re)
+	if err != nil {
+		return err
+	}
+	var body struct {
+		Subdomain string  `json:"subdomain"`
+		Version   *string `json:"version"`
+		Region    string  `json:"region"`
+	}
+	if err := re.BindBody(&body); err != nil {
+		return apis.NewBadRequestError("Invalid body.", err)
+	}
+	version := ""
+	if body.Version != nil {
+		version = *body.Version
+	} else if vs := selectableVersions(re.App); len(vs) > 0 {
+		version = vs[0]
+	}
+	region := strings.TrimSpace(body.Region)
+	if region == "" {
+		region = defaultRegion
+	}
+	if body.Subdomain == "" {
+		return apis.NewBadRequestError("Subdomain is required when creating an instance.", nil)
+	}
+	if err := checkNewInstanceName(re.App, body.Subdomain); err != nil {
+		return err
+	}
+	if err := checkCanCreateInstance(re.App, uid); err != nil {
+		return err
+	}
+
+	// the customer picks the region; the mothership picks the edge inside it
+	unknown := apis.NewBadRequestError("Unknown region "+region+".", nil)
+	if !regionNameRe.MatchString(region) {
+		return unknown
+	}
+	if _, err := re.App.FindRecordById("regions", region); err != nil {
+		return unknown
+	}
+	edgeRecs, err := re.App.FindRecordsByFilter("edges", "region = {:region}", "", 0, 0, dbx.Params{"region": region})
+	if err != nil {
+		return err
+	}
+	if len(edgeRecs) == 0 {
+		return unknown
+	}
+	edges := make([]placementEdge, 0, len(edgeRecs))
+	counts := map[string]int64{}
+	for _, r := range edgeRecs {
+		edges = append(edges, placementEdge{ID: r.Id, Region: r.GetString("region"), Status: r.GetString("status"), LastSeen: r.GetDateTime("last_seen").Time()})
+		if counts[r.Id], err = re.App.CountRecords("instances", dbx.HashExp{"edge": r.Id}); err != nil {
+			return err
+		}
+	}
+	edge := pickEdgeForRegion(edges, counts, region, time.Now())
+	if edge == nil {
+		return apis.NewBadRequestError("The "+region+" region is temporarily unavailable. Please try again in a minute.", nil)
+	}
+
+	col, err := re.App.FindCollectionByNameOrId("instances")
+	if err != nil {
+		return err
+	}
+	rec := core.NewRecord(col)
+	rec.Set("subdomain", body.Subdomain)
+	rec.Set("power", true)
+	rec.Set("status", "idle")
+	rec.Set("version", version)
+	rec.Set("edge", edge.ID)
+	rec.Set("dev", true)
+	rec.Set("autoVacuum", true)
+	if err := re.App.RunInTransaction(func(tx core.App) error {
+		if err := tx.Save(rec); err != nil {
+			return err
+		}
+		return addInstanceOwner(tx, rec.Id, uid, true)
+	}); err != nil {
+		return err
+	}
+	return re.JSON(http.StatusOK, map[string]any{"instance": rec})
+}
+
+// edgeHealthyWindow is how long an edge may go without a heartbeat before it takes no new instances.
+const edgeHealthyWindow = 30 * time.Second
+
+type placementEdge struct {
+	ID, Region, Status string
+	LastSeen           time.Time
+}
+
+func (e placementEdge) healthyAt(now time.Time) bool {
+	return e.Status != "offline" && !e.LastSeen.IsZero() && now.Sub(e.LastSeen) <= edgeHealthyWindow
+}
+
+// pickEdgeForRegion is the healthy edge in region with the fewest instances (ties by id), or nil when none is healthy.
+func pickEdgeForRegion(edges []placementEdge, counts map[string]int64, region string, now time.Time) *placementEdge {
+	var ok []placementEdge
+	for _, e := range edges {
+		if e.Region == region && e.healthyAt(now) {
+			ok = append(ok, e)
+		}
+	}
+	if len(ok) == 0 {
+		return nil
+	}
+	sort.Slice(ok, func(i, j int) bool {
+		if counts[ok[i].ID] != counts[ok[j].ID] {
+			return counts[ok[i].ID] < counts[ok[j].ID]
+		}
+		return ok[i].ID < ok[j].ID
+	})
+	return &ok[0]
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// update
+
+type instanceUpdateFields struct {
+	Subdomain    *string            `json:"subdomain"`
+	Power        *bool              `json:"power"`
+	Version      *string            `json:"version"`
+	Secrets      map[string]string  `json:"secrets"`
+	SecretsPatch map[string]*string `json:"secretsPatch"`
+	Webhooks     json.RawMessage    `json:"webhooks"`
+	SyncAdmin    *bool              `json:"syncAdmin"`
+	AutoVacuum   *bool              `json:"autoVacuum"`
+	Dev          *bool              `json:"dev"`
+	Cname        *string            `json:"cname"`
+}
+
+func handleInstanceUpdate(re *core.RequestEvent) error {
+	uid, err := instanceCaller(re)
+	if err != nil {
+		return err
+	}
+	var body struct {
+		Fields instanceUpdateFields `json:"fields"`
+	}
+	if err := re.BindBody(&body); err != nil {
+		return apis.NewBadRequestError("Invalid body.", err)
+	}
+	f := body.Fields
+	rec, err := ownedInstance(re.App, uid, re.Request.PathValue("id"))
+	if err != nil {
+		return err
+	}
+
+	secrets := f.Secrets
+	if f.SecretsPatch != nil {
+		if f.Secrets != nil {
+			return apis.NewBadRequestError("Send either secrets or secretsPatch, not both.", nil)
+		}
+		current := map[string]string{}
+		_ = json.Unmarshal([]byte(rec.GetString("secrets")), &current)
+		secrets = applySecretsPatch(current, f.SecretsPatch)
+	}
+	if secrets != nil {
+		if bad := invalidSecretKey(secrets); bad != "" {
+			return apis.NewBadRequestError("Invalid secret name "+bad+": use A-Z, 0-9 and _, starting with a letter.", nil)
+		}
+	}
+
+	renaming := f.Subdomain != nil && *f.Subdomain != rec.GetString("subdomain")
+	if renaming {
+		if err := checkNewInstanceName(re.App, *f.Subdomain); err != nil {
+			return err
+		}
+	}
+
+	// Hostnames are case-insensitive: stored lowercase. Saving a domain registers it with Cloudflare even when it's
+	// unchanged, so saving again re-adds one the daily sweep removed; a working entry is left alone.
+	oldCname := strings.TrimSpace(rec.GetString("cname"))
+	var newCname *string
+	if f.Cname != nil {
+		c := strings.ToLower(strings.TrimSpace(*f.Cname))
+		newCname = &c
+	}
+	cnameChanged := newCname != nil && *newCname != oldCname
+	if newCname != nil && *newCname != "" {
+		if err := cloudflareFromEnv().ensure(*newCname); err != nil {
+			re.App.Logger().Error("instance: register custom hostname", "instance", rec.Id, "cname", *newCname, "error", err)
+		}
+	}
+
+	_, syncLogin := instanceOwner(re.App, rec.Id)
+	syncLoginChanging := f.SyncAdmin != nil && *f.SyncAdmin != syncLogin
+	advanced := renaming ||
+		(f.Version != nil && *f.Version != rec.GetString("version")) ||
+		syncLoginChanging ||
+		(f.AutoVacuum != nil && *f.AutoVacuum != rec.GetBool("autoVacuum")) ||
+		(f.Dev != nil && *f.Dev != rec.GetBool("dev")) ||
+		cnameChanged
+	if advanced && (rec.GetBool("power") || strings.ToLower(rec.GetString("status")) != "idle") {
+		return apis.NewBadRequestError("Instance must be powered off first.", nil)
+	}
+
+	// powering on counts against the plan; re-saving an instance that is already on never fails
+	if f.Power != nil && *f.Power && !rec.GetBool("power") {
+		if msg := duplicatePowerOnError(rec.GetString("duplicateStatus"), rec.GetString("duplicateError")); msg != "" {
+			return apis.NewBadRequestError(msg, nil)
+		}
+		if err := checkCanPowerOn(re.App, uid, rec.Id); err != nil {
+			return err
+		}
+	}
+
+	if f.Subdomain != nil {
+		rec.Set("subdomain", *f.Subdomain)
+	}
+	if f.Version != nil {
+		rec.Set("version", *f.Version)
+	}
+	if f.Power != nil {
+		rec.Set("power", *f.Power)
+	}
+	if secrets != nil {
+		rec.Set("secrets", secrets)
+	}
+	if len(f.Webhooks) > 0 && string(f.Webhooks) != "null" {
+		rec.Set("webhooks", f.Webhooks)
+	}
+	if f.AutoVacuum != nil {
+		rec.Set("autoVacuum", *f.AutoVacuum)
+	}
+	if f.Dev != nil {
+		rec.Set("dev", *f.Dev)
+	}
+	if newCname != nil {
+		rec.Set("cname", *newCname)
+	}
+	if err := re.App.RunInTransaction(func(tx core.App) error {
+		if err := tx.Save(rec); err != nil {
+			return err
+		}
+		if syncLoginChanging {
+			return setSyncLogin(tx, rec.Id, *f.SyncAdmin)
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+	return re.JSON(http.StatusOK, map[string]any{"status": "ok"})
+}
+
+// applySecretsPatch applies { KEY: value | null } to a secrets map (null removes the key).
+func applySecretsPatch(current map[string]string, patch map[string]*string) map[string]string {
+	next := make(map[string]string, len(current))
+	for k, v := range current {
+		next[k] = v
+	}
+	for k, v := range patch {
+		if v == nil {
+			delete(next, k)
+		} else {
+			next[k] = *v
+		}
+	}
+	return next
+}
+
+// invalidSecretKey is the first key (in sorted order) that isn't A-Z, 0-9 and _ starting with a letter, or "".
+func invalidSecretKey(secrets map[string]string) string {
+	keys := make([]string, 0, len(secrets))
+	for k := range secrets {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if !secretKeyRe.MatchString(k) {
+			return k
+		}
+	}
+	return ""
+}
+
+// setSyncLogin turns the owner's login sync into the instance on or off.
+func setSyncLogin(app core.App, instanceID string, on bool) error {
+	row, err := app.FindFirstRecordByFilter("instance_owners", "instance = {:id}", dbx.Params{"id": instanceID})
+	if err != nil {
+		return apis.NewBadRequestError("This instance has no owner.", nil)
+	}
+	row.Set("sync_login", on)
+	return app.Save(row)
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// duplicate
+
+// handleInstanceDuplicate makes a powered-off copy on the source's edge, on the newest selectable version, with the
+// source's settings; the edge then copies the files (duplicateStatus copying -> ready or failed). The source must be
+// off, so the copy is consistent and its hooks never run in two places.
+func handleInstanceDuplicate(re *core.RequestEvent) error {
+	uid, err := instanceCaller(re)
+	if err != nil {
+		return err
+	}
+	src, err := ownedInstance(re.App, uid, re.Request.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	var body struct {
+		Subdomain string `json:"subdomain"`
+	}
+	if err := re.BindBody(&body); err != nil {
+		return apis.NewBadRequestError("Invalid body.", err)
+	}
+	name := strings.ToLower(strings.TrimSpace(body.Subdomain))
+
+	if msg := duplicateSourceError(src.GetBool("power"), src.GetString("status"), src.GetString("suspension"),
+		src.GetString("duplicateStatus"), src.GetString("edge")); msg != "" {
+		return apis.NewBadRequestError(msg, nil)
+	}
+	if name == "" {
+		return apis.NewBadRequestError("Choose a name for the copy.", nil)
+	}
+	if err := checkNewInstanceName(re.App, name); err != nil {
+		return err
+	}
+	if err := checkCanCreateInstance(re.App, uid); err != nil {
+		return err
+	}
+	vs := selectableVersions(re.App)
+	if len(vs) == 0 {
+		return apis.NewBadRequestError("No PocketBase version is available right now.", nil)
+	}
+
+	col, err := re.App.FindCollectionByNameOrId("instances")
+	if err != nil {
+		return err
+	}
+	rec := core.NewRecord(col)
+	rec.Set("subdomain", name)
+	rec.Set("power", false)
+	rec.Set("status", "idle")
+	rec.Set("version", vs[0])
+	rec.Set("edge", src.GetString("edge")) // the copy reads the source's files from that edge's disk
+	rec.Set("dev", src.GetBool("dev"))
+	rec.Set("autoVacuum", src.GetBool("autoVacuum"))
+	rec.Set("secrets", src.Get("secrets")) // carries PB_ENCRYPTION_KEY, which the copy needs for encrypted settings
+	rec.Set("webhooks", src.Get("webhooks"))
+	rec.Set("firewall", src.Get("firewall"))
+	rec.Set("duplicateOf", src.Id)
+	rec.Set("duplicateStatus", "copying")
+	rec.Set("duplicateError", "")
+	_, syncLogin := instanceOwner(re.App, src.Id)
+	if err := re.App.RunInTransaction(func(tx core.App) error {
+		if err := tx.Save(rec); err != nil {
+			return err
+		}
+		return addInstanceOwner(tx, rec.Id, uid, syncLogin)
+	}); err != nil {
+		return err
+	}
+	re.App.Logger().Info("instance: duplicated", "source", src.Id, "copy", rec.Id, "subdomain", name, "version", vs[0])
+	return re.JSON(http.StatusOK, map[string]any{"instance": rec})
+}
+
+// duplicateSourceError is why the source can't be duplicated now, or "".
+func duplicateSourceError(power bool, status, suspension, duplicateStatus, edge string) string {
+	switch {
+	case suspension != "":
+		return "This instance is suspended, so it can't be duplicated."
+	case power || strings.ToLower(status) != "idle":
+		return "Power this instance off first, so the copy is consistent."
+	case duplicateStatus == "copying":
+		return "This instance is still being copied. Try again when it's ready."
+	case duplicateStatus == "failed":
+		return "This instance's own copy failed, so it can't be duplicated."
+	case edge == "":
+		return "This instance isn't placed on a server yet. Try again in a minute."
+	}
+	return ""
+}
+
+// duplicatePowerOnError is why an instance with this duplicateStatus can't be powered on, or "".
+func duplicatePowerOnError(duplicateStatus, duplicateError string) string {
+	switch duplicateStatus {
+	case "copying":
+		return "This copy is still being made. It can be powered on once it's ready."
+	case "failed":
+		if duplicateError != "" {
+			return "This copy failed: " + duplicateError + ". Delete it and duplicate again."
+		}
+		return "This copy failed. Delete it and duplicate again."
+	}
+	return ""
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// delete
+
+func handleInstanceDelete(re *core.RequestEvent) error {
+	uid, err := instanceCaller(re)
+	if err != nil {
+		return err
+	}
+	rec, err := ownedInstance(re.App, uid, re.Request.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	if strings.ToLower(rec.GetString("status")) != "idle" {
+		return apis.NewBadRequestError("Instance must be shut down first.", nil)
+	}
+	if err := re.App.Delete(rec); err != nil {
+		return err
+	}
+	return re.JSON(http.StatusOK, map[string]any{"status": "ok"})
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// plan limits (same rules and words as packages/server/src/common/instanceLimits.ts, which the dashboard shows)
+
+type limitInstance struct {
+	ID       string
+	Power    bool
+	Archived bool
+}
+
+type allowance struct{ Paid, Bonus int }
+
+func (a allowance) total() int { return a.Paid + a.Bonus }
+
+func plural(n int) string {
+	if n == 1 {
+		return "1 instance"
+	}
+	return fmt.Sprintf("%d instances", n)
+}
+
+// label is "3 instances" or "3 instances (2 paid + 1 bonus)".
+func (a allowance) label() string {
+	if a.Bonus > 0 {
+		return fmt.Sprintf("%s (%d paid + %d bonus)", plural(a.total()), a.Paid, a.Bonus)
+	}
+	return plural(a.total())
+}
+
+// allowanceOf is the user's paid instances plus bonus ones, which count only while at least one is paid.
+func allowanceOf(user *core.Record) allowance {
+	a := allowance{Paid: max(0, user.GetInt("subscription_quantity"))}
+	if a.Paid > 0 {
+		a.Bonus = max(0, user.GetInt("bonus_instances"))
+	}
+	return a
+}
+
+// createLimitError is why the account can't create another instance, or "". Archived instances don't count.
+func createLimitError(owned []limitInstance, a allowance) string {
+	n := 0
+	for _, i := range owned {
+		if !i.Archived {
+			n++
+		}
+	}
+	switch {
+	case n < a.total():
+		return ""
+	case a.total() == 0:
+		return "Your account doesn't include any instances yet. Add an instance to your plan to create one."
+	}
+	return fmt.Sprintf("Your plan includes %s and you have %d. Delete or archive one, or add instances to your plan.", a.label(), n)
+}
+
+// powerOnLimitError is why instanceID can't be powered on, or "". Only the other powered-on instances count.
+func powerOnLimitError(instanceID string, owned []limitInstance, a allowance) string {
+	on := 0
+	for _, i := range owned {
+		if i.Power && !i.Archived && i.ID != instanceID {
+			on++
+		}
+	}
+	switch {
+	case on < a.total():
+		return ""
+	case a.total() == 0:
+		return "Your account doesn't include any instances yet. Add an instance to your plan to run one."
+	}
+	verb := "are"
+	if on == 1 {
+		verb = "is"
+	}
+	return fmt.Sprintf("Your plan includes %s and %d %s already running. Power one off, or add instances to your plan.", a.label(), on, verb)
+}
+
+// limitsOf is the user's allowance and owned instances.
+func limitsOf(app core.App, uid string) ([]limitInstance, allowance, error) {
+	user, err := app.FindRecordById("users", uid)
+	if err != nil {
+		return nil, allowance{}, err
+	}
+	recs, err := app.FindRecordsByFilter("instances", "instance_owners_via_instance.user ?= {:uid}", "", 0, 0, dbx.Params{"uid": uid})
+	if err != nil {
+		return nil, allowance{}, err
+	}
+	owned := make([]limitInstance, len(recs))
+	for i, r := range recs {
+		owned[i] = limitInstance{ID: r.Id, Power: r.GetBool("power"), Archived: strings.HasPrefix(r.GetString("suspension"), archivedSuspensionPrefix)}
+	}
+	return owned, allowanceOf(user), nil
+}
+
+// checkCanCreateInstance is a 402 when the user already owns every instance their plan includes.
+func checkCanCreateInstance(app core.App, uid string) error {
+	owned, a, err := limitsOf(app, uid)
+	if err != nil {
+		return err
+	}
+	if msg := createLimitError(owned, a); msg != "" {
+		return apis.NewApiError(http.StatusPaymentRequired, msg, nil)
+	}
+	return nil
+}
+
+// checkCanPowerOn is a 402 when powering on instanceID would run more instances than the plan includes.
+func checkCanPowerOn(app core.App, uid, instanceID string) error {
+	owned, a, err := limitsOf(app, uid)
+	if err != nil {
+		return err
+	}
+	if msg := powerOnLimitError(instanceID, owned, a); msg != "" {
+		return apis.NewApiError(http.StatusPaymentRequired, msg, nil)
+	}
+	return nil
+}
