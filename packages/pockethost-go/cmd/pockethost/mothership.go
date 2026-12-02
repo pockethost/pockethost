@@ -134,8 +134,21 @@ func mothership(args []string) {
 				e.Router.GET("/{path...}", apis.Static(fstest.MapFS{}, true))
 			}
 			syncOwnerFieldsAtServe(e.App) // before the server listens: the backfill reaches edges through their dump
-			registerMirror(e)             // GET /api/mirror, the edges' dump, in Go
-			live.serve(e)                 // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
+			if err := syncAppURL(e.App); err != nil {
+				return err
+			}
+			if n, err := resetInstancesIdle(e.App); err != nil { // nothing runs until edges report it
+				return err
+			} else {
+				log.Printf("instances: %d reset to idle", n)
+			}
+			if _, err := refreshPublicStats(e.App); err != nil {
+				e.App.Logger().Error("mothership: public stats", "error", err)
+			}
+			registerMirror(e)       // GET /api/mirror, the edges' dump, in Go
+			registerEdgeRoutes(e)   // heartbeat, the edges' instance reports, stale edges, runtime reset
+			registerPublicRoutes(e) // /api/versions, /stats.json, /api/unsubscribe, /api/user/trusted-ips
+			live.serve(e)           // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
 			// the mothership keeps its own versions list (pocketbase_versions); nothing else writes it
 			scheduleVersions(e.App)
 			scheduleUsage(e.App)  // owners' disk use from the edges' instance_stats
