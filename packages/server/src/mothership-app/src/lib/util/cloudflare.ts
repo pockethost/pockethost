@@ -57,20 +57,6 @@ export const createCustomHostname = (hostname: string, log?: Logger) =>
 export const deleteCustomHostnameById = (id: string, log?: Logger) =>
   ok(cfCall(`custom_hostnames/${id}`, 'DELETE', undefined, log))
 
-/** All custom hostnames on the zone. Returns null if any page fails, so callers never act on a partial list. */
-export const listCustomHostnames = (log?: Logger): CustomHostname[] | null => {
-  const all: CustomHostname[] = []
-  for (let page = 1; ; page++) {
-    const res = cfCall(`custom_hostnames?per_page=50&page=${page}`, 'GET', undefined, log)
-    if (!ok(res) || !res!.json?.success) return null
-    const result = (res!.json.result || []) as CustomHostname[]
-    all.push(...result)
-    const totalPages = res!.json.result_info?.total_pages || 1
-    if (page >= totalPages || result.length === 0) break
-  }
-  return all
-}
-
 export const findCustomHostname = (hostname: string, log?: Logger): CustomHostname | null => {
   const res = cfCall(`custom_hostnames?hostname=${encodeURIComponent(hostname)}`, 'GET', undefined, log)
   if (!ok(res)) return null
