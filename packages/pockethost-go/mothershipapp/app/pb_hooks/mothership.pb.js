@@ -15,25 +15,6 @@ onRecordUpdateRequest((e) => {
 }, "_bulkmail_campaigns");
 
 //#endregion
-//#region src/lib/handlers/instance/hooks.ts
-/**
-* Instance endpoints are for the signed-in dashboard user. Each handler authenticates with `resolveInstanceCaller`
-* (instance/lib/instanceCaller.ts).
-*/
-routerAdd("PUT", "/api/instance/{id}", (e) => {
-	return require(`${__hooks}/mothership`).HandleInstanceUpdate(e);
-});
-routerAdd("POST", "/api/instance", (e) => {
-	return require(`${__hooks}/mothership`).HandleInstanceCreate(e);
-});
-routerAdd("POST", "/api/instance/{id}/duplicate", (e) => {
-	return require(`${__hooks}/mothership`).HandleInstanceDuplicate(e);
-});
-routerAdd("DELETE", "/api/instance/{id}", (e) => {
-	return require(`${__hooks}/mothership`).HandleInstanceDelete(e);
-});
-
-//#endregion
 //#region src/lib/handlers/lemon/hooks.ts
 routerAdd("POST", "/api/ls/checkout", (e) => {
 	return require(`${__hooks}/mothership`).HandleLemonSqueezyCheckout(e);
