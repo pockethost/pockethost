@@ -1597,74 +1597,6 @@ const HandleBackupDownload = (e) => {
 };
 
 //#endregion
-//#region src/lib/handlers/edge/api/HandleEdgeHeartbeat.ts
-const HandleEdgeHeartbeat = (e) => {
-	const { body } = e.requestInfo();
-	const edgeId = body?.edge_id;
-	if (!edgeId || typeof edgeId !== "string") throw new BadRequestError("edge_id is required");
-	const stats = body?.stats ?? {};
-	let record;
-	try {
-		record = $app.findFirstRecordByData("edges", "edge_id", edgeId);
-	} catch {
-		const collection = $app.findCollectionByNameOrId("edges");
-		record = new Record(collection);
-		record.set("edge_id", edgeId);
-		record.set("label", typeof body?.label === "string" ? body.label : edgeId);
-	}
-	record.set("last_seen", (/* @__PURE__ */ new Date()).toISOString());
-	record.set("status", body?.status === "offline" ? "offline" : "online");
-	if (typeof body?.region === "string" && /^[a-z][a-z0-9-]{1,14}$/.test(body.region)) {
-		ensureRegion(body.region);
-		record.set("region", body.region);
-	}
-	if (typeof body?.internal_url === "string") record.set("internal_url", body.internal_url);
-	record.set("stats", stats);
-	$app.save(record);
-	return e.json(200, {
-		ok: true,
-		id: record.id
-	});
-};
-/**
-* A region reported by an edge for the first time gets a record named after its slug; superusers set the name and
-* country in the admin.
-*/
-const ensureRegion = (slug) => {
-	try {
-		$app.findRecordById("regions", slug);
-	} catch {
-		const r = new Record($app.findCollectionByNameOrId("regions"));
-		r.set("id", slug);
-		r.set("name", slug);
-		$app.save(r);
-	}
-};
-
-//#endregion
-//#region src/lib/handlers/edge/cron/markStaleEdges.ts
-const STALE_MS = 3e4;
-const OFFLINE_MS = 6e4;
-const markStaleEdges = () => {
-	const now = Date.now();
-	const records = $app.findRecordsByFilter("edges", "1=1").filter((r) => !!r);
-	for (const record of records) {
-		const lastSeenRaw = record.get("last_seen");
-		if (!lastSeenRaw) continue;
-		const lastSeen = new Date(String(lastSeenRaw)).getTime();
-		if (Number.isNaN(lastSeen)) continue;
-		const age = now - lastSeen;
-		let status = "online";
-		if (age > OFFLINE_MS) status = "offline";
-		else if (age > STALE_MS) status = "stale";
-		if (record.get("status") !== status) {
-			record.set("status", status);
-			$app.save(record);
-		}
-	}
-};
-
-//#endregion
 //#region src/lib/util/versions.ts
 const POCKETBASE_VERSIONS_SETTING = "pocketbase_versions";
 const parsePocketbaseVersionsValue = (raw) => {
@@ -2058,29 +1990,6 @@ const HandleInstanceDuplicate = (e) => {
 };
 
 //#endregion
-//#region src/lib/handlers/instance/bootstrap/resetInstancesIdle.ts
-const resetInstancesIdle = (app) => {
-	const records = app.findRecordsByFilter(`instances`, `status != 'idle'`).filter((r) => !!r);
-	let reset = 0;
-	for (const record of records) {
-		record.set(`status`, `idle`);
-		app.save(record);
-		reset++;
-	}
-	return reset;
-};
-
-//#endregion
-//#region src/lib/handlers/instance/api/HandleInstancesRuntimeReset.ts
-const HandleInstancesRuntimeReset = (e) => {
-	const reset = resetInstancesIdle($app);
-	return e.json(200, {
-		ok: true,
-		reset
-	});
-};
-
-//#endregion
 //#region src/lib/util/removeEmptyKeys.ts
 const removeEmptyKeys = (obj) => Object.fromEntries(Object.entries(obj).filter(([, value]) => value != null));
 
@@ -2176,122 +2085,6 @@ const HandleInstanceUpdate = (e) => {
 		if (syncLoginChanging) setSyncLogin(txApp, record.id, syncAdmin === true);
 	});
 	return e.json(200, { status: "ok" });
-};
-
-//#endregion
-//#region src/lib/handlers/instance/bootstrap/HandleInstancesResetIdle.ts
-const HandleInstancesResetIdle = (_e) => {
-	resetInstancesIdle($app);
-};
-
-//#endregion
-//#region src/lib/handlers/instance/bootstrap/HandleMigrateCnamesToDomains.ts
-const HandleMigrateCnamesToDomains = (_e) => {
-	const log = mkLog(`bootstrap:migrate-cnames`);
-	log(`Starting cname to domains migration`);
-	try {
-		if (!$app.findCollectionByNameOrId("domains")) {
-			log(`Domains collection not found, skipping migration`);
-			return;
-		}
-		log(`Checking for instances with cnames`);
-		const instancesWithCnames = $app.findRecordsByFilter("instances", "cname != NULL && cname != ''");
-		if (instancesWithCnames.length === 0) {
-			log(`No cnames to migrate`);
-			return;
-		}
-		log(`Found ${instancesWithCnames.length} instances with cnames`);
-		log(`Phase 1: Migrating cnames to domains collection`);
-		let cnameMigrated = 0;
-		instancesWithCnames.forEach((instance) => {
-			if (!instance) return;
-			try {
-				const cname = instance.getString("cname");
-				if (!cname) return;
-				const instanceId = instance.id;
-				let domainExists = false;
-				try {
-					$app.findFirstRecordByFilter("domains", `instance = "${instanceId}" && domain = "${cname}"`);
-					domainExists = true;
-				} catch (e) {}
-				if (!domainExists) {
-					const domainsCollection = $app.findCollectionByNameOrId("domains");
-					const domainRecord = new Record(domainsCollection);
-					domainRecord.set("instance", instanceId);
-					domainRecord.set("domain", cname);
-					domainRecord.set("active", instance.getBool("cname_active"));
-					$app.save(domainRecord);
-					log(`Created domain record for ${cname}`);
-					cnameMigrated++;
-				}
-			} catch (error) {
-				log(`Failed to migrate cname for instance ${instance.id}:`, error);
-			}
-		});
-		log(`Phase 1 complete: migrated ${cnameMigrated} cnames to domains collection`);
-		log(`Phase 2: Syncing domains collection with instances.domains arrays`);
-		const allDomainRecords = $app.findRecordsByFilter("domains", "1=1");
-		log(`Found ${allDomainRecords.length} domain records`);
-		let instancesUpdated = 0;
-		const domainsByInstance = /* @__PURE__ */ new Map();
-		allDomainRecords.forEach((domainRecord) => {
-			if (!domainRecord) return;
-			const instanceId = domainRecord.getString("instance");
-			if (!domainsByInstance.has(instanceId)) domainsByInstance.set(instanceId, []);
-			domainsByInstance.get(instanceId).push(domainRecord.id);
-		});
-		log(`Updating instances.domains arrays`);
-		domainsByInstance.forEach((domainIds, instanceId) => {
-			try {
-				const instance = $app.findRecordById("instances", instanceId);
-				if (!instance) return;
-				const currentDomains = instance.get("domains") || [];
-				log(`Current domains:`, currentDomains);
-				const missingIds = domainIds.filter((id) => !currentDomains.includes(id));
-				if (missingIds.length > 0) {
-					const updatedDomains = [...currentDomains, ...missingIds];
-					instance.set("domains", updatedDomains);
-					$app.save(instance);
-					log(`Updated instance ${instanceId}: added ${missingIds.length} domain IDs to domains array`);
-					instancesUpdated++;
-				}
-			} catch (error) {
-				log(`Failed to update domains array for instance ${instanceId}:`, error);
-			}
-		});
-		log(`Phase 2 complete: updated domains arrays for ${instancesUpdated} instances`);
-	} catch (error) {
-		log(`Error migrating cnames: ${error}`);
-	}
-};
-
-//#endregion
-//#region src/lib/handlers/instance/bootstrap/HandleMigrateInstanceVersions.ts
-const HandleMigrateInstanceVersions = (_e) => {
-	const log = mkLog(`bootstrap`);
-	const versions = listVersions();
-	const records = $app.findRecordsByFilter(`instances`, "1=1").filter((r) => !!r);
-	const unrecognized = [];
-	records.forEach((record) => {
-		const v = record.getString("version").trim();
-		if (versions.includes(v)) return;
-		const newVersion = (() => {
-			if (v.startsWith(`~`)) {
-				const [major, minor] = v.slice(1).split(".");
-				return [
-					major,
-					minor,
-					"*"
-				].join(".");
-			} else if (v === `^0` || v === `0` || v === "1") return versions[0];
-			return v;
-		})();
-		if (versions.includes(newVersion)) {
-			record.set(`version`, newVersion);
-			$app.save(record);
-		} else unrecognized.push(v);
-	});
-	log({ unrecognized });
 };
 
 //#endregion
@@ -5015,191 +4808,6 @@ const HandleMailSend = (e) => {
 };
 
 //#endregion
-//#region src/lib/handlers/meta/boot/HandleMetaUpdateAtBoot.ts
-const HandleMetaUpdateAtBoot = (_e) => {
-	const log = mkLog("HandleMetaUpdateAtBoot");
-	log(`At top of HandleMetaUpdateAtBoot`);
-	log(`app URL`, process.env.APP_URL);
-	const settings = $app.settings();
-	settings.meta = {
-		...settings.meta,
-		appUrl: process.env.APP_URL || settings.meta.appUrl,
-		verificationTemplate: {
-			...settings.meta.verificationTemplate,
-			actionUrl: `{APP_URL}/login/confirm-account/{TOKEN}`
-		},
-		resetPasswordTemplate: {
-			...settings.meta.resetPasswordTemplate,
-			actionUrl: `{APP_URL}/login/password-reset/confirm/{TOKEN}`
-		},
-		confirmEmailChangeTemplate: {
-			...settings.meta.confirmEmailChangeTemplate,
-			actionUrl: `{APP_URL}/login/confirm-email-change/{TOKEN}`
-		}
-	};
-	log(`Saving settings`);
-	$app.save(settings);
-	log(`Saved settings`);
-};
-
-//#endregion
-//#region src/lib/handlers/mirror/lib/applyLiveInstances.ts
-/** Save per row (not bulk SQL) so dashboard SSE clients get status updates. */
-const applyLiveInstances = (app, liveInstances) => {
-	let updated = 0;
-	for (const live of liveInstances) {
-		const id = live?.id?.trim();
-		const status = live?.status?.trim();
-		if (!id || !status) continue;
-		if (status !== `starting` && status !== `running`) continue;
-		let record;
-		try {
-			record = app.findRecordById(`instances`, id);
-		} catch {
-			continue;
-		}
-		if (!record.get(`power`)) continue;
-		if (record.getString(`status`) === status) continue;
-		record.set(`status`, status);
-		app.save(record);
-		updated++;
-	}
-	return updated;
-};
-
-//#endregion
-//#region src/lib/handlers/mirror/api/HandleMirrorSync.ts
-const HandleMirrorSync = (e) => {
-	const { body } = e.requestInfo();
-	if (body.resetIdle) resetInstancesIdle($app);
-	const liveInstances = Array.isArray(body.instances) ? body.instances : [];
-	const updated = applyLiveInstances($app, liveInstances);
-	return e.json(200, { updated });
-};
-
-//#endregion
-//#region src/lib/util/mkNotificationProcessor.ts
-const mkNotificationProcessor = (log, app, test = false) => (notificationRec) => {
-	log({ notificationRec });
-	const channel = notificationRec.getString(`channel`);
-	app.expandRecord(notificationRec, ["message_template", "user"]);
-	const messageTemplateRec = notificationRec.expandedOne("message_template");
-	if (!messageTemplateRec) throw new Error(`Missing message template`);
-	const userRec = notificationRec.expandedOne("user");
-	if (!userRec) throw new Error(`Missing user record`);
-	const vars = JSON.parse(notificationRec.getString(`message_template_vars`));
-	const to = userRec.email();
-	const subject = interpolateString(messageTemplateRec.getString(`subject`), vars);
-	const html = interpolateString(messageTemplateRec.getString(`body_html`), vars);
-	log({
-		channel,
-		messageTemplateRec,
-		userRec,
-		vars,
-		to,
-		subject,
-		html
-	});
-	switch (channel) {
-		case `email`:
-			const skipReason = mailRecipientSkipReason(userRec);
-			if (skipReason) {
-				log(`skipped email to ${to}: ${skipReason}`);
-				if (!test) {
-					notificationRec.set(`delivered`, new DateTime());
-					app.save(notificationRec);
-				}
-				break;
-			}
-			/** @type {Partial<mailer.Message_In>} */
-			const msgArgs = {
-				from: {
-					address: $app.settings().meta.senderAddress,
-					name: $app.settings().meta.senderName
-				},
-				to: [{ address: to }],
-				bcc: [{ address: `pockethost+notifications@benallfree.com` }],
-				subject,
-				html
-			};
-			if (test) {
-				msgArgs.to = [{ address: `ben@benallfree.com` }];
-				msgArgs.subject = `***TEST ${to} *** ${msgArgs.subject}`;
-			}
-			log({ msgArgs });
-			const msg = new MailerMessage(msgArgs);
-			$app.newMailClient().send(msg);
-			log(`email sent`);
-			break;
-		case `lemonbot`:
-			const url = test ? process.env.DISCORD_TEST_CHANNEL_URL : process.env.DISCORD_STREAM_CHANNEL_URL;
-			if (url) {
-				const params = {
-					url,
-					method: "POST",
-					body: JSON.stringify({ content: `${subject} (${to})` }),
-					headers: { "content-type": "application/json" },
-					timeout: 5
-				};
-				log(`sending discord message`, params);
-				log(`discord sent`, $http.send(params));
-			}
-			break;
-		default: throw new Error(`Unsupported channel: ${channel}`);
-	}
-	if (!test) {
-		notificationRec.set(`delivered`, new DateTime());
-		app.save(notificationRec);
-	}
-};
-
-//#endregion
-//#region src/lib/handlers/notify/api/HandleProcessSingleNotification.ts
-const HandleProcessSingleNotification = (e) => {
-	const log = mkLog(`process_single_notification`);
-	log(`start`);
-	const test = !!e.request.url.query().get(`test`);
-	const processNotification = mkNotificationProcessor(log, $app, test);
-	try {
-		const notification = $app.findFirstRecordByData(`notifications`, `delivered`, ``);
-		if (!notification) return e.json(200, `No notifications to send`);
-		processNotification(notification);
-	} catch (err) {
-		return e.json(500, `${err}`);
-	}
-	return e.json(200, { status: "ok" });
-};
-
-//#endregion
-//#region src/lib/handlers/outpost/api/HandleOutpostUnsubscribe.ts
-const HandleOutpostUnsubscribe = (e) => {
-	const audit = mkAudit(mkLog(`unsubscribe`), $app);
-	const id = e.request.url.query().get("e");
-	try {
-		const record = $app.findRecordById("users", id);
-		record.set(`unsubscribe`, true);
-		$app.save(record);
-		const email = record.getString("email");
-		audit("UNSUBSCRIBE", "", {
-			email,
-			user: id
-		});
-		$app.newMailClient().send(new MailerMessage({
-			from: {
-				address: $app.settings().meta.senderAddress,
-				name: $app.settings().meta.senderName
-			},
-			to: [{ address: `ben@benallfree.com` }],
-			subject: `UNSUBSCRIBE ${email}`
-		}));
-		return e.html(200, `<p>${email} has been unsubscribed.`);
-	} catch (_err) {
-		audit("UNSUBSCRIBE_ERR", `User ${id} not found`);
-		return e.html(200, `<p>Looks like you're already unsubscribed.`);
-	}
-};
-
-//#endregion
 //#region src/lib/handlers/signup/error.ts
 const error = (fieldName, slug, description, extra) => new ApiError(500, description, {
 	[fieldName]: new ValidationError(slug, description),
@@ -7532,47 +7140,6 @@ const BeforeUpdate_ssh_keys = (e) => {
 };
 
 //#endregion
-//#region src/lib/handlers/stats/lib/refreshPublicStats.ts
-const mkPublicStatsPath = () => `${$app.dataDir()}/stats.json`;
-const refreshPublicStats = () => {
-	const log = mkLog("refreshPublicStats");
-	const db = $app.db();
-	const users = new DynamicModel({ total: 0 });
-	db.newQuery("SELECT COUNT(*) as total FROM users").one(users);
-	const instances = new DynamicModel({ total: 0 });
-	db.newQuery("SELECT COUNT(*) as total FROM instances").one(instances);
-	const stats = {
-		updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
-		developers: users.total,
-		instances: instances.total
-	};
-	$os.writeFile(mkPublicStatsPath(), JSON.stringify(stats), 420);
-	log(`Wrote stats.json`, stats);
-	return stats;
-};
-
-//#endregion
-//#region src/lib/handlers/stats/api/HandleStatsRequest.ts
-/** Public aggregate platform stats (hourly cron + on-demand refresh). */
-const HandleStatsRequest = (e) => {
-	const readStats = () => {
-		const raw = $os.readFile(mkPublicStatsPath());
-		return JSON.parse(typeof raw === "string" ? raw : String(raw));
-	};
-	try {
-		return e.json(200, readStats());
-	} catch {
-		return e.json(200, refreshPublicStats());
-	}
-};
-
-//#endregion
-//#region src/lib/handlers/stats/boot/HandleStatsRefreshAtBoot.ts
-const HandleStatsRefreshAtBoot = (_e) => {
-	refreshPublicStats();
-};
-
-//#endregion
 //#region src/lib/handlers/stripe/api/HandleBillingCheckout.ts
 const SITE = `https://pockethost.io`;
 const ALNUM = `abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`;
@@ -7858,159 +7425,6 @@ const HandleStripeWebhook = (e) => {
 };
 
 //#endregion
-//#region ../common/trustedIps.ts
-/** Max trusted IP entries per active account. */
-const TRUSTED_IPS_MAX = 5;
-const maxTrustedIpsForSubscription = (subscription) => {
-	if (!subscription) return 0;
-	return 5;
-};
-const isValidIpv4 = (value) => {
-	const parts = value.split(".");
-	if (parts.length !== 4) return false;
-	for (const part of parts) {
-		if (!/^\d+$/.test(part)) return false;
-		const n = Number(part);
-		if (n < 0 || n > 255) return false;
-	}
-	return true;
-};
-const isValidIpv6 = (value) => {
-	if (!value.includes(":")) return false;
-	if (value.includes("..")) return false;
-	return /^[0-9a-f:]+$/i.test(value);
-};
-const isUnrestrictedCidr = (entry) => {
-	const normalized = entry.trim().toLowerCase();
-	return normalized === "0.0.0.0/0" || normalized === "::/0";
-};
-const normalizeTrustedIpEntry = (entry) => {
-	const trimmed = entry.trim();
-	if (!trimmed) throw new Error("IP address cannot be empty.");
-	if (isUnrestrictedCidr(trimmed)) throw new Error("Unrestricted CIDR ranges are not allowed.");
-	const slash = trimmed.indexOf("/");
-	const host = slash === -1 ? trimmed : trimmed.slice(0, slash);
-	const prefix = slash === -1 ? "" : trimmed.slice(slash + 1);
-	if (slash !== -1) {
-		if (!/^\d+$/.test(prefix)) throw new Error(`Invalid CIDR prefix in "${entry}".`);
-		const prefixNum = Number(prefix);
-		const maxPrefix = host.includes(":") ? 128 : 32;
-		if (prefixNum < 0 || prefixNum > maxPrefix) throw new Error(`Invalid CIDR prefix in "${entry}".`);
-	}
-	if (isValidIpv4(host)) return slash === -1 ? `${host}/32` : `${host}/${prefix}`;
-	if (isValidIpv6(host)) return slash === -1 ? `${host}/128` : `${host}/${prefix}`;
-	throw new Error(`Invalid IP or CIDR: "${entry}".`);
-};
-const normalizeTrustedIpList = (raw) => {
-	if (raw == null) return [];
-	if (!Array.isArray(raw)) throw new Error("trusted_ips must be an array of IP addresses or CIDR ranges.");
-	const normalized = [];
-	const seen = /* @__PURE__ */ new Set();
-	for (const entry of raw) {
-		const text = entry == null ? "" : `${entry}`.trim();
-		if (!text || text === "[object Object]") throw new Error("Each trusted IP must be a string.");
-		const value = normalizeTrustedIpEntry(text);
-		if (seen.has(value)) continue;
-		seen.add(value);
-		normalized.push(value);
-	}
-	return normalized;
-};
-const validateTrustedIpListForSubscription = (raw, subscription) => {
-	const normalized = normalizeTrustedIpList(raw);
-	const max = maxTrustedIpsForSubscription(subscription);
-	if (normalized.length > max) {
-		if (max === 0) throw new Error("Account required to manage trusted IPs.");
-		throw new Error(`You can add at most ${max} trusted IPs per account.`);
-	}
-	return normalized;
-};
-
-//#endregion
-//#region src/lib/handlers/user/model/trustedIps.ts
-const log = mkLog(`trusted-ips`);
-const describeValue = (value) => {
-	try {
-		return JSON.stringify(value);
-	} catch {
-		return `${value}`;
-	}
-};
-const clientErrorMessage = (error) => {
-	if (error instanceof Error) return error.message;
-	return `${error}`;
-};
-/** Read a JSON array field from a record in Goja — see pocketbase-jsvm/quirks.md § toString. */
-const readTrustedIpsFromRecord = (record) => {
-	try {
-		const raw = record.get(`trusted_ips`);
-		if (raw == null) return null;
-		const roundTripped = JSON.parse(JSON.stringify(raw));
-		if (Array.isArray(roundTripped) && roundTripped.length > 0 && typeof roundTripped[0] === "string") return roundTripped;
-		if (Array.isArray(roundTripped) && roundTripped.length === 0) return roundTripped;
-		return JSON.parse(toString(raw));
-	} catch {
-		return null;
-	}
-};
-const validateTrustedIpsForSubscription = (raw, subscription) => {
-	try {
-		return validateTrustedIpListForSubscription(raw, subscription);
-	} catch (error) {
-		throw new BadRequestError(clientErrorMessage(error));
-	}
-};
-const bindTrustedIpsBody = (e) => {
-	log(`bindBody: content-type=${e.request.header.get(`Content-Type`) || `(none)`}`);
-	let data = new DynamicModel({ trusted_ips: [] });
-	try {
-		e.bindBody(data);
-	} catch (error) {
-		throw new BadRequestError(`Could not read trusted_ips from the request: ${clientErrorMessage(error)}`);
-	}
-	data = JSON.parse(JSON.stringify(data));
-	log(`bindBody: trusted_ips=${describeValue(data.trusted_ips)}`);
-	if (!(`trusted_ips` in data)) throw new BadRequestError(`trusted_ips is required`);
-	return data;
-};
-const HandleUserTrustedIpsUpdate = (e) => {
-	const authRecord = e.auth;
-	if (!authRecord) throw new UnauthorizedError(`Authentication required`);
-	log(`PATCH: user=${authRecord.id} subscription=${authRecord.getString(`subscription`)}`);
-	const { trusted_ips: rawTrustedIps } = bindTrustedIpsBody(e);
-	log(`PATCH: rawTrustedIps=${describeValue(rawTrustedIps)}`);
-	const normalized = validateTrustedIpsForSubscription(rawTrustedIps, authRecord.getString(`subscription`));
-	log(`PATCH: normalized=${describeValue(normalized)}`);
-	const user = $app.findRecordById(`users`, authRecord.id);
-	log(`PATCH: before save stored=${describeValue(readTrustedIpsFromRecord(user))}`);
-	user.set(`trusted_ips`, normalized.length > 0 ? normalized : null);
-	$app.save(user);
-	log(`PATCH: after save stored=${describeValue(readTrustedIpsFromRecord(user))}`);
-	return e.json(200, { trusted_ips: normalized });
-};
-const HandleUserTrustedIpsGet = (e) => {
-	const authRecord = e.auth;
-	if (!authRecord) throw new UnauthorizedError(`Authentication required`);
-	const raw = readTrustedIpsFromRecord($app.findRecordById(`users`, authRecord.id));
-	log(`GET: user=${authRecord.id} raw=${describeValue(raw)}`);
-	let trusted_ips;
-	try {
-		trusted_ips = normalizeTrustedIpList(raw);
-	} catch (error) {
-		throw new BadRequestError(clientErrorMessage(error));
-	}
-	log(`GET: normalized=${describeValue(trusted_ips)}`);
-	return e.json(200, { trusted_ips });
-};
-
-//#endregion
-//#region src/lib/handlers/versions/api/HandleVersionsRequest.ts
-/** PocketBase versions a user may pick (0.23+). Legacy versions still run but are not offered. */
-const HandleVersionsRequest = (e) => {
-	return e.json(200, { versions: listSelectableVersions() });
-};
-
-//#endregion
 exports.BM_CAMPAIGNS = BM_CAMPAIGNS;
 exports.BM_SENDS = BM_SENDS;
 exports.BM_SUPPRESSIONS = BM_SUPPRESSIONS;
@@ -8032,13 +7446,10 @@ exports.HandleClaimComplete = HandleClaimComplete;
 exports.HandleClaimStatus = HandleClaimStatus;
 exports.HandleCustomHostnameRegister = HandleCustomHostnameRegister;
 exports.HandleCustomHostnamesSweep = HandleCustomHostnamesSweep;
-exports.HandleEdgeHeartbeat = HandleEdgeHeartbeat;
 exports.HandleInstanceCreate = HandleInstanceCreate;
 exports.HandleInstanceDelete = HandleInstanceDelete;
 exports.HandleInstanceDuplicate = HandleInstanceDuplicate;
 exports.HandleInstanceUpdate = HandleInstanceUpdate;
-exports.HandleInstancesResetIdle = HandleInstancesResetIdle;
-exports.HandleInstancesRuntimeReset = HandleInstancesRuntimeReset;
 exports.HandleLemonSqueezyCancel = HandleLemonSqueezyCancel;
 exports.HandleLemonSqueezyCheckout = HandleLemonSqueezyCheckout;
 exports.HandleLemonSqueezyReconcile = HandleLemonSqueezyReconcile;
@@ -8047,21 +7458,10 @@ exports.HandleLoyaltyBackfill = HandleLoyaltyBackfill;
 exports.HandleLoyaltyResume = HandleLoyaltyResume;
 exports.HandleLoyaltyResumePage = HandleLoyaltyResumePage;
 exports.HandleMailSend = HandleMailSend;
-exports.HandleMetaUpdateAtBoot = HandleMetaUpdateAtBoot;
-exports.HandleMigrateCnamesToDomains = HandleMigrateCnamesToDomains;
-exports.HandleMigrateInstanceVersions = HandleMigrateInstanceVersions;
-exports.HandleMirrorSync = HandleMirrorSync;
-exports.HandleOutpostUnsubscribe = HandleOutpostUnsubscribe;
-exports.HandleProcessSingleNotification = HandleProcessSingleNotification;
 exports.HandleSesError = HandleSesError;
 exports.HandleSignupCheck = HandleSignupCheck;
 exports.HandleSignupConfirm = HandleSignupConfirm;
-exports.HandleStatsRefreshAtBoot = HandleStatsRefreshAtBoot;
-exports.HandleStatsRequest = HandleStatsRequest;
 exports.HandleStripeWebhook = HandleStripeWebhook;
-exports.HandleUserTrustedIpsGet = HandleUserTrustedIpsGet;
-exports.HandleUserTrustedIpsUpdate = HandleUserTrustedIpsUpdate;
-exports.HandleVersionsRequest = HandleVersionsRequest;
 exports.buildMessage = buildMessage;
 exports.bulkMailLimits = bulkMailLimits;
 exports.cancelCampaign = cancelCampaign;
@@ -8070,16 +7470,12 @@ exports.countAudience = countAudience;
 exports.cronSweepCustomHostnames = cronSweepCustomHostnames;
 exports.getSettings = getSettings;
 exports.isSuppressed = isSuppressed;
-exports.markStaleEdges = markStaleEdges;
-exports.mkPublicStatsPath = mkPublicStatsPath;
 exports.parseAudience = parseAudience;
 exports.parseToken = parseToken;
 exports.pauseCampaign = pauseCampaign;
 exports.previewCampaign = previewCampaign;
-exports.readTrustedIpsFromRecord = readTrustedIpsFromRecord;
 exports.reasonToDelete = reasonToDelete;
 exports.refreshCounters = refreshCounters;
-exports.refreshPublicStats = refreshPublicStats;
 exports.resumeCampaign = resumeCampaign;
 exports.runBulkMailSender = runBulkMailSender;
 exports.saveSettings = saveSettings;

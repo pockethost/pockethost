@@ -37,15 +37,6 @@ routerAdd("GET", "/_ph/backup/{id}/{zip}", (e) => {
 });
 
 //#endregion
-//#region src/lib/handlers/edge/hooks.ts
-routerAdd("POST", "/api/edge/heartbeat", (e) => {
-	return require(`${__hooks}/mothership`).HandleEdgeHeartbeat(e);
-}, $apis.requireSuperuserAuth());
-cronAdd("edges-stale", "* * * * *", () => {
-	require(`${__hooks}/mothership`).markStaleEdges();
-});
-
-//#endregion
 //#region src/lib/handlers/instance/hooks.ts
 /**
 * Instance endpoints are for the signed-in dashboard user. Each handler authenticates with `resolveInstanceCaller`
@@ -62,14 +53,6 @@ routerAdd("POST", "/api/instance/{id}/duplicate", (e) => {
 });
 routerAdd("DELETE", "/api/instance/{id}", (e) => {
 	return require(`${__hooks}/mothership`).HandleInstanceDelete(e);
-});
-routerAdd("POST", "/api/instances/runtime/reset", (e) => {
-	return require(`${__hooks}/mothership`).HandleInstancesRuntimeReset(e);
-}, $apis.requireSuperuserAuth());
-/** Reset instance status to idle on start */
-onBootstrap((e) => {
-	e.next();
-	return require(`${__hooks}/mothership`).HandleInstancesResetIdle(e);
 });
 
 //#endregion
@@ -112,31 +95,6 @@ routerAdd("POST", "/api/mail", (e) => {
 }, $apis.requireSuperuserAuth());
 
 //#endregion
-//#region src/lib/handlers/meta/hooks.ts
-onBootstrap((e) => {
-	e.next();
-	require(`${__hooks}/mothership`).HandleMetaUpdateAtBoot(e);
-});
-
-//#endregion
-//#region src/lib/handlers/mirror/hooks.ts
-routerAdd("POST", "/api/mirror", (e) => {
-	return require(`${__hooks}/mothership`).HandleMirrorSync(e);
-}, $apis.gzip(), $apis.requireSuperuserAuth());
-
-//#endregion
-//#region src/lib/handlers/notify/hooks.ts
-routerAdd(`GET`, `api/process_single_notification`, (e) => {
-	return require(`${__hooks}/mothership`).HandleProcessSingleNotification(e);
-});
-
-//#endregion
-//#region src/lib/handlers/outpost/hooks.ts
-routerAdd("GET", "/api/unsubscribe", (e) => {
-	return require(`${__hooks}/mothership`).HandleOutpostUnsubscribe(e);
-});
-
-//#endregion
 //#region src/lib/handlers/signup/hooks.ts
 routerAdd("GET", "/api/signup", (e) => {
 	return require(`${__hooks}/mothership`).HandleSignupCheck(e);
@@ -163,19 +121,6 @@ onRecordUpdateRequest((e) => {
 }, "ssh_keys");
 
 //#endregion
-//#region src/lib/handlers/stats/hooks.ts
-routerAdd("GET", "/stats.json", (e) => {
-	return require(`${__hooks}/mothership`).HandleStatsRequest(e);
-});
-onBootstrap((e) => {
-	e.next();
-	require(`${__hooks}/mothership`).HandleStatsRefreshAtBoot(e);
-});
-cronAdd("public-stats", "0 * * * *", () => {
-	require(`${__hooks}/mothership`).refreshPublicStats();
-});
-
-//#endregion
 //#region src/lib/handlers/stripe/hooks.ts
 routerAdd("POST", "/api/billing/checkout", (e) => {
 	return require(`${__hooks}/mothership`).HandleBillingCheckout(e);
@@ -185,22 +130,6 @@ routerAdd("POST", "/api/billing/cancel", (e) => {
 }, $apis.requireAuth());
 routerAdd("POST", "/api/stripe/webhook", (e) => {
 	return require(`${__hooks}/mothership`).HandleStripeWebhook(e);
-});
-
-//#endregion
-//#region src/lib/handlers/user/hooks.ts
-routerAdd("GET", "/api/user/trusted-ips", (e) => {
-	return require(`${__hooks}/mothership`).HandleUserTrustedIpsGet(e);
-}, $apis.requireAuth());
-routerAdd("PATCH", "/api/user/trusted-ips", (e) => {
-	return require(`${__hooks}/mothership`).HandleUserTrustedIpsUpdate(e);
-}, $apis.requireAuth());
-
-//#endregion
-//#region src/lib/handlers/versions/hooks.ts
-/** Return a list of available PocketBase versions */
-routerAdd("GET", "/api/versions", (e) => {
-	return require(`${__hooks}/mothership`).HandleVersionsRequest(e);
 });
 
 //#endregion

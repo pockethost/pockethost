@@ -248,7 +248,7 @@ func audit(app core.App, event, note string, context map[string]any) {
 	r := core.NewRecord(col)
 	r.Set("event", event)
 	r.Set("note", note)
-	r.Set("context", map[string]any{"context": context})
+	r.Set("context", context)
 	if err := app.Save(r); err != nil {
 		app.Logger().Error("mothership: save audit", "error", err)
 	}
