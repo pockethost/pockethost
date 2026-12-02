@@ -1,11 +1,11 @@
 import { mkLog } from '$util/Logger'
 import { listSelectableVersions } from '$util/versions'
-import { isAvailable } from '../../signup/isAvailable'
 import { DEFAULT_REGION, isRegionName, pickEdgeForRegion, type PlacementEdge } from '../lib/edgePlacement'
 import { resolveInstanceCaller } from '../lib/instanceCaller'
 import { assertCanCreateInstance } from '../lib/instanceLimits'
 import { addOwner } from '../lib/instanceOwners'
 import { instanceNameError } from '../lib/instancePolicy'
+import { isAvailable } from '../lib/isAvailable'
 
 /** POST /api/instance. Signed-in dashboard user only. */
 export const HandleInstanceCreate = (e: core.RequestEvent) => {

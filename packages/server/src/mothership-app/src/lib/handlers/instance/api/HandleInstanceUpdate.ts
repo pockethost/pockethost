@@ -2,12 +2,12 @@ import { type InstanceWebhookCollection } from '$common'
 import { ensureCustomHostname } from '$util/cloudflare'
 import { mkLog, StringKvLookup } from '$util/Logger'
 import { removeEmptyKeys } from '$util/removeEmptyKeys'
-import { isAvailable } from '../../signup/isAvailable'
 import { duplicatePowerOnError } from '../lib/duplicatePolicy'
 import { findOwnedInstance, resolveInstanceCaller } from '../lib/instanceCaller'
 import { assertCanPowerOn } from '../lib/instanceLimits'
 import { setSyncLogin, syncLoginOf } from '../lib/instanceOwners'
 import { applySecretsPatch, instanceNameError, invalidSecretKey } from '../lib/instancePolicy'
+import { isAvailable } from '../lib/isAvailable'
 
 /**
  * PUT /api/instance/{id}. Called by the dashboard. Besides the full `secrets` map, accepts `secretsPatch` (`{ KEY:

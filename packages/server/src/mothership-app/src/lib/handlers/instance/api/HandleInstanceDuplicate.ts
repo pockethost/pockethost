@@ -1,11 +1,11 @@
 import { mkLog } from '$util/Logger'
 import { listSelectableVersions } from '$util/versions'
-import { isAvailable } from '../../signup/isAvailable'
 import { duplicateSourceError } from '../lib/duplicatePolicy'
 import { findOwnedInstance, resolveInstanceCaller } from '../lib/instanceCaller'
 import { assertCanCreateInstance } from '../lib/instanceLimits'
 import { addOwner, syncLoginOf } from '../lib/instanceOwners'
 import { instanceNameError } from '../lib/instancePolicy'
+import { isAvailable } from '../lib/isAvailable'
 
 /**
  * POST /api/instance/{id}/duplicate `{ subdomain }`. Makes a new, powered-off instance on the source's edge, on the

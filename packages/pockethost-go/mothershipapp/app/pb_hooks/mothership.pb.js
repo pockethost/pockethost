@@ -15,28 +15,6 @@ onRecordUpdateRequest((e) => {
 }, "_bulkmail_campaigns");
 
 //#endregion
-//#region src/lib/handlers/cloudflare/hooks.ts
-routerAdd("POST", "/api/cloudflare/hostnames/sweep", (e) => {
-	return require(`${__hooks}/mothership`).HandleCustomHostnamesSweep(e);
-}, $apis.requireSuperuserAuth());
-routerAdd("POST", "/api/cloudflare/hostnames/register/{id}", (e) => {
-	return require(`${__hooks}/mothership`).HandleCustomHostnameRegister(e);
-}, $apis.requireSuperuserAuth());
-/** Daily at 04:17 UTC. Dry run (log only) unless MOTHERSHIP_CLOUDFLARE_SWEEP_APPLY is set. */
-cronAdd("cloudflare-hostnames", "17 4 * * *", () => {
-	require(`${__hooks}/mothership`).cronSweepCustomHostnames();
-});
-
-//#endregion
-//#region src/lib/handlers/downloads/hooks.ts
-routerAdd("GET", "/_ph/archive/{id}", (e) => {
-	return require(`${__hooks}/mothership`).HandleArchiveDownload(e);
-});
-routerAdd("GET", "/_ph/backup/{id}/{zip}", (e) => {
-	return require(`${__hooks}/mothership`).HandleBackupDownload(e);
-});
-
-//#endregion
 //#region src/lib/handlers/instance/hooks.ts
 /**
 * Instance endpoints are for the signed-in dashboard user. Each handler authenticates with `resolveInstanceCaller`
@@ -87,38 +65,6 @@ routerAdd("GET", "/api/loyalty/resume", (e) => {
 routerAdd("POST", "/api/loyalty/resume", (e) => {
 	return require(`${__hooks}/mothership`).HandleLoyaltyResume(e);
 });
-
-//#endregion
-//#region src/lib/handlers/mail/hooks.ts
-routerAdd("POST", "/api/mail", (e) => {
-	return require(`${__hooks}/mothership`).HandleMailSend(e);
-}, $apis.requireSuperuserAuth());
-
-//#endregion
-//#region src/lib/handlers/signup/hooks.ts
-routerAdd("GET", "/api/signup", (e) => {
-	return require(`${__hooks}/mothership`).HandleSignupCheck(e);
-});
-routerAdd("POST", "/api/signup", (e) => {
-	return require(`${__hooks}/mothership`).HandleSignupConfirm(e);
-});
-
-//#endregion
-//#region src/lib/handlers/sns/hooks.ts
-routerAdd("POST", "/api/sns", (e) => {
-	return require(`${__hooks}/mothership`).HandleSesError(e);
-});
-
-//#endregion
-//#region src/lib/handlers/sshKeys/hooks.ts
-onRecordCreateRequest((e) => {
-	require(`${__hooks}/mothership`).BeforeCreate_ssh_keys(e);
-	e.next();
-}, "ssh_keys");
-onRecordUpdateRequest((e) => {
-	require(`${__hooks}/mothership`).BeforeUpdate_ssh_keys(e);
-	e.next();
-}, "ssh_keys");
 
 //#endregion
 //#region src/lib/handlers/stripe/hooks.ts

@@ -122,6 +122,7 @@ func mothership(args []string) {
 	registerOwnerFields(app)       // what instances get from their owners, so edges never read users
 	registerInstanceRules(app)     // autoVacuum, selectable versions, custom domains, edge moves
 	registerUserHooks(app)         // bonus_instances, the welcome email, notifications, unsubscribe <-> suppressions
+	registerSSHKeyHooks(app)       // ssh_keys: one ed25519 key, on instances the user owns
 	live := registerLiveStats(app) // the `live` add-on's counts and realtime topics
 
 	app.OnServe().Bind(&hook.Handler[*core.ServeEvent]{
@@ -145,10 +146,14 @@ func mothership(args []string) {
 			if _, err := refreshPublicStats(e.App); err != nil {
 				e.App.Logger().Error("mothership: public stats", "error", err)
 			}
-			registerMirror(e)       // GET /api/mirror, the edges' dump, in Go
-			registerEdgeRoutes(e)   // heartbeat, the edges' instance reports, stale edges, runtime reset
-			registerPublicRoutes(e) // /api/versions, /stats.json, /api/unsubscribe, /api/user/trusted-ips
-			live.serve(e)           // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
+			registerMirror(e)           // GET /api/mirror, the edges' dump, in Go
+			registerEdgeRoutes(e)       // heartbeat, the edges' instance reports, stale edges, runtime reset
+			registerPublicRoutes(e)     // /api/versions, /stats.json, /api/unsubscribe, /api/user/trusted-ips
+			registerMailRoutes(e)       // POST /api/mail, POST /api/sns (SES bounces and complaints)
+			registerSignupRoutes(e)     // GET/POST /api/signup
+			registerDownloadRoutes(e)   // signed archive and backup links under /_ph/
+			registerCloudflareRoutes(e) // custom hostname register, sweep, daily sweep cron
+			live.serve(e)               // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
 			// the mothership keeps its own versions list (pocketbase_versions); nothing else writes it
 			scheduleVersions(e.App)
 			scheduleUsage(e.App)  // owners' disk use from the edges' instance_stats
