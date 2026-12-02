@@ -1,277 +1,5 @@
 Object.defineProperty(exports, Symbol.toStringTag, { value: 'Module' });
 
-//#region src/lib/util/appStoreJson.ts
-/** JSON round-trip for $app.store() — Goja objects must not cross goroutines (see PB #7737). */
-const parseAppStoreJson = (raw) => {
-	if (raw == null || raw === "") return null;
-	if (typeof raw !== "string") return null;
-	return JSON.parse(raw);
-};
-const getAppStoreJson = (key) => {
-	return parseAppStoreJson($app.store().get(key));
-};
-const setAppStoreJson = (key, value) => {
-	$app.store().set(key, JSON.stringify(value));
-};
-const updateAppStoreJson = (key, updater) => {
-	$app.store().setFunc(key, (raw) => {
-		const next = updater(parseAppStoreJson(raw));
-		return JSON.stringify(next);
-	});
-};
-
-//#endregion
-//#region src/lib/handlers/adminPlugins/viewStats.ts
-const LIVE_VIEW_STATS_TOPIC = "mothership/live/view-stats";
-const LIVE_VIEW_STATS_STORE_KEY = "phLiveViewStats";
-const fieldInt = (record, name) => {
-	const value = record.get(name);
-	if (value == null || value === "") return 0;
-	const n = Number(value);
-	return Number.isFinite(n) ? n : 0;
-};
-const readStatsViewRecord = (record) => {
-	return {
-		totalUsers: fieldInt(record, "total_users"),
-		totalLegacySubscribers: fieldInt(record, "total_legacy_subscribers"),
-		totalFreeSubscribers: fieldInt(record, "total_free_subscribers"),
-		totalProSubscribers: fieldInt(record, "total_pro_subscribers"),
-		totalProMonthSubscribers: fieldInt(record, "total_pro_month_subscribers"),
-		totalProYearSubscribers: fieldInt(record, "total_pro_year_subscribers"),
-		totalFounderSubscribers: fieldInt(record, "total_founder_subscribers"),
-		totalFlounderSubscribers: fieldInt(record, "total_flounder_subscribers"),
-		newUsersLastHour: fieldInt(record, "new_users_last_hour"),
-		newUsersLast24Hours: fieldInt(record, "new_users_last_24_hours"),
-		newUsersLast7Days: fieldInt(record, "new_users_last_7_days"),
-		newUsersLast30Days: fieldInt(record, "new_users_last_30_days"),
-		totalInstances: fieldInt(record, "total_instances"),
-		totalInstancesLastHour: fieldInt(record, "total_instances_last_hour"),
-		totalInstancesLast24Hours: fieldInt(record, "total_instances_last_24_hours"),
-		totalInstancesLast7Days: fieldInt(record, "total_instances_last_7_days"),
-		totalInstancesLast30Days: fieldInt(record, "total_instances_last_30_days"),
-		newInstancesLastHour: fieldInt(record, "new_instances_last_hour"),
-		newInstancesLast24Hours: fieldInt(record, "new_instances_last_24_hours"),
-		newInstancesLast7Days: fieldInt(record, "new_instances_last_7_days"),
-		newInstancesLast30Days: fieldInt(record, "new_instances_last_30_days"),
-		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-	};
-};
-const getLiveViewStats = () => {
-	return getAppStoreJson(LIVE_VIEW_STATS_STORE_KEY);
-};
-const refreshLiveViewStats = () => {
-	const record = $app.findFirstRecordByFilter("stats", "id != \"\"");
-	if (!record) return null;
-	const stats = readStatsViewRecord(record);
-	setAppStoreJson(LIVE_VIEW_STATS_STORE_KEY, stats);
-	return stats;
-};
-const broadcastLiveViewStats = () => {
-	const stats = getLiveViewStats();
-	if (!stats) return;
-	const message = new SubscriptionMessage({
-		name: LIVE_VIEW_STATS_TOPIC,
-		data: JSON.stringify(stats)
-	});
-	const clients = $app.subscriptionsBroker().clients();
-	for (const clientId in clients) if (clients[clientId].hasSubscription("mothership/live/view-stats")) clients[clientId].send(message);
-};
-const sendLiveViewStatsToClient = (client) => {
-	const stats = getLiveViewStats();
-	if (!stats) return;
-	client.send(new SubscriptionMessage({
-		name: LIVE_VIEW_STATS_TOPIC,
-		data: JSON.stringify(stats)
-	}));
-};
-const initLiveViewStatsAtBoot = () => {
-	refreshLiveViewStats();
-};
-const handleLiveViewStatsCron = () => {
-	if (!refreshLiveViewStats()) return;
-	broadcastLiveViewStats();
-};
-const refreshAndBroadcastLiveViewStats = () => {
-	if (!refreshLiveViewStats()) return null;
-	broadcastLiveViewStats();
-	return getLiveViewStats();
-};
-
-//#endregion
-//#region src/lib/handlers/adminPlugins/platformStats.ts
-const LIVE_PLATFORM_TOPIC = "mothership/live/platform";
-const LIVE_PLATFORM_STORE_KEY = "phLivePlatformCounts";
-const INSTANCE_STATUS_KEYS = [
-	"running",
-	"starting",
-	"porting",
-	"vacuuming",
-	"idle",
-	"failed"
-];
-const normalizeInstanceStatus = (raw) => {
-	const status = (raw || "").trim();
-	if (!status) return null;
-	if (INSTANCE_STATUS_KEYS.includes(status)) return status;
-	return null;
-};
-const emptyStatusCounts = () => {
-	const counts = {};
-	for (const key of INSTANCE_STATUS_KEYS) counts[key] = 0;
-	return counts;
-};
-const countInstanceStatus = (key) => {
-	return $app.countRecords("instances", $dbx.exp(`status = {:status}`, { status: key }));
-};
-const countVerifiedUsers = () => {
-	return $app.countRecords("verified_users");
-};
-const countUnverifiedUsers = () => {
-	return $app.countRecords("unverified_users");
-};
-const getLivePlatformStats = () => {
-	const stats = getAppStoreJson(LIVE_PLATFORM_STORE_KEY);
-	if (!stats?.statusCounts) return null;
-	return stats;
-};
-const recountLivePlatformStats = () => {
-	const statusCounts = emptyStatusCounts();
-	for (const key of INSTANCE_STATUS_KEYS) statusCounts[key] = countInstanceStatus(key);
-	const stats = {
-		statusCounts,
-		totalUsers: $app.countRecords("users"),
-		verifiedUsers: countVerifiedUsers(),
-		unverifiedUsers: countUnverifiedUsers(),
-		updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-	};
-	setAppStoreJson(LIVE_PLATFORM_STORE_KEY, stats);
-	return stats;
-};
-const emptyLivePlatformStats = () => ({
-	statusCounts: emptyStatusCounts(),
-	totalUsers: 0,
-	verifiedUsers: 0,
-	unverifiedUsers: 0,
-	updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-});
-const applyStatusDelta = (delta) => {
-	updateAppStoreJson(LIVE_PLATFORM_STORE_KEY, (old) => {
-		const stats = old || emptyLivePlatformStats();
-		const statusCounts = { ...stats.statusCounts };
-		for (const key of Object.keys(delta)) {
-			const next = (statusCounts[key] || 0) + delta[key];
-			statusCounts[key] = next < 0 ? 0 : next;
-		}
-		return {
-			...stats,
-			statusCounts,
-			updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-		};
-	});
-};
-const applyUserDelta = (delta) => {
-	updateAppStoreJson(LIVE_PLATFORM_STORE_KEY, (old) => {
-		const stats = old || emptyLivePlatformStats();
-		const next = stats.totalUsers + delta;
-		return {
-			...stats,
-			totalUsers: next < 0 ? 0 : next,
-			updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-		};
-	});
-};
-const applyVerifiedDelta = (verifiedDelta, unverifiedDelta) => {
-	updateAppStoreJson(LIVE_PLATFORM_STORE_KEY, (old) => {
-		const stats = old || emptyLivePlatformStats();
-		const nextVerified = (stats.verifiedUsers || 0) + verifiedDelta;
-		const nextUnverified = (stats.unverifiedUsers || 0) + unverifiedDelta;
-		return {
-			...stats,
-			verifiedUsers: nextVerified < 0 ? 0 : nextVerified,
-			unverifiedUsers: nextUnverified < 0 ? 0 : nextUnverified,
-			updatedAt: (/* @__PURE__ */ new Date()).toISOString()
-		};
-	});
-};
-const broadcastLivePlatformStats = () => {
-	const stats = getLivePlatformStats();
-	if (!stats) return;
-	const message = new SubscriptionMessage({
-		name: LIVE_PLATFORM_TOPIC,
-		data: JSON.stringify(stats)
-	});
-	const clients = $app.subscriptionsBroker().clients();
-	for (const clientId in clients) if (clients[clientId].hasSubscription("mothership/live/platform")) clients[clientId].send(message);
-};
-const sendLivePlatformStatsToClient = (client) => {
-	const stats = getLivePlatformStats();
-	if (!stats) return;
-	client.send(new SubscriptionMessage({
-		name: LIVE_PLATFORM_TOPIC,
-		data: JSON.stringify(stats)
-	}));
-};
-const bumpStatus = (from, to) => {
-	const delta = {};
-	if (from) delta[from] = (delta[from] || 0) - 1;
-	if (to) delta[to] = (delta[to] || 0) + 1;
-	if (!Object.keys(delta).length) return;
-	applyStatusDelta(delta);
-	broadcastLivePlatformStats();
-};
-const initLivePlatformStatsAtBoot = () => {
-	recountLivePlatformStats();
-};
-/** Full DB recount + SSE broadcast. Safety net for incremental drift (mirror bulk reset, missed hooks). */
-const refreshAndBroadcastLivePlatformStats = () => {
-	const stats = recountLivePlatformStats();
-	broadcastLivePlatformStats();
-	return stats;
-};
-const handleLivePlatformStatsCron = () => {
-	refreshAndBroadcastLivePlatformStats();
-};
-const HandleLivePlatformRefresh = (e) => {
-	const stats = refreshAndBroadcastLivePlatformStats();
-	refreshAndBroadcastLiveViewStats();
-	return e.json(200, stats);
-};
-const handleLivePlatformInstanceCreate = (e) => {
-	const status = normalizeInstanceStatus(e.record.getString("status"));
-	if (!status) return;
-	bumpStatus(null, status);
-};
-const handleLivePlatformInstanceUpdate = (e) => {
-	const next = normalizeInstanceStatus(e.record.getString("status"));
-	const prev = normalizeInstanceStatus(e.record.original().getString("status"));
-	if (next === prev) return;
-	bumpStatus(prev, next);
-};
-const handleLivePlatformInstanceDelete = (e) => {
-	const status = normalizeInstanceStatus(e.record.getString("status"));
-	if (!status) return;
-	bumpStatus(status, null);
-};
-const handleLivePlatformUserCreate = (e) => {
-	applyUserDelta(1);
-	const verified = e.record.getBool("verified");
-	applyVerifiedDelta(verified ? 1 : 0, verified ? 0 : 1);
-	broadcastLivePlatformStats();
-};
-const handleLivePlatformUserDelete = (e) => {
-	applyUserDelta(-1);
-	const verified = e.record.getBool("verified");
-	applyVerifiedDelta(verified ? -1 : 0, verified ? 0 : -1);
-	broadcastLivePlatformStats();
-};
-const handleLivePlatformUserUpdate = (e) => {
-	const next = e.record.getBool("verified");
-	if (next === e.record.original().getBool("verified")) return;
-	applyVerifiedDelta(next ? 1 : -1, next ? -1 : 1);
-	broadcastLivePlatformStats();
-};
-
-//#endregion
 //#region src/lib/util/mothershipUrl.ts
 /**
 * The mothership's public base URL, for links in emails that must reach mothership routes (bulk mail unsubscribe,
@@ -1197,48 +925,6 @@ const HandleBulkMailWebhook = (e) => {
 };
 
 //#endregion
-//#region src/lib/handlers/bulkmail/sync.ts
-/**
-* Users.unsubscribe <-> _bulkmail_suppressions, both ways. The dashboard, Node and older mothership code read
-* users.unsubscribe; the CE bulk mail schema reads the suppression list. Each side only writes when the other side
-* differs, so the two hooks settle after one round.
-*/
-const syncUserToSuppressions = (e) => {
-	const user = e.record;
-	if (!user) return;
-	const before = user.original().getBool("unsubscribe");
-	const after = user.getBool("unsubscribe");
-	if (before === after) return;
-	const email = normalizeEmail$1(user.email());
-	if (!email) return;
-	let existing = null;
-	try {
-		existing = e.app.findFirstRecordByData(BM_SUPPRESSIONS, "email", email);
-	} catch (_e) {}
-	if (after && !existing) suppress(email, "unsubscribed", "users.unsubscribe", "", e.app);
-	else if (!after && existing) e.app.delete(existing);
-};
-const findUser = (app, email) => {
-	try {
-		return app.findFirstRecordByData("users", "email", email);
-	} catch (_e) {
-		try {
-			return app.findFirstRecordByFilter("users", "email:lower = {:e}", { e: email });
-		} catch (_e2) {
-			return null;
-		}
-	}
-};
-const syncSuppressionToUser = (e, suppressed) => {
-	const email = normalizeEmail$1(e.record?.getString("email") || "");
-	if (!email) return;
-	const user = findUser(e.app, email);
-	if (!user || user.getBool("unsubscribe") === suppressed) return;
-	user.set("unsubscribe", suppressed);
-	e.app.save(user);
-};
-
-//#endregion
 //#region src/lib/util/bulkmail/status.ts
 /** Superuser status edits on a bulk mail campaign (see handlers/bulkmail/ui.ts). Pure, so it is unit-tested. */
 /** Which engine call a status change maps to, or an error message. */
@@ -2021,21 +1707,8 @@ const isSelectableVersion = (range) => {
 	const min = MIN_SELECTABLE_POCKETBASE_VERSION;
 	return major > min.major || major === min.major && minor >= min.minor;
 };
-/**
-* Whether a range is a PocketOne release line (`p1:0.0.*`). PocketOne versions are valid on an instance when the
-* mothership's list has them, but they aren't offered in the dashboard yet (sfo's Node edge can't run them).
-*/
-const isPocketOneVersion = (range) => /^p1:\d+\.\d+\.\*$/.test(range.trim());
 /** Versions a user may pick for a new instance or a version change. */
 const listSelectableVersions = () => listVersions().filter(isSelectableVersion);
-/** Error message for a version that isn't selectable, or null when it's fine. */
-const selectableVersionError = (version, selectable) => {
-	if (typeof version !== "string" || !version) return `A PocketBase version is required. Version must be one of: ${selectable.join(", ")}`;
-	if (isPocketOneVersion(version)) return listVersions().includes(version) ? null : `PocketOne ${version} is not offered. Version must be one of: ${selectable.join(", ")}`;
-	if (!isSelectableVersion(version)) return `PocketBase ${version} is no longer supported for new instances or version changes. Use 0.23 or later.`;
-	if (selectable.length && !selectable.includes(version)) return `Invalid version ${version}. Version must be one of: ${selectable.join(", ")}`;
-	return null;
-};
 
 //#endregion
 //#region src/lib/handlers/signup/isAvailable.ts
@@ -2401,7 +2074,6 @@ const resetInstancesIdle = (app) => {
 //#region src/lib/handlers/instance/api/HandleInstancesRuntimeReset.ts
 const HandleInstancesRuntimeReset = (e) => {
 	const reset = resetInstancesIdle($app);
-	refreshAndBroadcastLivePlatformStats();
 	return e.json(200, {
 		ok: true,
 		reset
@@ -2510,7 +2182,6 @@ const HandleInstanceUpdate = (e) => {
 //#region src/lib/handlers/instance/bootstrap/HandleInstancesResetIdle.ts
 const HandleInstancesResetIdle = (_e) => {
 	resetInstancesIdle($app);
-	recountLivePlatformStats();
 };
 
 //#endregion
@@ -2624,123 +2295,6 @@ const HandleMigrateInstanceVersions = (_e) => {
 };
 
 //#endregion
-//#region src/lib/util/mkAudit.ts
-const mkAudit = (log, app) => {
-	return (event, note, context) => {
-		log(`top of audit`);
-		log(`AUDIT:${event}: ${note}`, JSON.stringify({ context }, null, 2));
-		app.save(new Record(app.findCollectionByNameOrId("audit"), {
-			event,
-			note,
-			context
-		}));
-	};
-};
-
-//#endregion
-//#region src/lib/handlers/instance/model/AfterCreate_notify_discord.ts
-const AfterCreate_notify_discord = (e) => {
-	const audit = mkAudit(mkLog(`instances:create:discord:notify`), $app);
-	const record = e.record;
-	if (!record) return;
-	const webhookUrl = process.env.DISCORD_STREAM_CHANNEL_URL;
-	if (!webhookUrl) return;
-	const version = record.get("version");
-	try {
-		$http.send({
-			url: webhookUrl,
-			method: "POST",
-			body: JSON.stringify({ content: `Someone just created an app running PocketBase v${version}` }),
-			headers: { "content-type": "application/json" },
-			timeout: 5
-		});
-	} catch (e) {
-		audit(`ERROR`, `Instance creation discord notify failed with ${e}`);
-	}
-};
-
-//#endregion
-//#region src/lib/handlers/instance/model/BeforeCreate_autoVacuum.ts
-const BeforeCreate_autoVacuum = (e) => {
-	e.record.set("autoVacuum", true);
-};
-
-//#endregion
-//#region src/lib/handlers/instance/model/BeforeCreate_version.ts
-/** New instances must use a selectable (0.23+) version, whichever path creates them. */
-const BeforeCreate_version = (e) => {
-	const log = mkLog(`BeforeCreate_version`);
-	const record = e.record;
-	if (!record) return;
-	const msg = selectableVersionError(record.get("version"), listSelectableVersions());
-	if (msg) {
-		log(`[ERROR] ${msg}`);
-		throw new BadRequestError(msg);
-	}
-};
-
-//#endregion
-//#region src/lib/handlers/instance/model/BeforeUpdate_cname.ts
-const BeforeUpdate_cname = (e) => {
-	const log = mkLog(`BeforeUpdate_cname`);
-	const record = e.record;
-	if (!record) return;
-	const id = record.id;
-	const newCname = record.get("cname").trim();
-	if (newCname === `${record.original().get("cname")}`.trim()) return;
-	if (newCname !== newCname.toLowerCase()) {
-		log(`${`[ERROR] [${id}] Custom domain ${newCname} must be lowercase.`}`);
-		throw new BadRequestError(`Custom domain must be lowercase.`);
-	}
-	if (newCname.length > 0) {
-		const result = new DynamicModel({ id: "" });
-		if ((() => {
-			try {
-				$app.db().newQuery(`select id from instances where lower(trim(cname)) = {:cname} and id <> {:id}`).bind({
-					cname: newCname,
-					id
-				}).one(result);
-			} catch (e) {
-				return false;
-			}
-			return true;
-		})()) {
-			const msg = `[ERROR] [${id}] Custom domain ${newCname} already in use.`;
-			log(`${msg}`);
-			throw new BadRequestError(msg);
-		}
-	}
-};
-
-//#endregion
-//#region src/lib/handlers/instance/model/BeforeUpdate_version.ts
-/** A version change must land on a selectable (0.23+) version. Instances that keep their version are not checked. */
-const BeforeUpdate_version = (e) => {
-	const log = mkLog(`BeforeUpdate_version`);
-	const record = e.record;
-	if (!record) return;
-	const version = record.get("version");
-	if (version === record.original().get("version")) return;
-	const msg = selectableVersionError(version, listSelectableVersions());
-	if (msg) {
-		log(`[ERROR] ${msg}`);
-		throw new BadRequestError(msg);
-	}
-};
-
-//#endregion
-//#region src/lib/handlers/instance/model/BeforeUpdateRequest_edge.ts
-/**
-* Only superusers move an instance to another edge (and so another region) through the records API; customers' instance
-* updates never touch `edge`. Moving an instance does not move its data: it stays on the old edge's disk.
-*/
-const BeforeUpdateRequest_edge = (e) => {
-	const record = e.record;
-	if (!record || e.hasSuperuserAuth()) return;
-	if (record.getString("edge") !== record.original().getString("edge")) throw new ForbiddenError(`Only a superuser can move an instance to another edge.`);
-};
-
-//#endregion
 //#region ../common/billing/accountClaim.ts
 /** How long the emailed claim link works. */
 const EMAIL_CLAIM_TTL_SECONDS = 10080 * 60;
@@ -2770,6 +2324,20 @@ const maskEmail = (email) => {
 const normalizeEmail = (email) => `${email ?? ``}`.trim().toLowerCase();
 /** Loose check before PocketBase's own validation; enough to give a clear message on the claim form. */
 const looksLikeEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+//#endregion
+//#region src/lib/util/mkAudit.ts
+const mkAudit = (log, app) => {
+	return (event, note, context) => {
+		log(`top of audit`);
+		log(`AUDIT:${event}: ${note}`, JSON.stringify({ context }, null, 2));
+		app.save(new Record(app.findCollectionByNameOrId("audit"), {
+			event,
+			note,
+			context
+		}));
+	};
+};
 
 //#endregion
 //#region ../common/schema/User.ts
@@ -5506,7 +5074,6 @@ const HandleMirrorSync = (e) => {
 	if (body.resetIdle) resetInstancesIdle($app);
 	const liveInstances = Array.isArray(body.instances) ? body.instances : [];
 	const updated = applyLiveInstances($app, liveInstances);
-	if (body.resetIdle || updated > 0) refreshAndBroadcastLivePlatformStats();
 	return e.json(200, { updated });
 };
 
@@ -5601,50 +5168,6 @@ const HandleProcessSingleNotification = (e) => {
 		return e.json(500, `${err}`);
 	}
 	return e.json(200, { status: "ok" });
-};
-
-//#endregion
-//#region src/lib/handlers/notify/model/HandleProcessNotification.ts
-const HandleProcessNotification = (e) => {
-	const log = mkLog(`notification:sendImmediately`);
-	const audit = mkAudit(log, $app);
-	const processNotification = mkNotificationProcessor(log, $app, false);
-	const notificationRec = e.record;
-	if (!notificationRec) return;
-	log({ notificationRec });
-	try {
-		$app.expandRecord(notificationRec, ["message_template"]);
-		if (!notificationRec.expandedOne(`message_template`)) throw new Error(`Missing message template`);
-		processNotification(notificationRec);
-	} catch (e) {
-		audit(`ERROR`, `${e}`, { notification: notificationRec.id });
-	}
-};
-
-//#endregion
-//#region src/lib/handlers/notify/model/HandleUserWelcomeMessage.ts
-const HandleUserWelcomeMessage = (e) => {
-	const newModel = e.record;
-	if (!newModel) return;
-	const oldModel = newModel.original();
-	const log = mkLog(`user-welcome-msg`);
-	const notify = mkNotifier(log, $app);
-	const audit = mkAudit(log, $app);
-	try {
-		log({
-			newModel,
-			oldModel
-		});
-		const isVerified = newModel.getBool("verified");
-		if (!isVerified) return;
-		if (isVerified === oldModel.getBool(`verified`)) return;
-		log(`user just became verified`);
-		const uid = newModel.id;
-		notify(`email`, `welcome`, uid);
-		newModel.set(`welcome`, new DateTime());
-	} catch (e) {
-		audit(`ERROR`, `${e}`, { user: newModel.id });
-	}
 };
 
 //#endregion
@@ -8335,43 +7858,6 @@ const HandleStripeWebhook = (e) => {
 };
 
 //#endregion
-//#region src/lib/handlers/user/model/bonusInstances.ts
-const log$1 = mkLog(`bonus-instances`);
-/** Recomputes `users.bonus_instances` from the user's `bonus_grants` (sum, floored at 0). */
-const recomputeBonusInstances = (uid) => {
-	if (!uid) return;
-	const row = new DynamicModel({ total: 0 });
-	$app.db().newQuery(`SELECT COALESCE(SUM(amount), 0) AS total FROM bonus_grants WHERE user = {:uid}`).bind({ uid }).one(row);
-	const total = Math.max(0, Math.floor(Number(row.total) || 0));
-	let user;
-	try {
-		user = $app.findRecordById("users", uid);
-	} catch {
-		return;
-	}
-	if (user.getInt("bonus_instances") === total) return;
-	user.set("bonus_instances", total);
-	$app.save(user);
-	log$1(`${uid}: bonus_instances = ${total}`);
-};
-/** After a grant is created, updated or deleted: recompute its user (and the previous user if it moved). */
-const AfterChange_bonusGrant = (e) => {
-	const uid = e.record?.getString("user") ?? "";
-	recomputeBonusInstances(uid);
-	const before = e.record?.original()?.getString("user") ?? "";
-	if (before && before !== uid) recomputeBonusInstances(before);
-};
-/**
-* Only superusers (and the grants hook) change bonus_instances. Production's users collection has no update rule, so
-* customers can't update their record at all; this guard keeps it that way even if that rule ever opens up.
-*/
-const BeforeUpdateRequest_guardBonusInstances = (e) => {
-	if (e.hasSuperuserAuth() || !e.record) return;
-	const stored = $app.findRecordById("users", e.record.id).getInt("bonus_instances");
-	if (e.record.getInt("bonus_instances") !== stored) e.record.set("bonus_instances", stored);
-};
-
-//#endregion
 //#region ../common/trustedIps.ts
 /** Max trusted IP entries per active account. */
 const TRUSTED_IPS_MAX = 5;
@@ -8525,19 +8011,11 @@ const HandleVersionsRequest = (e) => {
 };
 
 //#endregion
-exports.AfterChange_bonusGrant = AfterChange_bonusGrant;
-exports.AfterCreate_notify_discord = AfterCreate_notify_discord;
 exports.BM_CAMPAIGNS = BM_CAMPAIGNS;
 exports.BM_SENDS = BM_SENDS;
 exports.BM_SUPPRESSIONS = BM_SUPPRESSIONS;
-exports.BeforeCreate_autoVacuum = BeforeCreate_autoVacuum;
 exports.BeforeCreate_ssh_keys = BeforeCreate_ssh_keys;
-exports.BeforeCreate_version = BeforeCreate_version;
-exports.BeforeUpdateRequest_edge = BeforeUpdateRequest_edge;
-exports.BeforeUpdateRequest_guardBonusInstances = BeforeUpdateRequest_guardBonusInstances;
-exports.BeforeUpdate_cname = BeforeUpdate_cname;
 exports.BeforeUpdate_ssh_keys = BeforeUpdate_ssh_keys;
-exports.BeforeUpdate_version = BeforeUpdate_version;
 exports.HandleArchiveDownload = HandleArchiveDownload;
 exports.HandleBackupDownload = HandleBackupDownload;
 exports.HandleBillingCheckout = HandleBillingCheckout;
@@ -8565,7 +8043,6 @@ exports.HandleLemonSqueezyCancel = HandleLemonSqueezyCancel;
 exports.HandleLemonSqueezyCheckout = HandleLemonSqueezyCheckout;
 exports.HandleLemonSqueezyReconcile = HandleLemonSqueezyReconcile;
 exports.HandleLemonSqueezySale = HandleLemonSqueezySale;
-exports.HandleLivePlatformRefresh = HandleLivePlatformRefresh;
 exports.HandleLoyaltyBackfill = HandleLoyaltyBackfill;
 exports.HandleLoyaltyResume = HandleLoyaltyResume;
 exports.HandleLoyaltyResumePage = HandleLoyaltyResumePage;
@@ -8575,7 +8052,6 @@ exports.HandleMigrateCnamesToDomains = HandleMigrateCnamesToDomains;
 exports.HandleMigrateInstanceVersions = HandleMigrateInstanceVersions;
 exports.HandleMirrorSync = HandleMirrorSync;
 exports.HandleOutpostUnsubscribe = HandleOutpostUnsubscribe;
-exports.HandleProcessNotification = HandleProcessNotification;
 exports.HandleProcessSingleNotification = HandleProcessSingleNotification;
 exports.HandleSesError = HandleSesError;
 exports.HandleSignupCheck = HandleSignupCheck;
@@ -8585,58 +8061,31 @@ exports.HandleStatsRequest = HandleStatsRequest;
 exports.HandleStripeWebhook = HandleStripeWebhook;
 exports.HandleUserTrustedIpsGet = HandleUserTrustedIpsGet;
 exports.HandleUserTrustedIpsUpdate = HandleUserTrustedIpsUpdate;
-exports.HandleUserWelcomeMessage = HandleUserWelcomeMessage;
 exports.HandleVersionsRequest = HandleVersionsRequest;
-exports.LIVE_PLATFORM_TOPIC = LIVE_PLATFORM_TOPIC;
-exports.LIVE_VIEW_STATS_TOPIC = LIVE_VIEW_STATS_TOPIC;
-exports.broadcastLivePlatformStats = broadcastLivePlatformStats;
-exports.broadcastLiveViewStats = broadcastLiveViewStats;
 exports.buildMessage = buildMessage;
 exports.bulkMailLimits = bulkMailLimits;
 exports.cancelCampaign = cancelCampaign;
 exports.convertLegacyTemplate = convertLegacyTemplate;
 exports.countAudience = countAudience;
 exports.cronSweepCustomHostnames = cronSweepCustomHostnames;
-exports.getLivePlatformStats = getLivePlatformStats;
-exports.getLiveViewStats = getLiveViewStats;
 exports.getSettings = getSettings;
-exports.handleLivePlatformInstanceCreate = handleLivePlatformInstanceCreate;
-exports.handleLivePlatformInstanceDelete = handleLivePlatformInstanceDelete;
-exports.handleLivePlatformInstanceUpdate = handleLivePlatformInstanceUpdate;
-exports.handleLivePlatformStatsCron = handleLivePlatformStatsCron;
-exports.handleLivePlatformUserCreate = handleLivePlatformUserCreate;
-exports.handleLivePlatformUserDelete = handleLivePlatformUserDelete;
-exports.handleLivePlatformUserUpdate = handleLivePlatformUserUpdate;
-exports.handleLiveViewStatsCron = handleLiveViewStatsCron;
-exports.initLivePlatformStatsAtBoot = initLivePlatformStatsAtBoot;
-exports.initLiveViewStatsAtBoot = initLiveViewStatsAtBoot;
 exports.isSuppressed = isSuppressed;
 exports.markStaleEdges = markStaleEdges;
 exports.mkPublicStatsPath = mkPublicStatsPath;
-exports.normalizeInstanceStatus = normalizeInstanceStatus;
 exports.parseAudience = parseAudience;
 exports.parseToken = parseToken;
 exports.pauseCampaign = pauseCampaign;
 exports.previewCampaign = previewCampaign;
 exports.readTrustedIpsFromRecord = readTrustedIpsFromRecord;
 exports.reasonToDelete = reasonToDelete;
-exports.recomputeBonusInstances = recomputeBonusInstances;
-exports.recountLivePlatformStats = recountLivePlatformStats;
-exports.refreshAndBroadcastLivePlatformStats = refreshAndBroadcastLivePlatformStats;
-exports.refreshAndBroadcastLiveViewStats = refreshAndBroadcastLiveViewStats;
 exports.refreshCounters = refreshCounters;
-exports.refreshLiveViewStats = refreshLiveViewStats;
 exports.refreshPublicStats = refreshPublicStats;
 exports.resumeCampaign = resumeCampaign;
 exports.runBulkMailSender = runBulkMailSender;
 exports.saveSettings = saveSettings;
-exports.sendLivePlatformStatsToClient = sendLivePlatformStatsToClient;
-exports.sendLiveViewStatsToClient = sendLiveViewStatsToClient;
 exports.senderStep = senderStep;
 exports.startCampaign = startCampaign;
 exports.suppress = suppress;
 exports.sweepCustomHostnames = sweepCustomHostnames;
-exports.syncSuppressionToUser = syncSuppressionToUser;
-exports.syncUserToSuppressions = syncUserToSuppressions;
 exports.testCampaign = testCampaign;
 exports.unsubscribeUrl = unsubscribeUrl;

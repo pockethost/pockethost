@@ -1,4 +1,3 @@
-export * from './adminPlugins'
 export * from './bulkmail'
 export * from './cloudflare'
 export * from './downloads'

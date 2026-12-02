@@ -118,8 +118,11 @@ func mothership(args []string) {
 		Automigrate:  false,
 	})
 
-	registerTokens(app)      // API tokens (pbt_...) for deploys, checked by the edges
-	registerOwnerFields(app) // what instances get from their owners, so edges never read users
+	registerTokens(app)            // API tokens (pbt_...) for deploys, checked by the edges
+	registerOwnerFields(app)       // what instances get from their owners, so edges never read users
+	registerInstanceRules(app)     // autoVacuum, selectable versions, custom domains, edge moves
+	registerUserHooks(app)         // bonus_instances, the welcome email, notifications, unsubscribe <-> suppressions
+	live := registerLiveStats(app) // the `live` add-on's counts and realtime topics
 
 	app.OnServe().Bind(&hook.Handler[*core.ServeEvent]{
 		Func: func(e *core.ServeEvent) error {
@@ -132,6 +135,7 @@ func mothership(args []string) {
 			}
 			syncOwnerFieldsAtServe(e.App) // before the server listens: the backfill reaches edges through their dump
 			registerMirror(e)             // GET /api/mirror, the edges' dump, in Go
+			live.serve(e)                 // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
 			// the mothership keeps its own versions list (pocketbase_versions); nothing else writes it
 			scheduleVersions(e.App)
 			scheduleUsage(e.App)  // owners' disk use from the edges' instance_stats

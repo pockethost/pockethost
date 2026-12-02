@@ -22,46 +22,8 @@ routerAdd(
   },
   $apis.requireSuperuserAuth()
 )
-/** Default autoVacuum to true (PocketBase bool zero-default is false) */
-onRecordCreate((e) => {
-  require(`${__hooks}/mothership`).BeforeCreate_autoVacuum(e)
-  e.next()
-}, 'instances')
-
-/** New instances must use a selectable (0.23+) version */
-onRecordCreate((e) => {
-  require(`${__hooks}/mothership`).BeforeCreate_version(e)
-  e.next()
-}, 'instances')
-
-/** Validate instance version */
-onRecordUpdate((e) => {
-  require(`${__hooks}/mothership`).BeforeUpdate_version(e)
-  e.next()
-}, 'instances')
-
-/** Only superusers move an instance to another edge (its region is the edge's region) */
-onRecordUpdateRequest((e) => {
-  require(`${__hooks}/mothership`).BeforeUpdateRequest_edge(e)
-  e.next()
-}, 'instances')
-
-/** Validate cname */
-onRecordUpdate((e) => {
-  require(`${__hooks}/mothership`).BeforeUpdate_cname(e)
-  e.next()
-}, 'instances')
-
-/** Notify discord on instance create */
-// onRecordAfterCreateSuccess((e) => {
-//   e.next()
-//   return require(`${__hooks}/mothership`).AfterCreate_notify_discord(e)
-// }, 'instances')
-
-onBootstrap((e) => {
-  e.next()
-  // return require(`${__hooks}/mothership`).HandleMigrateInstanceVersions(e)
-})
+// The instances record rules (autoVacuum, selectable versions, custom domains, edge moves) are Go:
+// cmd/pockethost/mothership_instance_rules.go.
 
 /** Reset instance status to idle on start */
 onBootstrap((e) => {
