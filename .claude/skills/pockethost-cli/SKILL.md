@@ -56,7 +56,7 @@ Update **both** in the same PR:
 - `packages/cli/README.md`
 - the CLI docs page under `packages/dashboard/src/routes/(static)/docs/`
 
-See [`.cursor/rules/pockethost-cli.mdc`](../../rules/pockethost-cli.mdc). Blog posts are optional announcements, not a
+See "When editing the customer CLI" in the root [`AGENTS.md`](../../../AGENTS.md). Blog posts are optional announcements, not a
 substitute.
 
 ## Deploy key (SFTP prep)

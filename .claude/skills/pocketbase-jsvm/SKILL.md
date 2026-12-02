@@ -231,7 +231,7 @@ const log = mkLog('main')
 
 - User hooks: upload to `pb_hooks/` via FTP; changes restart the instance.
 - Instance templates: `packages/server/src/instance-app/`, one set for every version. Files detect the API at runtime (`typeof onBootstrap`, migration arg type). See `pb_hooks/_ph_lib.js` `adminSync` for a side-by-side API diff.
-- Mothership hooks (≥ v0.23 / v0.39): `packages/server/src/mothership-app/pb_hooks/` — port guide in [v023-upgrade.md](v023-upgrade.md). **Source** is `src/lib/handlers/`; see [.cursor/rules/mothership-hooks.mdc](../../rules/mothership-hooks.mdc)
+- Mothership hooks (≥ v0.23 / v0.39): `packages/server/src/mothership-app/pb_hooks/` — port guide in [v023-upgrade.md](v023-upgrade.md). **Source** is `src/lib/handlers/`; see [`packages/server/src/mothership-app/AGENTS.md`](../../../packages/server/src/mothership-app/AGENTS.md)
 - Typings: `instance-app/types/types.d.ts` (legacy instances); `mothership-app/src/types/types.d.ts` (control plane)
 - PocketHost sandbox may restrict `$os` — avoid OS-level calls.
 

@@ -1,14 +1,14 @@
 ---
 name: dashboard-browser-qa
 description: >-
-  QA the PocketHost dashboard in the Cursor IDE browser (cursor-ide-browser MCP).
+  QA the PocketHost dashboard in a browser driven by your browser automation tool.
   Use when verifying UI changes, testing login flows, checking styling, or when the
   user asks to open or test the dashboard in the browser.
 ---
 
 # Dashboard browser QA
 
-The **Cursor IDE browser works** for PocketHost dashboard QA. Use the `cursor-ide-browser` MCP tools. Do not skip browser verification because you assume automation is unavailable.
+Use whatever browser automation your agent has (a built-in browser, a browser MCP, Playwright). Do not skip browser verification because you assume automation is unavailable.
 
 ## Prerequisites
 
@@ -29,24 +29,20 @@ Do not paste credentials into chat, commits, or rules. Reference the file path o
 
 ## Login flow
 
-1. `browser_navigate` → `https://pockethost.lvh.me/login`
-2. `browser_lock` before interactions (after navigate, or lock first if a tab already exists)
-3. Fill `#email` and `#password`. Svelte `bind:value` needs CDP `Runtime.evaluate` that sets `.value` and dispatches `input` on each field
-4. Click submit, then `browser_snapshot` to confirm redirect (e.g. `/instances`)
-5. `browser_unlock` when done
+1. Navigate to `https://pockethost.lvh.me/login`
+2. Fill `#email` and `#password`. Svelte `bind:value` only sees the change if each field gets an `input` event: type into the fields, or set `.value` and dispatch `input` from page script
+3. Click submit, then read the page to confirm the redirect (e.g. `/instances`)
 
 ## Verification workflow
 
-1. `browser_snapshot` for structure and refs before clicking
-2. `browser_take_screenshot` after meaningful UI changes
+1. Read the page structure (accessibility tree or DOM snapshot) before clicking
+2. Take a screenshot after meaningful UI changes
 3. Navigate the **task flow** the user cares about (not just the edited component in isolation)
 4. Check mobile-ish width if layout is responsive
-
-Lock order: navigate → lock → interact → unlock.
 
 ## When to use
 
 - After dashboard UI/UX changes
 - When the user reports "hard to use" or confusing flows
 - Before shipping customer-visible `(app)/` route changes
-- Pair with [.cursor/rules/dashboard-ux.mdc](../../rules/dashboard-ux.mdc) for styling expectations
+- Pair with [`packages/dashboard/AGENTS.md`](../../../packages/dashboard/AGENTS.md) for styling expectations

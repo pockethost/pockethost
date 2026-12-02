@@ -31,7 +31,7 @@ Registration hook is bundled by tsdown. Static assets under `pb_admin_ext/` are 
 
 ### Deploy
 
-Production mothership PM2 app serves from the deployed `mothership-app/` tree. Ensure `pb_admin_ext/` ships with `pb_hooks/` on every deploy. Hook bundle swaps require mothership stop/reload per `.cursor/rules/mothership-hooks.mdc`.
+The production mothership is the Go binary. It embeds `pb_hooks/`, `pb_migrations/` and `pb_admin_ext/live` from `packages/pockethost-go/mothershipapp/app/`, a copy made by `pnpm sync:mothership-embed` (`pnpm check:mothership-embed` fails when it is stale). Run the sync after changing `pb_admin_ext/` or the hooks, and commit both trees. Build rules: [`packages/server/src/mothership-app/AGENTS.md`](../../../packages/server/src/mothership-app/AGENTS.md).
 
 ## Customer instances
 

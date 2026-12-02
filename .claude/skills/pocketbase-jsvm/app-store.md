@@ -98,5 +98,5 @@ After hook changes: `pnpm --filter pockethost-mothership-app build`.
 
 - [constraints.md](constraints.md) — general Goja limits
 - [SKILL.md](SKILL.md) — hook layout and version split
-- `.cursor/skills/pocketbase-admin-plugins/realtime-and-sse.md` — SSE topics that use store counters
-- `.cursor/rules/mothership-hooks.mdc` — tsdown build boundary
+- `.claude/skills/pocketbase-admin-plugins/realtime-and-sse.md` — SSE topics that use store counters
+- `packages/server/src/mothership-app/AGENTS.md` — tsdown build boundary

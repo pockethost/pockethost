@@ -22,8 +22,10 @@ Equivalent to:
 pnpm lint && \
   pnpm --filter @pockethost/server check:types && \
   pnpm --filter pockethost check:types && \
+  pnpm --filter pockethost build && node packages/cli/dist/cli.js --version && \
   pnpm --filter @pockethost/dashboard check:types && \
   pnpm check:mothership-hooks && \
+  pnpm check:mothership-embed && \
   pnpm test
 ```
 
@@ -73,7 +75,8 @@ The check itself never writes `pb_hooks/`. Rebuilding does, and on the productio
 pnpm --filter pockethost-mothership-app build
 ```
 
-Commit regenerated `pb_hooks/`, then re-run `pnpm check:mothership-hooks`.
+Then `pnpm sync:mothership-embed` (the Go binary embeds a copy). Commit the regenerated `pb_hooks/` and
+`packages/pockethost-go/mothershipapp/app/`, then re-run `pnpm check:mothership-hooks` and `pnpm check:mothership-embed`.
 
 ### Tests
 
@@ -102,7 +105,7 @@ pnpm check:ci
 
 Symptom: `Cannot access url.searchParams on a page with prerendering enabled` or `Error: 500 /some-route` during `vite build`.
 
-Fix: see **Prerender (static routes)** in [.cursor/rules/dashboard-ux.mdc](../../rules/dashboard-ux.mdc). Usually guard with `browser` or move the read to `onMount`. Re-run `pnpm check:ci`.
+Fix: see **Prerender (static routes)** in [`packages/dashboard/AGENTS.md`](../../../packages/dashboard/AGENTS.md). Usually guard with `browser` or move the read to `onMount`. Re-run `pnpm check:ci`.
 
 ## Pair with commit
 

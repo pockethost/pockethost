@@ -80,7 +80,7 @@ Pick one layout per app and reference it consistently in `$os.dirFS(...)`.
 - Hook registration code can live in `mothership-app/src/lib/handlers/…/hooks.ts` (bundled by tsdown into `pb_hooks/mothership.pb.js`).
 - **Static extension assets are not bundled by tsdown.** Ship `pb_admin_ext/` as real files beside `pb_hooks/` in the mothership app directory on the host.
 - Use `$os.dirFS(\`${__hooks}/../pb_admin_ext/…\`)` so paths resolve whether hooks run from `pb_hooks/mothership.pb.js` or the bundle.
-- Stop mothership before swapping hook bundles (see `.cursor/rules/mothership-hooks.mdc`).
+- Stop mothership before swapping hook bundles (PocketBase hot-reloads hook files on disk; see the `pocketbase-jsvm` skill).
 
 ## Customer instances (PocketHost)
 

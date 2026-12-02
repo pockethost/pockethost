@@ -72,7 +72,7 @@ TypeScript handlers compile with **tsdown** into `pb_hooks/mothership.js` and ru
 - Import via `$common/<file>` subpaths (`"$common/*": ["../common/*"]` in mothership tsconfig). Avoid runtime `$common` barrel imports.
 - After hook changes: `pnpm --filter pockethost-mothership-app build` — **zero** `[UNRESOLVED_IMPORT]` warnings.
 
-See [.cursor/rules/mothership-hooks.mdc](../../../rules/mothership-hooks.mdc).
+See [`packages/server/src/mothership-app/AGENTS.md`](../../../packages/server/src/mothership-app/AGENTS.md).
 
 ## PocketHost docs source
 
