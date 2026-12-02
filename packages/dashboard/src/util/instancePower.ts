@@ -1,10 +1,18 @@
 import { InstanceStatus, type InstanceFields } from '@pockethost/server/common'
 
+/** Statuses where a process is still up. Idle, Unknown and Failed mean nothing is running. */
+const ACTIVE_STATUSES: ReadonlySet<InstanceStatus> = new Set([
+  InstanceStatus.Port,
+  InstanceStatus.Starting,
+  InstanceStatus.Running,
+  InstanceStatus.Vacuuming,
+])
+
 export const isInstanceShuttingDown = (instance: Pick<InstanceFields, 'power' | 'status'>) =>
-  !instance.power && instance.status !== InstanceStatus.Idle && instance.status !== InstanceStatus.Unknown
+  !instance.power && ACTIVE_STATUSES.has(instance.status)
 
 export const isInstanceFullyOff = (instance: Pick<InstanceFields, 'power' | 'status'>) =>
-  !instance.power && instance.status === InstanceStatus.Idle
+  !instance.power && !ACTIVE_STATUSES.has(instance.status)
 
 export type InstanceRuntimeState = 'running' | 'sleeping' | 'starting' | 'vacuuming' | 'failed' | 'off'
 
