@@ -33,7 +33,7 @@ func Setup(cfg Config) func(inst pocker.Instance, app core.App) error {
 				}
 				const prefix = "@auto_pb_backup_"
 				name := prefix + "ph_" + time.Now().UTC().Format("20060102150405") + ".zip"
-				if err := re.App.CreateBackup(re.Request.Context(), name); err != nil {
+				if err := re.App.CreateBackup(name); err != nil {
 					// most often another backup or restore is already running
 					return re.JSON(http.StatusConflict, map[string]string{"error": fmt.Sprintf("Backup failed: %v", err)})
 				}
