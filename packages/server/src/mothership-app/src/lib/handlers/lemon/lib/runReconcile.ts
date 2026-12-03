@@ -24,6 +24,7 @@ import {
   loadAllLsBillingItems,
   loadBillingItems,
   lsEmailsFor,
+  loadBillingV1Items,
   reconcileUser,
   rememberLsEmails,
   upsertBillingItem,
@@ -396,7 +397,9 @@ export const runReconcile = (opts: ReconcileOptions = {}) => {
       const all = Object.values(merged).map((f) => f.item)
       const oldPreserve = existing.find(isPreserve)
       const base = onlyUser ? all : all.filter((i) => !isPreserve(i))
-      const withoutPreserve = reconcileEntitlement(base, now)
+      // Billing's own items count too, but are never merged into (or written back to) billing_items.
+      const v1 = loadBillingV1Items($app, uid)
+      const withoutPreserve = reconcileEntitlement([...base, ...v1], now)
       const gap = Math.max(0, current.subscription_quantity - withoutPreserve.subscription_quantity)
 
       let preserveWrite: Plan['preserveWrite']
@@ -427,7 +430,7 @@ export const runReconcile = (opts: ReconcileOptions = {}) => {
         }
       }
 
-      const items = preserveItem ? [...base, preserveItem] : base
+      const items = [...(preserveItem ? [...base, preserveItem] : base), ...v1]
       const computed = reconcileEntitlement(items, now)
       if (preserveItem && isBillingItemActive(preserveItem, now)) {
         preserved.push({
@@ -537,6 +540,7 @@ export const runReconcile = (opts: ReconcileOptions = {}) => {
       const { leaving, arriving } = outside[id]!
       const items = [
         ...loadBillingItems($app, id).filter((i) => !leaving.includes(lsResourceKeyOfItem(i) || ``)),
+        ...loadBillingV1Items($app, id),
         ...arriving,
       ]
       affectedOutsideRun.push({

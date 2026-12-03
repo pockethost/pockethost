@@ -63,6 +63,46 @@ export const loadBillingItemRecords = (app: core.App, userId: string) =>
     .findRecordsByFilter(COLLECTION, `user = {:user}`, `created`, 0, 0, { user: userId })
     .filter((r): r is core.Record => !!r)
 
+/**
+ * Billing's statuses (PocketOne ext/billing, payments/v1) in the Lemon Squeezy words `isBillingItemActive` reads, so a
+ * Billing item counts exactly when Billing counts it. The same table is in the Go side (mothership_billing.go).
+ */
+const BILLING_V1_STATUS: Record<string, Record<string, string>> = {
+  subscription: { trialing: `on_trial`, active: `active`, past_due: `past_due`, cancelling: `cancelled` },
+  order: { paid: `paid`, partially_refunded: `partial_refund` },
+  manual: { active: `active` },
+}
+
+/**
+ * The user's items in Billing's `_billing_items` (purchases through PocketOne's Billing extension), as billing items.
+ * They count toward the user's instances (reconcileUser) but are never written back to `billing_items`.
+ */
+export const loadBillingV1Items = (app: core.App, userId: string): BillingItem[] =>
+  app
+    .findRecordsByFilter(
+      `_billing_items`,
+      `owner_collection = 'users' && owner = {:owner}`,
+      `created`,
+      0,
+      0,
+      { owner: userId }
+    )
+    .filter((r): r is core.Record => !!r)
+    .map((rec) => {
+      const kind = rec.getString(`kind`) as BillingItem['kind']
+      return {
+        provider: (rec.getString(`processor`) || `manual`) as BillingItem['provider'],
+        kind,
+        external_id: rec.getString(`external_id`),
+        sku: rec.getString(`product`) as BillingItem['sku'],
+        quantity: rec.getInt(`quantity`),
+        status: BILLING_V1_STATUS[kind]?.[rec.getString(`status`)] ?? `ended`,
+        ends_at: isoOrUndefined(rec.getString(`ends_at`)),
+        renews_at: isoOrUndefined(rec.getString(`renews_at`)),
+      }
+    })
+
+/** The user's `billing_items` rows. Billing's own items are in loadBillingV1Items. */
 export const loadBillingItems = (app: core.App, userId: string): BillingItem[] =>
   loadBillingItemRecords(app, userId).map(toItem)
 
@@ -316,8 +356,15 @@ const applyEntitlement = (userRec: core.Record, e: ReconciledEntitlement) => {
   userRec.set(`subscription_status`, e.subscription_status)
 }
 
-/** Recompute the user's entitlement from all billing items and save it. */
-export const reconcileUser = (app: core.App, userRec: core.Record, items = loadBillingItems(app, userRec.id)) => {
+/**
+ * Recompute the user's entitlement from all their items (`billing_items` and Billing's `_billing_items`) and save it.
+ * The Go side (mothership_billing.go) does the same when Billing writes an item.
+ */
+export const reconcileUser = (
+  app: core.App,
+  userRec: core.Record,
+  items = [...loadBillingItems(app, userRec.id), ...loadBillingV1Items(app, userRec.id)]
+) => {
   const before = userRec.getInt(`subscription_quantity`)
   const entitlement = reconcileEntitlement(items, new Date())
   applyEntitlement(userRec, entitlement)

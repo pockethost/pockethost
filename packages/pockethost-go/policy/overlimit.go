@@ -30,7 +30,7 @@ type Account struct {
 	OverSince   time.Time // users.over_limit_since: when the account was first seen over its plan (zero: not marked)
 	LapsedSince time.Time // users.lapsed_since: when the owner was told the plan ended (zero: not marked)
 	Suspended   bool      // users.suspension is set
-	PaidBefore  bool      // has any billing_items row
+	PaidBefore  bool      // has any billing_items or Billing _billing_items row
 	Instances   []Instance
 }
 
@@ -194,7 +194,8 @@ func LoadAccounts(app core.App) ([]Account, error) {
 	var payers []struct {
 		User string `db:"user"`
 	}
-	if err := app.DB().NewQuery(`SELECT DISTINCT user FROM billing_items`).All(&payers); err != nil {
+	if err := app.DB().NewQuery(`SELECT DISTINCT user FROM billing_items
+		UNION SELECT DISTINCT owner FROM _billing_items WHERE owner_collection = 'users'`).All(&payers); err != nil {
 		return nil, fmt.Errorf("billing_items: %w", err)
 	}
 	paid := make(map[string]bool, len(payers))

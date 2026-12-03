@@ -833,6 +833,41 @@ const findBillingItemRecord = (app, item) => {
 	}
 };
 const loadBillingItemRecords = (app, userId) => app.findRecordsByFilter(COLLECTION, `user = {:user}`, `created`, 0, 0, { user: userId }).filter((r) => !!r);
+/**
+* Billing's statuses (PocketOne ext/billing, payments/v1) in the Lemon Squeezy words `isBillingItemActive` reads, so a
+* Billing item counts exactly when Billing counts it. The same table is in the Go side (mothership_billing.go).
+*/
+const BILLING_V1_STATUS = {
+	subscription: {
+		trialing: `on_trial`,
+		active: `active`,
+		past_due: `past_due`,
+		cancelling: `cancelled`
+	},
+	order: {
+		paid: `paid`,
+		partially_refunded: `partial_refund`
+	},
+	manual: { active: `active` }
+};
+/**
+* The user's items in Billing's `_billing_items` (purchases through PocketOne's Billing extension), as billing items.
+* They count toward the user's instances (reconcileUser) but are never written back to `billing_items`.
+*/
+const loadBillingV1Items = (app, userId) => app.findRecordsByFilter(`_billing_items`, `owner_collection = 'users' && owner = {:owner}`, `created`, 0, 0, { owner: userId }).filter((r) => !!r).map((rec) => {
+	const kind = rec.getString(`kind`);
+	return {
+		provider: rec.getString(`processor`) || `manual`,
+		kind,
+		external_id: rec.getString(`external_id`),
+		sku: rec.getString(`product`),
+		quantity: rec.getInt(`quantity`),
+		status: BILLING_V1_STATUS[kind]?.[rec.getString(`status`)] ?? `ended`,
+		ends_at: isoOrUndefined(rec.getString(`ends_at`)),
+		renews_at: isoOrUndefined(rec.getString(`renews_at`))
+	};
+});
+/** The user's `billing_items` rows. Billing's own items are in loadBillingV1Items. */
 const loadBillingItems = (app, userId) => loadBillingItemRecords(app, userId).map(toItem);
 const storedOrderId = (rec) => {
 	try {
@@ -1049,8 +1084,11 @@ const applyEntitlement = (userRec, e) => {
 	userRec.set(`product_sku`, e.product_sku);
 	userRec.set(`subscription_status`, e.subscription_status);
 };
-/** Recompute the user's entitlement from all billing items and save it. */
-const reconcileUser = (app, userRec, items = loadBillingItems(app, userRec.id)) => {
+/**
+* Recompute the user's entitlement from all their items (`billing_items` and Billing's `_billing_items`) and save it.
+* The Go side (mothership_billing.go) does the same when Billing writes an item.
+*/
+const reconcileUser = (app, userRec, items = [...loadBillingItems(app, userRec.id), ...loadBillingV1Items(app, userRec.id)]) => {
 	const before = userRec.getInt(`subscription_quantity`);
 	const entitlement = reconcileEntitlement(items, /* @__PURE__ */ new Date());
 	applyEntitlement(userRec, entitlement);
@@ -2080,7 +2118,8 @@ const runReconcile = (opts = {}) => {
 		const all = Object.values(merged).map((f) => f.item);
 		const oldPreserve = existing.find(isPreserve);
 		const base = onlyUser ? all : all.filter((i) => !isPreserve(i));
-		const withoutPreserve = reconcileEntitlement(base, now);
+		const v1 = loadBillingV1Items($app, uid);
+		const withoutPreserve = reconcileEntitlement([...base, ...v1], now);
 		const gap = Math.max(0, current.subscription_quantity - withoutPreserve.subscription_quantity);
 		let preserveWrite;
 		let preserveItem;
@@ -2115,7 +2154,7 @@ const runReconcile = (opts = {}) => {
 				});
 			}
 		}
-		const items = preserveItem ? [...base, preserveItem] : base;
+		const items = [...preserveItem ? [...base, preserveItem] : base, ...v1];
 		const computed = reconcileEntitlement(items, now);
 		if (preserveItem && isBillingItemActive(preserveItem, now)) preserved.push({
 			user_id: uid,
@@ -2212,7 +2251,11 @@ const runReconcile = (opts = {}) => {
 	for (const id of Object.keys(outside)) try {
 		const rec = $app.findRecordById(`users`, id);
 		const { leaving, arriving } = outside[id];
-		const items = [...loadBillingItems($app, id).filter((i) => !leaving.includes(lsResourceKeyOfItem(i) || ``)), ...arriving];
+		const items = [
+			...loadBillingItems($app, id).filter((i) => !leaving.includes(lsResourceKeyOfItem(i) || ``)),
+			...loadBillingV1Items($app, id),
+			...arriving
+		];
 		affectedOutsideRun.push({
 			user_id: id,
 			email: lc(rec.getString(`email`)),
