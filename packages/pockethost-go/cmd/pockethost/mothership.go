@@ -17,6 +17,7 @@ import (
 	"github.com/pockethost/pockethost/packages/pockethost-go/fleet"
 	"github.com/pockethost/pockethost/packages/pockethost-go/mothershipapp"
 	apitokens "pocketone.dev/ext/api-tokens"
+	"pocketone.dev/ext/billing"
 	"pocketone.dev/ext/bulkmail"
 	"pocketone.dev/ext/bundle"
 	"pocketone.dev/ext/config"
@@ -24,6 +25,7 @@ import (
 	"pocketone.dev/ext/jsvm"
 	p1mothership "pocketone.dev/ext/mothership"
 	"pocketone.dev/ext/standard"
+	"pocketone.dev/ext/stripe"
 )
 
 // mothership runs PocketHost's mothership: one trusted PocketOne app whose JS hooks, JS migrations and admin
@@ -98,6 +100,10 @@ func mothership(args []string) {
 	// bulk mail's limits (default 5 a second, 5,000 a day) sized for campaigns to every PocketHost user
 	set.BulkMail = bulkmail.New(bulkmail.Config{Rate: 10, Daily: 50000})
 	set.Add(fleetExtensions()...) // instance.watch/v1: the edges' lazy mirror (one stream each, hostnames on demand)
+	// Billing (billing/v1 at /api/_c/billing/v1/, its own _billing_* collections and migrations) with Stripe as its
+	// processor, beside the mothership's own Lemon Squeezy and Stripe code (billing_items, /api/billing/*,
+	// /api/stripe/webhook), which it doesn't touch. Its keys are set on the admin's Billing page.
+	set.Add(billing.New(billing.Config{}), stripe.New(stripe.Config{}))
 	if err := set.Register(app, jsvm.Config{
 		Extensions: []any{bundle.Hooks(hooks), bundle.Migrations(mothershipapp.Migrations())},
 		VM:         mothershipJSLimits(appCfg.JS.VM),

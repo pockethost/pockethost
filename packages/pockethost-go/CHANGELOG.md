@@ -29,6 +29,10 @@ the two version numbers don't match.
 
 - `pockethost version` is gone: use `pockethost --version` (or `-v`). Scripts that call `pockethost version` must switch.
 
+### Added
+
+- The mothership has Billing and its Stripe processor (PocketOne's `ext/billing` and `ext/stripe`): a Billing page in the admin and Billing's own `_billing_*` collections, empty and unused for now. The mothership's Lemon Squeezy and Stripe billing (`billing_items`, `/api/ls/*`, `/api/billing/*`, `/api/stripe/webhook`) is unchanged.
+
 ### Changed
 
 - The mothership no longer serves `POST /api/sns`: SES bounce and complaint notifications go to bulk mail's `/api/_c/mail.feedback/v1/ses`, which suppresses the address and, with its unverify setting on, unverifies the account.
@@ -39,6 +43,7 @@ the two version numbers don't match.
 
 ### PocketOne
 
+- Built on PocketOne main at [`ac34290eb`](https://github.com/pocketonehq/pocketone/commit/ac34290eb) (PocketBase v0.43.0): Billing, Stripe, Paddle and Creem extensions, of which the mothership adds Billing and Stripe.
 - Built on PocketOne main at [`6d49801a4`](https://github.com/pocketonehq/pocketone/commit/6d49801a4) (PocketBase v0.43.0): bulk mail's **Links URL** setting, so the mothership's unsubscribe links can point at its own address instead of the Application URL.
 - Built on PocketOne main at [`cd3fd9d04`](https://github.com/pocketonehq/pocketone/commit/cd3fd9d04) (PocketBase v0.43.0): the mothership runs bulk mail on PocketOne's bulk mail extension (campaigns on its Mail screens, recipients rechecked against the audience at send time, and an option to unverify accounts on a bounce or complaint).
 - Built on PocketOne main at [`f43534c45`](https://github.com/pocketonehq/pocketone/commit/f43534c45) (PocketBase v0.42.3): the mothership's watch server stops and waits for its resolves on terminate, so stopping the mothership no longer panics.
