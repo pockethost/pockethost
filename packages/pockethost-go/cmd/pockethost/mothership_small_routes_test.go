@@ -45,35 +45,6 @@ func TestParseSSHEd25519PublicKey(t *testing.T) {
 	}
 }
 
-func TestStopPlatformEmail(t *testing.T) {
-	app := hotApp(t)
-	u := newUser(t, app, "bounce@example.com")
-	u.SetVerified(true)
-	must(t, app.Save(u))
-	stopPlatformEmail(app, "Bounce@Example.com", "bounced") // SES may change case; the user lookup is exact
-	stopPlatformEmail(app, "bounce@example.com", "bounced")
-	u, _ = app.FindRecordById("users", u.Id)
-	if u.Verified() || !u.GetBool("unsubscribe") {
-		t.Fatalf("verified %v unsubscribe %v", u.Verified(), u.GetBool("unsubscribe"))
-	}
-	s, err := app.FindFirstRecordByData(bulkmailSuppressions, "email", "bounce@example.com")
-	if err != nil || s.GetString("reason") != "bounced" || s.GetString("source") != "ses" {
-		t.Fatalf("suppression %v %v", s, err)
-	}
-	stopPlatformEmail(app, "nobody@example.com", "complained")
-	if _, err := app.FindFirstRecordByData(bulkmailSuppressions, "email", "nobody@example.com"); err != nil {
-		t.Error("an unknown address is still suppressed")
-	}
-}
-
-func TestConfirmSNSSubscriptionOnlyAmazon(t *testing.T) {
-	for _, u := range []string{"http://sns.us-east-1.amazonaws.com/x", "https://evil.example/x", "https://amazonaws.com.evil.example/", ""} {
-		if err := confirmSNSSubscription(u); err == nil || !strings.Contains(err.Error(), "not an Amazon") {
-			t.Errorf("%q: %v", u, err)
-		}
-	}
-}
-
 func TestDownloadLinks(t *testing.T) {
 	const id, secret = "abcdefghijklmno", "s3cret"
 	now := time.Unix(1_800_000_000, 0)

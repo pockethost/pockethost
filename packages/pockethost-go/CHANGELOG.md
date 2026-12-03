@@ -29,6 +29,10 @@ the two version numbers don't match.
 
 - `pockethost version` is gone: use `pockethost --version` (or `-v`). Scripts that call `pockethost version` must switch.
 
+### Changed
+
+- The mothership no longer serves `POST /api/sns`: SES bounce and complaint notifications go to bulk mail's `/api/_c/mail.feedback/v1/ses`, which suppresses the address and, with its unverify setting on, unverifies the account.
+
 ### Fixed
 
 - `pockethost --version` and `-v` print the version without reading `pocketone.yaml` or its `.env`, so they work on an edge from any shell. They used to fail with "not set in the .env or the environment" unless the edge's env file was passed.

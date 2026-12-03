@@ -143,7 +143,7 @@ func mothership(args []string) {
 			registerMirror(e)           // GET /api/mirror, the edges' dump, in Go
 			registerEdgeRoutes(e)       // heartbeat, the edges' instance reports, stale edges, runtime reset
 			registerPublicRoutes(e)     // /api/versions, /stats.json, /api/unsubscribe, /api/user/trusted-ips
-			registerMailRoutes(e)       // POST /api/mail, POST /api/sns (SES bounces and complaints)
+			registerMailRoutes(e)       // POST /api/mail
 			registerSignupRoutes(e)     // GET/POST /api/signup
 			registerDownloadRoutes(e)   // signed archive and backup links under /_ph/
 			registerCloudflareRoutes(e) // custom hostname register, sweep, daily sweep cron
