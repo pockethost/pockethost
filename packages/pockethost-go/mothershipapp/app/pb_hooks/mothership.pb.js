@@ -1,20 +1,4 @@
 
-//#region src/lib/handlers/bulkmail/hooks.ts
-routerAdd("GET", "/api/bulkmail/settings", (e) => require(`${__hooks}/mothership`).HandleBulkMailGetSettings(e), $apis.requireSuperuserAuth());
-routerAdd("PATCH", "/api/bulkmail/settings", (e) => require(`${__hooks}/mothership`).HandleBulkMailSaveSettings(e), $apis.requireSuperuserAuth());
-routerAdd("POST", "/api/bulkmail/audience/count", (e) => require(`${__hooks}/mothership`).HandleBulkMailCount(e), $apis.requireSuperuserAuth());
-routerAdd("POST", "/api/bulkmail/campaigns/{id}/{action}", (e) => require(`${__hooks}/mothership`).HandleBulkMailCampaignAction(e), $apis.requireSuperuserAuth());
-routerAdd("GET", "/api/bulkmail/unsubscribe", (e) => require(`${__hooks}/mothership`).HandleBulkMailUnsubscribePage(e));
-routerAdd("POST", "/api/bulkmail/unsubscribe", (e) => require(`${__hooks}/mothership`).HandleBulkMailUnsubscribe(e));
-routerAdd("POST", "/api/bulkmail/feedback/webhook", (e) => require(`${__hooks}/mothership`).HandleBulkMailWebhook(e));
-cronAdd("bulkmail-sender", "* * * * *", () => {
-	require(`${__hooks}/mothership`).runBulkMailSender();
-});
-onRecordUpdateRequest((e) => {
-	return require(`${__hooks}/mothership`).HandleBulkMailCampaignUpdateRequest(e);
-}, "_bulkmail_campaigns");
-
-//#endregion
 //#region src/lib/handlers/lemon/hooks.ts
 routerAdd("POST", "/api/ls/checkout", (e) => {
 	return require(`${__hooks}/mothership`).HandleLemonSqueezyCheckout(e);

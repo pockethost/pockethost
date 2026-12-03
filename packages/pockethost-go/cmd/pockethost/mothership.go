@@ -17,6 +17,7 @@ import (
 	"github.com/pockethost/pockethost/packages/pockethost-go/fleet"
 	"github.com/pockethost/pockethost/packages/pockethost-go/mothershipapp"
 	apitokens "pocketone.dev/ext/api-tokens"
+	"pocketone.dev/ext/bulkmail"
 	"pocketone.dev/ext/bundle"
 	"pocketone.dev/ext/config"
 	"pocketone.dev/ext/extkit"
@@ -94,15 +95,8 @@ func mothership(args []string) {
 	set := standard.New()
 	set.Providers = standard.ConfiguredProviders() // pocketone.yaml's providers: section
 	set.APITokens = apitokens.New(mothershipTokens)
-	// The mothership's JS already runs bulk mail on ext/bulkmail's tables, with its own sender (a JS port, routes under
-	// /api/bulkmail): a second sender on the same queue would send campaigns twice. Off until the port is retired;
-	// pocketone.yaml decides the other members.
-	set.Switches = func(name string) extkit.Config {
-		if name == "bulkmail" {
-			return extkit.Config{{"enabled": false}}
-		}
-		return standard.ConfiguredSwitches(name)
-	}
+	// bulk mail's limits (default 5 a second, 5,000 a day) sized for campaigns to every PocketHost user
+	set.BulkMail = bulkmail.New(bulkmail.Config{Rate: 10, Daily: 50000})
 	set.Add(fleetExtensions()...) // instance.watch/v1: the edges' lazy mirror (one stream each, hostnames on demand)
 	if err := set.Register(app, jsvm.Config{
 		Extensions: []any{bundle.Hooks(hooks), bundle.Migrations(mothershipapp.Migrations())},
