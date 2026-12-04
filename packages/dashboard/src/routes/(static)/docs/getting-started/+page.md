@@ -10,7 +10,7 @@ Welcome to PocketHost! This guide will help you set up your first PocketBase ins
 
 The first step is to pick a plan and pay. Your account is created from your payment.
 
-- **Pick a plan**: Visit [pockethost.io/pricing](https://pockethost.io/pricing) and choose a plan. Checkout opens right there.
+- **Pick a plan**: Visit [pockethost.io/pricing](https://pockethost.io/pricing) and choose a plan. Checkout opens on Stripe's payment page, then brings you back here.
 - **Set up your account**: After you pay, choose the email you want to sign in with and a password. We fill in the email you paid with, and you can change it. We also email a setup link to the email you paid with, so you can finish later or from another device. Already have an account? Log in on that same page to add the purchase to it.
 - **Create your first instance**: You land on your dashboard. Click **Create your first instance**.
 - **Email Verification**: Click the link in the confirmation email. You can't use instances until your email is verified. Unverified accounts and their instances are deleted after **7 days**.
