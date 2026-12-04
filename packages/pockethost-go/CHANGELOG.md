@@ -25,6 +25,14 @@ the two version numbers don't match.
 
 ## Unreleased
 
+### Added
+
+- Lemon Squeezy PayPal subscribers can move their billing to Stripe: the dashboard shows "Move your billing" (and `/account/move-billing`) to anyone paying Lemon Squeezy by PayPal, which opens Billing's Stripe checkout for the same plan and quantity, free until the day Lemon Squeezy would have renewed it (`GET`/`POST /api/billing/ls-move`). When the Stripe subscription starts, the mothership cancels the Lemon Squeezy one, and the old subscription stops counting from then, so instances never double and the loyalty bonus carries on.
+
+### PocketOne
+
+- Needs Billing's server-only checkout options (`CheckoutInput.Server`: trial days, metadata, off-sale products), on PocketOne branch `ls-paypal-switch` until it lands.
+
 ## v5.0.0-alpha.13 (2026-12-03)
 
 ### Upgrading

@@ -3,7 +3,9 @@ import {
   baselineItemFromUser,
   billingItemFromLsOrder,
   billingItemFromLsSubscription,
+  endReplacedItems,
   isBaselineExternalId,
+  LS_MOVE_KEY,
   reconcileEntitlement,
   type BillingItem,
   type LsSubscriptionResource,
@@ -99,6 +101,33 @@ export const loadBillingV1Items = (app: core.App, userId: string): BillingItem[]
         renews_at: isoOrUndefined(rec.getString(`renews_at`)),
       }
     })
+
+/**
+ * The Lemon Squeezy subscriptions the user's Billing items replace (moved from PayPal to Stripe), each with when its
+ * Stripe subscription started: the id is in the Stripe subscription's metadata, kept in the item's `data`.
+ */
+export const loadLsReplacements = (app: core.App, userId: string): Record<string, string> => {
+  const out: Record<string, string> = {}
+  const recs = app
+    .findRecordsByFilter(
+      `_billing_items`,
+      `owner_collection = {:coll} && owner = {:owner} && kind = 'subscription'`,
+      ``,
+      0,
+      0,
+      { coll: app.findCollectionByNameOrId(`users`).id, owner: userId }
+    )
+    .filter((r): r is core.Record => !!r)
+  for (const rec of recs) {
+    let id = ``
+    try {
+      id = `${JSON.parse(rec.getString(`data`) || `null`)?.metadata?.[LS_MOVE_KEY] ?? ``}`
+    } catch {}
+    const at = isoOrUndefined(rec.getString(`created`))
+    if (id && at) out[id] = at
+  }
+  return out
+}
 
 /** The user's `billing_items` rows. Billing's own items are in loadBillingV1Items. */
 export const loadBillingItems = (app: core.App, userId: string): BillingItem[] =>
@@ -361,7 +390,10 @@ const applyEntitlement = (userRec: core.Record, e: ReconciledEntitlement) => {
 export const reconcileUser = (
   app: core.App,
   userRec: core.Record,
-  items = [...loadBillingItems(app, userRec.id), ...loadBillingV1Items(app, userRec.id)]
+  items = endReplacedItems(
+    [...loadBillingItems(app, userRec.id), ...loadBillingV1Items(app, userRec.id)],
+    loadLsReplacements(app, userRec.id)
+  )
 ) => {
   const before = userRec.getInt(`subscription_quantity`)
   const entitlement = reconcileEntitlement(items, new Date())

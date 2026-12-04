@@ -135,18 +135,27 @@ func reconcileEntitlement(items []billingItem, now time.Time) billingEntitlement
 		Quantity: sum, Status: status}
 }
 
-// loadAllBillingItems is the user's billing_items rows and Billing's _billing_items, in that order.
+// loadAllBillingItems is the user's billing_items rows and Billing's _billing_items, in that order, with each Lemon
+// Squeezy subscription moved to Stripe ended when its Stripe subscription started (endReplacedLSItems).
 func loadAllBillingItems(app core.App, userID string) ([]billingItem, error) {
 	var out []billingItem
 	old, err := app.FindRecordsByFilter("billing_items", "user = {:u}", "", 0, 0, dbx.Params{"u": userID})
 	if err != nil {
 		return nil, err
 	}
+	var ids []string
 	for _, r := range old {
 		out = append(out, billingItem{Provider: r.GetString("provider"), Kind: r.GetString("kind"),
 			SKU: r.GetString("sku"), Quantity: r.GetInt("quantity"), Status: r.GetString("status"),
 			StartsAt: storedCreatedAt(r), EndsAt: r.GetDateTime("ends_at").Time()})
+		ids = append(ids, r.GetString("external_id"))
 	}
+	// a Lemon Squeezy subscription moved to Stripe stops counting when its Stripe subscription starts
+	replaced, err := lsReplacements(app, userID)
+	if err != nil {
+		return nil, err
+	}
+	endReplacedLSItems(out, ids, replaced)
 	users, err := app.FindCachedCollectionByNameOrId("users")
 	if err != nil {
 		return nil, err

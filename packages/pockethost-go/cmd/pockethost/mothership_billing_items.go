@@ -14,6 +14,9 @@ import (
 // bonus, sends the loyalty welcome on a new purchase, and posts the sale, cancel or refund to Discord. All best effort:
 // the item is saved, so a failure here is logged and never fails Billing's webhook.
 
+// lsCancel cancels a Lemon Squeezy subscription; tests replace it.
+var lsCancel = lsCancelSubscription
+
 func registerBillingItems(app core.App) {
 	billingv1.OnItemChanged(app).BindFunc(func(e *billingv1.ItemEvent) error {
 		if err := billingItemChanged(e, time.Now()); err != nil {
@@ -37,6 +40,11 @@ func billingItemChanged(e *billingv1.ItemEvent, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	// a Stripe subscription that replaces a Lemon Squeezy PayPal one: cancel the Lemon Squeezy one
+	if err := finishLSMove(app, it, lsCancel); err != nil {
+		app.Logger().Error("billing: finish a Lemon Squeezy move", "item", it.ID, "owner", it.Owner, "error", err)
+	}
+
 	ctx := map[string]any{
 		"product_name": it.Product, "variant_name": it.Product, "quantity": it.Quantity,
 		"user_email": user.Email(), "resource_id": it.ExternalID, "event_name": e.EventKind,

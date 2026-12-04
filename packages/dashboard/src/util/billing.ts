@@ -103,3 +103,46 @@ export const cancelMembership = async (): Promise<CancelMembershipResult> => {
   }
   return { status: `cancelled`, endsAt: ends.sort().pop() || null }
 }
+
+/** A Lemon Squeezy PayPal subscription that can move to Stripe (the mothership's GET /api/billing/ls-move). */
+export type MovableSubscription = {
+  item: string
+  product: string
+  name: string
+  quantity: number
+  status: string
+  renewsAt?: string
+  /** Days until the first Stripe charge; 0 means charged at checkout. */
+  trialDays: number
+  /** False when the plan has no Stripe price yet: support moves it by hand. */
+  available: boolean
+}
+
+/** The page that moves PayPal subscriptions, linked from the dashboard callout and the bulk mail. */
+export const MOVE_BILLING_PATH = '/account/move-billing'
+
+/**
+ * The account's Lemon Squeezy PayPal subscriptions still to move. Lemon Squeezy, our payment provider, is retiring, and
+ * its move to Stripe can't take PayPal, so these customers check out once on Stripe.
+ */
+export const movableSubscriptions = async (): Promise<MovableSubscription[]> => {
+  const { subscriptions } = await client().client.send<{ subscriptions: MovableSubscription[] }>(
+    `/api/billing/ls-move`,
+    { method: 'GET' }
+  )
+  return subscriptions
+}
+
+/**
+ * Move one PayPal subscription: Stripe's checkout for the same plan and quantity, free until the day Lemon Squeezy
+ * would have renewed it. The mothership cancels the Lemon Squeezy subscription once the Stripe one starts.
+ */
+export const startMoveBilling = async (item: string) => {
+  const origin = window.location.origin
+  const { url } = await post<{ url: string }>(`/api/billing/ls-move`, {
+    item,
+    successUrl: `${origin}${MOVE_BILLING_PATH}?moved=1`,
+    cancelUrl: `${origin}${MOVE_BILLING_PATH}`,
+  })
+  window.location.href = url
+}

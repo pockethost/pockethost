@@ -372,6 +372,23 @@ const SKU_PRIORITY = [
 * Legacy "unlimited" accounts store int32 max as their slot count. Totals are capped there so stacking another purchase
 * on top neither overflows nor changes anything.
 */
+/** The metadata key on a Stripe subscription naming the Lemon Squeezy subscription it replaces (a PayPal move). */
+const LS_MOVE_KEY = "ls_subscription_id";
+/**
+* End each Lemon Squeezy subscription that a Billing item replaces when that item started (`replaced`: LS subscription
+* id → ISO start), whatever Lemon Squeezy still says: a cancelled subscription runs to the end of its paid period
+* there, while its Stripe replacement already counts. Same rule as endReplacedLSItems in the mothership's Go.
+*/
+const endReplacedItems = (items, replaced) => items.map((i) => {
+	const at = replaced[i.external_id];
+	if (!at || i.provider !== "lemonsqueezy" || i.kind !== "subscription") return i;
+	const ends = i.ends_at && new Date(i.ends_at).getTime() < new Date(at).getTime() ? i.ends_at : at;
+	return {
+		...i,
+		status: "cancelled",
+		ends_at: ends
+	};
+});
 const UNLIMITED_SLOTS = 2147483647;
 const LAPSED_ENTITLEMENT = {
 	product_sku: "",
@@ -872,6 +889,26 @@ const loadBillingV1Items = (app, userId) => app.findRecordsByFilter(`_billing_it
 		renews_at: isoOrUndefined(rec.getString(`renews_at`))
 	};
 });
+/**
+* The Lemon Squeezy subscriptions the user's Billing items replace (moved from PayPal to Stripe), each with when its
+* Stripe subscription started: the id is in the Stripe subscription's metadata, kept in the item's `data`.
+*/
+const loadLsReplacements = (app, userId) => {
+	const out = {};
+	const recs = app.findRecordsByFilter(`_billing_items`, `owner_collection = {:coll} && owner = {:owner} && kind = 'subscription'`, ``, 0, 0, {
+		coll: app.findCollectionByNameOrId(`users`).id,
+		owner: userId
+	}).filter((r) => !!r);
+	for (const rec of recs) {
+		let id = ``;
+		try {
+			id = `${JSON.parse(rec.getString(`data`) || `null`)?.metadata?.["ls_subscription_id"] ?? ``}`;
+		} catch {}
+		const at = isoOrUndefined(rec.getString(`created`));
+		if (id && at) out[id] = at;
+	}
+	return out;
+};
 /** The user's `billing_items` rows. Billing's own items are in loadBillingV1Items. */
 const loadBillingItems = (app, userId) => loadBillingItemRecords(app, userId).map(toItem);
 const storedOrderId = (rec) => {
@@ -1093,7 +1130,7 @@ const applyEntitlement = (userRec, e) => {
 * Recompute the user's entitlement from all their items (`billing_items` and Billing's `_billing_items`) and save it.
 * The Go side (mothership_billing.go) does the same when Billing writes an item.
 */
-const reconcileUser = (app, userRec, items = [...loadBillingItems(app, userRec.id), ...loadBillingV1Items(app, userRec.id)]) => {
+const reconcileUser = (app, userRec, items = endReplacedItems([...loadBillingItems(app, userRec.id), ...loadBillingV1Items(app, userRec.id)], loadLsReplacements(app, userRec.id))) => {
 	const before = userRec.getInt(`subscription_quantity`);
 	const entitlement = reconcileEntitlement(items, /* @__PURE__ */ new Date());
 	applyEntitlement(userRec, entitlement);

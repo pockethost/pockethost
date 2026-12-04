@@ -157,6 +157,7 @@ func mothership(args []string) {
 			registerDownloadRoutes(e)   // signed archive and backup links under /_ph/
 			registerCloudflareRoutes(e) // custom hostname register, sweep, daily sweep cron
 			registerInstanceRoutes(e)   // the dashboard's instance create, update, duplicate, delete
+			registerLSMoveRoutes(e)     // GET/POST /api/billing/ls-move: a Lemon Squeezy PayPal subscription to Stripe
 			live.serve(e)               // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
 			// the mothership keeps its own versions list (pocketbase_versions); nothing else writes it
 			scheduleVersions(e.App)

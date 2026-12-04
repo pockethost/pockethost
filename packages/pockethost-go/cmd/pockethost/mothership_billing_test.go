@@ -108,13 +108,17 @@ func billingApp(t *testing.T) (core.App, *core.Record) {
 	for _, f := range []string{"user", "provider", "kind", "sku", "status", "external_id"} {
 		old.Fields.Add(&core.TextField{Name: f})
 	}
-	old.Fields.Add(&core.NumberField{Name: "quantity"}, &core.DateField{Name: "ends_at"})
+	old.Fields.Add(&core.NumberField{Name: "quantity"}, &core.DateField{Name: "ends_at"}, &core.DateField{Name: "renews_at"},
+		&core.JSONField{Name: "provider_data"})
 	v1 := core.NewBaseCollection("_billing_items")
 	for _, f := range []string{"owner_collection", "owner", "processor", "kind", "product", "status", "external_id"} {
 		v1.Fields.Add(&core.TextField{Name: f})
 	}
-	v1.Fields.Add(&core.NumberField{Name: "quantity"}, &core.DateField{Name: "ends_at"})
-	for _, c := range []*core.Collection{users, old, v1} {
+	v1.Fields.Add(&core.NumberField{Name: "quantity"}, &core.DateField{Name: "ends_at"}, &core.JSONField{Name: "data"},
+		&core.AutodateField{Name: "created", OnCreate: true})
+	products := core.NewBaseCollection("_billing_products")
+	products.Fields.Add(&core.TextField{Name: "key"}, &core.TextField{Name: "name"}, &core.JSONField{Name: "prices"})
+	for _, c := range []*core.Collection{users, old, v1, products} {
 		if err := app.Save(c); err != nil {
 			t.Fatal(err)
 		}

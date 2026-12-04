@@ -91,6 +91,22 @@ const SKU_PRIORITY: ProductSku[] = [
  * Legacy "unlimited" accounts store int32 max as their slot count. Totals are capped there so stacking another purchase
  * on top neither overflows nor changes anything.
  */
+/** The metadata key on a Stripe subscription naming the Lemon Squeezy subscription it replaces (a PayPal move). */
+export const LS_MOVE_KEY = 'ls_subscription_id'
+
+/**
+ * End each Lemon Squeezy subscription that a Billing item replaces when that item started (`replaced`: LS subscription
+ * id → ISO start), whatever Lemon Squeezy still says: a cancelled subscription runs to the end of its paid period
+ * there, while its Stripe replacement already counts. Same rule as endReplacedLSItems in the mothership's Go.
+ */
+export const endReplacedItems = (items: BillingItem[], replaced: Record<string, string>): BillingItem[] =>
+  items.map((i) => {
+    const at = replaced[i.external_id]
+    if (!at || i.provider !== 'lemonsqueezy' || i.kind !== 'subscription') return i
+    const ends = i.ends_at && new Date(i.ends_at).getTime() < new Date(at).getTime() ? i.ends_at : at
+    return { ...i, status: 'cancelled', ends_at: ends }
+  })
+
 export const UNLIMITED_SLOTS = 2147483647
 
 export const LAPSED_ENTITLEMENT = {

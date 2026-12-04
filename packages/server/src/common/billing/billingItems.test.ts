@@ -9,6 +9,7 @@ import {
   baselineItemFromUser,
   billingItemFromLsOrder,
   billingItemFromLsSubscription,
+  endReplacedItems,
   isBillingItemActive,
   isCompleteLsSubscription,
   isLsDisputeEvent,
@@ -294,5 +295,30 @@ describe('LS disputes', () => {
       'Lemon Squeezy dispute created · #42 · order 9994001 · 9.99 USD · status needs_response · reason: fraudulent'
     )
     expect(lsDisputeSummary('dispute_resolved', undefined)).toBe('Lemon Squeezy dispute resolved')
+  })
+})
+
+describe('endReplacedItems', () => {
+  const ls = (external_id: string, ends_at?: string): BillingItem => ({
+    provider: 'lemonsqueezy',
+    kind: 'subscription',
+    external_id,
+    sku: 'hosting.slot.recurring.month',
+    quantity: 2,
+    status: 'active',
+    ends_at,
+  })
+  const moved = '2026-12-05T00:00:00.000Z'
+
+  it('ends a replaced Lemon Squeezy subscription when its Stripe one started, so it never counts twice', () => {
+    const [a, b] = endReplacedItems([ls('1001'), ls('1002')], { '1001': moved })
+    expect(a).toMatchObject({ status: 'cancelled', ends_at: moved })
+    expect(b).toMatchObject({ status: 'active' })
+    expect(reconcileEntitlement([a!, b!], new Date('2026-12-06T00:00:00Z')).subscription_quantity).toBe(2)
+  })
+
+  it('keeps an earlier end', () => {
+    const [a] = endReplacedItems([ls('1001', '2026-12-01T00:00:00.000Z')], { '1001': moved })
+    expect(a!.ends_at).toBe('2026-12-01T00:00:00.000Z')
   })
 })

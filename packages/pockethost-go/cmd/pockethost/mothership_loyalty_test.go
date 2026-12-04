@@ -164,13 +164,10 @@ func TestLoyaltyPurchaseEmail(t *testing.T) {
 	}
 }
 
-// loyaltyApp is billingApp plus bonus_grants, notifications, the templates the hook uses, and created on
-// _billing_items.
+// loyaltyApp is billingApp plus bonus_grants, notifications and the templates the hook uses.
 func loyaltyApp(t *testing.T) (core.App, *core.Record) {
 	t.Helper()
 	app, u := billingApp(t)
-	v1, _ := app.FindCollectionByNameOrId("_billing_items")
-	v1.Fields.Add(&core.AutodateField{Name: "created", OnCreate: true})
 	grants := core.NewBaseCollection("bonus_grants")
 	grants.Fields.Add(&core.TextField{Name: "user"}, &core.TextField{Name: "source"}, &core.NumberField{Name: "amount"},
 		&core.TextField{Name: "note"})
@@ -180,9 +177,7 @@ func loyaltyApp(t *testing.T) (core.App, *core.Record) {
 		&core.JSONField{Name: "payload"})
 	tpls := core.NewBaseCollection("message_templates")
 	tpls.Fields.Add(&core.TextField{Name: "slug"})
-	products := core.NewBaseCollection("_billing_products")
-	products.Fields.Add(&core.TextField{Name: "key"}, &core.TextField{Name: "name"})
-	for _, c := range []*core.Collection{v1, grants, notes, tpls, products} {
+	for _, c := range []*core.Collection{grants, notes, tpls} {
 		if err := app.Save(c); err != nil {
 			t.Fatal(err)
 		}
