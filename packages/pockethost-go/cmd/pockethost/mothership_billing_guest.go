@@ -14,10 +14,12 @@ import (
 	billingv1 "pocketone.dev/ext/contracts/billing/v1"
 )
 
-// Pay-first signup through Billing: a visitor buys without an account, Billing ties the purchase to the account with
-// the checkout email (creating one when there's none) and raises OnGuestPurchase. This gives that account PocketHost's
-// claim, the same as the Lemon Squeezy webhook does (accountClaimStore.ts): the browser that paid holds the checkout's
-// claim token, whose hash goes on the account, and the billing email gets a signed claim link.
+// Pay-first signup through Billing: a visitor buys without an account, and Billing ties the purchase to the account
+// with the checkout email. When there's none, Billing asks (OnOwnerNeeded) and PocketHost makes the buyer's account the
+// way the Lemon Squeezy webhook does (createBuyerAccount in accountClaimStore.ts): unverified, on no plan yet, with an
+// open claim whose hash is the checkout's claim token's, which the browser that paid holds. After the purchase is
+// saved (OnGuestPurchase) the billing email gets a signed claim link, or, for an existing account, a note that the
+// purchase was added.
 
 const (
 	claimSite          = "https://pockethost.io"
@@ -63,9 +65,21 @@ func sendTemplateEmail(app core.App, to, slug string, vars map[string]any) error
 	})
 }
 
-// registerBillingGuests welcomes a pay-first buyer: a new account gets its claim and the account_claim email; an
-// existing one gets the browser's claim (so /claim can say where the purchase went) and account_purchase_added.
+// registerBillingGuests makes a pay-first buyer's account and welcomes them: a new account gets the account_claim
+// email; an existing one gets the browser's claim (so /claim can say where the purchase went) and
+// account_purchase_added.
 func registerBillingGuests(app core.App) {
+	billingv1.OnOwnerNeeded(app).BindFunc(func(e *billingv1.OwnerEvent) error {
+		if e.Collection.Name != "users" {
+			return e.Next()
+		}
+		id, err := createBuyerAccount(e.App, e.Collection, e.Email, e.Checkout)
+		if err != nil {
+			return err // Billing fails the webhook and the processor sends it again
+		}
+		e.Owner = id
+		return e.Next()
+	})
 	billingv1.OnGuestPurchase(app).BindFunc(func(e *billingv1.GuestEvent) error {
 		if err := welcomeGuest(e.App, e.Item.Owner, e.Checkout, e.Email, e.Created, time.Now()); err != nil {
 			// the purchase is saved; a failed welcome must not fail the webhook (the processor would resend it)
@@ -74,6 +88,29 @@ func registerBillingGuests(app core.App) {
 		}
 		return e.Next()
 	})
+}
+
+// createBuyerAccount makes the account for a buyer whose email has none, in the purchase's transaction: unverified,
+// a random password, the starting plan fields of /api/signup (the count follows from the purchase), and an open claim
+// for the browser that paid.
+func createBuyerAccount(tx core.App, users *core.Collection, email, checkoutID string) (string, error) {
+	checkout, err := tx.FindRecordById("_billing_checkouts", checkoutID)
+	if err != nil {
+		return "", err
+	}
+	u := core.NewRecord(users)
+	u.SetEmail(strings.ToLower(strings.TrimSpace(email)))
+	u.SetRandomPassword()
+	u.SetVerified(false)
+	u.Set("subscription", "free")
+	u.Set("subscription_quantity", 0)
+	u.Set("subscription_status", "lapsed")
+	u.Set("claim_open", true)
+	u.Set("claim_hash", checkout.GetString("claim_hash"))
+	if err := tx.Save(u); err != nil {
+		return "", fmt.Errorf("create the buyer's account: %w", err)
+	}
+	return u.Id, nil
 }
 
 func welcomeGuest(app core.App, userID, checkoutID, email string, created bool, now time.Time) error {
@@ -86,16 +123,7 @@ func welcomeGuest(app core.App, userID, checkoutID, email string, created bool, 
 		return err
 	}
 	hash := checkout.GetString("claim_hash")
-	if created {
-		user.Set("claim_open", true)
-		user.Set("claim_hash", hash)
-		user.Set("verified", false)
-		if user.GetString("subscription") == "" {
-			user.Set("subscription", "free")
-		}
-		if err := app.SaveNoValidate(user); err != nil {
-			return err
-		}
+	if created { // createBuyerAccount already put the claim on it
 		t := emailClaimToken(claimSecret(), user.Id, now)
 		return sendTemplateEmail(app, email, "account_claim", map[string]any{
 			"claim_url": claimSite + "/claim?t=" + url.QueryEscape(t),

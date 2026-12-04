@@ -41,21 +41,27 @@ func guestApp(t *testing.T) (core.App, *core.Record, *[]*mailer.Message) {
 	return app, u, &sent
 }
 
-// A new account gets the browser's claim, an open claim and the claim email with a signed link the JS accepts.
+// A new buyer's account is unverified, on no plan yet, with the browser's open claim; then the claim email has a signed
+// link the JS accepts.
 func TestWelcomeGuestCreated(t *testing.T) {
-	app, u, sent := guestApp(t)
+	app, _, sent := guestApp(t)
 	co := saveItem(t, app, "_billing_checkouts", map[string]any{"claim_hash": security.SHA256("browser-token")})
-	now := time.Unix(1796345000, 0)
-	if err := welcomeGuest(app, u.Id, co.Id, "Buyer@Example.com", true, now); err != nil {
+	users, _ := app.FindCollectionByNameOrId("users")
+	id, err := createBuyerAccount(app, users, " New@Example.com ", co.Id)
+	if err != nil {
 		t.Fatal(err)
 	}
-	u, _ = app.FindRecordById("users", u.Id)
-	if !u.GetBool("claim_open") || u.GetString("claim_hash") != security.SHA256("browser-token") ||
-		u.GetString("subscription") != "free" {
-		t.Fatalf("claim fields: open=%v hash=%q sub=%q", u.GetBool("claim_open"), u.GetString("claim_hash"),
-			u.GetString("subscription"))
+	u, _ := app.FindRecordById("users", id)
+	if u.Email() != "new@example.com" || u.Verified() || !u.GetBool("claim_open") ||
+		u.GetString("claim_hash") != security.SHA256("browser-token") || u.GetString("subscription") != "free" ||
+		u.GetString("subscription_status") != "lapsed" {
+		t.Fatalf("new account: %v", u.PublicExport())
 	}
-	if len(*sent) != 1 || (*sent)[0].To[0].Address != "Buyer@Example.com" || (*sent)[0].Subject != "ready" {
+	now := time.Unix(1796345000, 0)
+	if err := welcomeGuest(app, u.Id, co.Id, "New@Example.com", true, now); err != nil {
+		t.Fatal(err)
+	}
+	if len(*sent) != 1 || (*sent)[0].To[0].Address != "New@Example.com" || (*sent)[0].Subject != "ready" {
 		t.Fatalf("sent: %+v", *sent)
 	}
 	html := (*sent)[0].HTML
