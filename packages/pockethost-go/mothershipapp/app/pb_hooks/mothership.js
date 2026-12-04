@@ -2916,6 +2916,10 @@ const HandleStripeWebhook = (e) => {
 		context.quantity = item.quantity;
 		const session = target.session;
 		const metadata = session?.metadata || providerData?.metadata || {};
+		if (metadata.reference) {
+			audit(`STRIPE`, `Ignored ${event.type}: Billing's purchase (checkout ${metadata.reference}).`, context);
+			return e.json(200, { status: `ignored` });
+		}
 		const userRec = (() => {
 			const known = findBillingItemRecord($app, item);
 			if (known) {

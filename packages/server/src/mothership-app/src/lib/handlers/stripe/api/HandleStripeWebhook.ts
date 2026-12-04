@@ -185,6 +185,13 @@ export const HandleStripeWebhook = (e: core.RequestEvent) => {
     const session = target.session
     const metadata: Record<string, string> = session?.metadata || (providerData as any)?.metadata || {}
 
+    // A purchase made through PocketOne's Billing (its checkout id in metadata.reference, on the session, subscription
+    // and payment) is Billing's: its own webhook stores it in _billing_items, which the instance count already reads.
+    if (metadata.reference) {
+      audit(`STRIPE`, `Ignored ${event.type}: Billing's purchase (checkout ${metadata.reference}).`, context)
+      return e.json(200, { status: `ignored` })
+    }
+
     const userRec = (() => {
       const known = findBillingItemRecord($app, item)
       if (known) {

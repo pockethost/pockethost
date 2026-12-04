@@ -36,6 +36,7 @@ the two version numbers don't match.
 ### Changed
 
 - A user's instance count now includes their items in Billing's `_billing_items` as well as `billing_items`: the mothership's Lemon Squeezy and Stripe code counts both when it recounts a user, and a Billing write recounts its owner (a Billing item's product key is the SKU). The over-limit policy treats a Billing item as having paid before.
+- The mothership's Stripe webhook (`/api/stripe/webhook`) ignores purchases made through Billing (those with Billing's checkout id in `metadata.reference`); Billing's own webhook records them.
 - The mothership no longer serves `POST /api/sns`: SES bounce and complaint notifications go to bulk mail's `/api/_c/mail.feedback/v1/ses`, which suppresses the address and, with its unverify setting on, unverifies the account.
 
 ### Fixed
