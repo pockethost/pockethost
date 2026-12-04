@@ -195,7 +195,7 @@ func LoadAccounts(app core.App) ([]Account, error) {
 		User string `db:"user"`
 	}
 	if err := app.DB().NewQuery(`SELECT DISTINCT user FROM billing_items
-		UNION SELECT DISTINCT owner FROM _billing_items WHERE owner_collection = 'users'`).All(&payers); err != nil {
+		UNION SELECT DISTINCT owner FROM _billing_items WHERE owner_collection IN (SELECT id FROM _collections WHERE name = 'users')`).All(&payers); err != nil {
 		return nil, fmt.Errorf("billing_items: %w", err)
 	}
 	paid := make(map[string]bool, len(payers))

@@ -854,7 +854,10 @@ const BILLING_V1_STATUS = {
 * The user's items in Billing's `_billing_items` (purchases through PocketOne's Billing extension), as billing items.
 * They count toward the user's instances (reconcileUser) but are never written back to `billing_items`.
 */
-const loadBillingV1Items = (app, userId) => app.findRecordsByFilter(`_billing_items`, `owner_collection = 'users' && owner = {:owner}`, `created`, 0, 0, { owner: userId }).filter((r) => !!r).map((rec) => {
+const loadBillingV1Items = (app, userId) => app.findRecordsByFilter(`_billing_items`, `owner_collection = {:coll} && owner = {:owner}`, `created`, 0, 0, {
+	coll: app.findCollectionByNameOrId(`users`).id,
+	owner: userId
+}).filter((r) => !!r).map((rec) => {
 	const kind = rec.getString(`kind`);
 	return {
 		provider: rec.getString(`processor`) || `manual`,

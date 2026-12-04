@@ -79,7 +79,9 @@ const BILLING_V1_STATUS: Record<string, Record<string, string>> = {
  */
 export const loadBillingV1Items = (app: core.App, userId: string): BillingItem[] =>
   app
-    .findRecordsByFilter(`_billing_items`, `owner_collection = 'users' && owner = {:owner}`, `created`, 0, 0, {
+    // Billing stores the owner's collection by id
+    .findRecordsByFilter(`_billing_items`, `owner_collection = {:coll} && owner = {:owner}`, `created`, 0, 0, {
+      coll: app.findCollectionByNameOrId(`users`).id,
       owner: userId,
     })
     .filter((r): r is core.Record => !!r)

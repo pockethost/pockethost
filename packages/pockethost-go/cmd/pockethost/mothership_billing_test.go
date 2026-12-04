@@ -161,7 +161,7 @@ func TestBillingCountBothTables(t *testing.T) {
 		t.Fatalf("billing_items write recounted in Go: %d", q)
 	}
 
-	item := saveItem(t, app, "_billing_items", map[string]any{"owner_collection": "users", "owner": u.Id,
+	item := saveItem(t, app, "_billing_items", map[string]any{"owner_collection": u.Collection().Id, "owner": u.Id,
 		"processor": "stripe", "kind": "subscription", "product": "hosting.slot.recurring.month", "quantity": 3,
 		"status": "active", "external_id": "sub_1"})
 	if q, st, p := userCount(t, app, u.Id); q != 5 || st != "active" || p != "lemonsqueezy" {
@@ -189,11 +189,11 @@ func TestBillingCountBothTables(t *testing.T) {
 func TestBillingV1Statuses(t *testing.T) {
 	app, u := billingApp(t)
 	for i, st := range []string{"past_due", "ended", "refunded"} {
-		saveItem(t, app, "_billing_items", map[string]any{"owner_collection": "users", "owner": u.Id,
+		saveItem(t, app, "_billing_items", map[string]any{"owner_collection": u.Collection().Id, "owner": u.Id,
 			"processor": "stripe", "kind": "subscription", "product": "hosting.slot.recurring.month", "quantity": 1,
 			"status": st, "external_id": "s" + string(rune('a'+i))})
 	}
-	saveItem(t, app, "_billing_items", map[string]any{"owner_collection": "users", "owner": u.Id, "kind": "manual",
+	saveItem(t, app, "_billing_items", map[string]any{"owner_collection": u.Collection().Id, "owner": u.Id, "kind": "manual",
 		"product": "hosting.grandfathered.hacker", "quantity": 1, "status": "active"})
 	if q, st, p := userCount(t, app, u.Id); q != 2 || st != "active" || p != "stripe" {
 		t.Fatalf("got %d %s %s, want 2 active stripe", q, st, p)

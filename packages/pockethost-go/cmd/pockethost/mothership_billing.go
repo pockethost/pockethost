@@ -145,8 +145,13 @@ func loadAllBillingItems(app core.App, userID string) ([]billingItem, error) {
 			SKU: r.GetString("sku"), Quantity: r.GetInt("quantity"), Status: r.GetString("status"),
 			EndsAt: r.GetDateTime("ends_at").Time()})
 	}
-	v1, err := app.FindRecordsByFilter("_billing_items", "owner_collection = 'users' && owner = {:u}", "", 0, 0,
-		dbx.Params{"u": userID})
+	users, err := app.FindCachedCollectionByNameOrId("users")
+	if err != nil {
+		return nil, err
+	}
+	// Billing stores the owner's collection by id (the users collection's is "systemprofiles0" on the mothership)
+	v1, err := app.FindRecordsByFilter("_billing_items", "owner_collection = {:c} && owner = {:u}", "", 0, 0,
+		dbx.Params{"c": users.Id, "u": userID})
 	if err != nil {
 		return nil, err
 	}
@@ -205,9 +210,14 @@ func reconcileBillingUser(app core.App, userID string) error {
 // items (and the previous owner's, when an item moves).
 func registerBillingCount(app core.App) {
 	recount := func(e *core.RecordEvent) error {
+		users, err := e.App.FindCachedCollectionByNameOrId("users")
+		if err != nil {
+			return err
+		}
 		owners := map[string]bool{}
 		for _, r := range []*core.Record{e.Record, e.Record.Original()} {
-			if r != nil && r.GetString("owner_collection") == "users" && r.GetString("owner") != "" {
+			// Billing stores the owner's collection by id
+			if r != nil && r.GetString("owner_collection") == users.Id && r.GetString("owner") != "" {
 				owners[r.GetString("owner")] = true
 			}
 		}
