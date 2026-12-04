@@ -122,6 +122,7 @@ func mothership(args []string) {
 	registerOwnerFields(app)       // what instances get from their owners, so edges never read users
 	registerInstanceRules(app)     // autoVacuum, selectable versions, custom domains, edge moves
 	registerUserHooks(app)         // bonus_instances, the welcome email, notifications, unsubscribe <-> suppressions
+	registerBillingGuests(app)     // a pay-first buyer's claim and welcome email
 	registerBillingCount(app)      // a user's instance count after Billing writes one of their items
 	registerSSHKeyHooks(app)       // ssh_keys: one ed25519 key, on instances the user owns
 	live := registerLiveStats(app) // the `live` add-on's counts and realtime topics
