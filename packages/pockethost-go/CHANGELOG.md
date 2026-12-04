@@ -31,7 +31,7 @@ the two version numbers don't match.
 
 ### PocketOne
 
-- Needs Billing's server-only checkout options (`CheckoutInput.Server`: trial days, metadata, off-sale products), on PocketOne branch `ls-paypal-switch` until it lands.
+- PocketOne main `08ba5eb91`: Billing's server-only checkout options (`CheckoutInput.Server`: trial days, metadata, off-sale products), and bulk mail's repeating campaigns (Repeat every day to every 30 days, until a date; the campaigns collection gets three fields on start).
 
 ## v5.0.0-alpha.13 (2026-12-03)
 
