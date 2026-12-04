@@ -117,6 +117,11 @@ func recomputeBonusInstances(app core.App, uid string) {
 // notify queues a notification on channel ("email" or "lemonbot") from the message template slug; it's delivered by
 // the notifications create hook.
 func notify(app core.App, channel, template, uid string) error {
+	return notifyWith(app, channel, template, uid, nil)
+}
+
+// notifyWith is notify with template vars beside user_id (mkNotifier's context in the JS).
+func notifyWith(app core.App, channel, template, uid string, extra map[string]any) error {
 	tpl, err := app.FindFirstRecordByData("message_templates", "slug", template)
 	if err != nil {
 		return fmt.Errorf("template %s not found", template)
@@ -126,6 +131,9 @@ func notify(app core.App, channel, template, uid string) error {
 		return err
 	}
 	vars := map[string]any{"user_id": uid}
+	for k, v := range extra {
+		vars[k] = v
+	}
 	n := core.NewRecord(col)
 	n.Set("user", uid)
 	n.Set("channel", channel)

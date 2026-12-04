@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -69,6 +70,7 @@ type billingItem struct {
 	SKU      string
 	Quantity int
 	Status   string
+	StartsAt time.Time // when the purchase started (zero: unknown)
 	EndsAt   time.Time
 }
 
@@ -143,7 +145,7 @@ func loadAllBillingItems(app core.App, userID string) ([]billingItem, error) {
 	for _, r := range old {
 		out = append(out, billingItem{Provider: r.GetString("provider"), Kind: r.GetString("kind"),
 			SKU: r.GetString("sku"), Quantity: r.GetInt("quantity"), Status: r.GetString("status"),
-			EndsAt: r.GetDateTime("ends_at").Time()})
+			StartsAt: storedCreatedAt(r), EndsAt: r.GetDateTime("ends_at").Time()})
 	}
 	users, err := app.FindCachedCollectionByNameOrId("users")
 	if err != nil {
@@ -166,9 +168,30 @@ func loadAllBillingItems(app core.App, userID string) ([]billingItem, error) {
 			status = "ended"
 		}
 		out = append(out, billingItem{Provider: provider, Kind: kind, SKU: r.GetString("product"),
-			Quantity: r.GetInt("quantity"), Status: status, EndsAt: r.GetDateTime("ends_at").Time()})
+			Quantity: r.GetInt("quantity"), Status: status, StartsAt: r.GetDateTime("created").Time(),
+			EndsAt: r.GetDateTime("ends_at").Time()})
 	}
 	return out, nil
+}
+
+// storedCreatedAt is when a billing_items purchase started, from its stored provider payload: Lemon Squeezy's
+// created_at, or Stripe's created (unix seconds) (storedCreatedAt in billingStore.ts).
+func storedCreatedAt(r *core.Record) time.Time {
+	var data struct {
+		CreatedAt string  `json:"created_at"`
+		Created   float64 `json:"created"`
+	}
+	if json.Unmarshal([]byte(r.GetString("provider_data")), &data) != nil {
+		return time.Time{}
+	}
+	if data.CreatedAt != "" {
+		t, _ := time.Parse(time.RFC3339Nano, data.CreatedAt)
+		return t
+	}
+	if data.Created > 0 {
+		return time.Unix(int64(data.Created), 0).UTC()
+	}
+	return time.Time{}
 }
 
 // reconcileBillingUser recomputes the user's instance count and plan fields from both tables and saves them

@@ -59,7 +59,8 @@ export type LoyaltyResult = {
   chainStart?: string
 }
 
-const isLs = (i: BillingItem) => i.provider === 'lemonsqueezy' && i.quantity > 0
+/** A paid purchase (Lemon Squeezy, Stripe, PocketOne's Billing), never a manual or baseline row. */
+const isPaid = (i: BillingItem) => i.provider !== 'manual' && i.quantity > 0
 
 const DAY = 24 * 60 * 60 * 1000
 
@@ -86,7 +87,7 @@ export const addMonths = (d: Date, n: number) => {
  */
 export const loyaltyChainStart = (items: BillingItem[], now: Date): Date | undefined => {
   const spans = items
-    .filter((i) => isLs(i) && (LOYALTY_MONTHLY_SKUS.includes(i.sku) || LOYALTY_UPFRONT_SKUS.includes(i.sku)))
+    .filter((i) => isPaid(i) && (LOYALTY_MONTHLY_SKUS.includes(i.sku) || LOYALTY_UPFRONT_SKUS.includes(i.sku)))
     .map((i) => {
       const start = i.starts_at ? new Date(i.starts_at).getTime() : NaN
       if (isNaN(start)) return undefined
@@ -118,7 +119,7 @@ export const isLoyaltyExcluded = (paidInstances: number) => Math.floor(paidInsta
 
 /** True when an active lifetime or annual purchase gives the full bonus. */
 export const hasUpfrontLoyalty = (items: BillingItem[], now: Date) =>
-  items.some((i) => isLs(i) && LOYALTY_UPFRONT_SKUS.includes(i.sku) && isBillingItemActive(i, now))
+  items.some((i) => isPaid(i) && LOYALTY_UPFRONT_SKUS.includes(i.sku) && isBillingItemActive(i, now))
 
 /** The account's loyalty bonus. `paidInstances` is `users.subscription_quantity`; above the cap the account is excluded. */
 export const loyaltyBonus = (items: BillingItem[], now: Date, paidInstances = 0): LoyaltyResult => {

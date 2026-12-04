@@ -142,6 +142,12 @@ describe('upfront and exclusions', () => {
     expect(loyaltyBonus([annual(`y`, `2026-11-01T00:00:00Z`)], NOW, 6).bonus).toBe(0)
     expect(loyaltyBonus([monthly(`a`, `2025-01-01T00:00:00Z`)], NOW, 5).bonus).toBe(5)
   })
+  it('counts Stripe and Billing purchases like Lemon Squeezy ones', () => {
+    expect(loyaltyBonus([{ ...monthly(`a`, `2026-04-14T12:00:00Z`), provider: `stripe` }], NOW)).toMatchObject({
+      bonus: 3,
+      renewals: 7,
+    })
+  })
   it('ignores manual and baseline rows', () => {
     const manual: BillingItem = { ...annual(`baseline:u`, `2026-01-01T00:00:00Z`), provider: `manual`, kind: `manual` }
     expect(loyaltyBonus([manual], NOW).bonus).toBe(0)

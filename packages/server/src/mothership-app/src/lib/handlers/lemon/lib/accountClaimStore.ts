@@ -152,6 +152,16 @@ export const attachClaimToUser = (app: core.App, claimUser: core.Record, target:
       rec.set(`user`, target.id)
       tx.save(rec)
     }
+    // and its purchases through PocketOne's Billing (pay-first checkouts now go there)
+    const users = tx.findCollectionByNameOrId(`users`).id
+    for (const rec of tx.findRecordsByFilter(`_billing_items`, `owner_collection = {:c} && owner = {:u}`, ``, 0, 0, {
+      c: users,
+      u: claimUser.id,
+    })) {
+      if (!rec) continue
+      rec.set(`owner`, target.id)
+      tx.save(rec)
+    }
     rememberLsEmails(tx, target, billingEmails)
     reconcileUser(tx, target)
     reconcileUser(tx, claimUser)

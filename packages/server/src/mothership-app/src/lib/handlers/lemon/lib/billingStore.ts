@@ -94,6 +94,7 @@ export const loadBillingV1Items = (app: core.App, userId: string): BillingItem[]
         sku: rec.getString(`product`) as BillingItem['sku'],
         quantity: rec.getInt(`quantity`),
         status: BILLING_V1_STATUS[kind]?.[rec.getString(`status`)] ?? `ended`,
+        starts_at: isoOrUndefined(rec.getString(`created`)),
         ends_at: isoOrUndefined(rec.getString(`ends_at`)),
         renews_at: isoOrUndefined(rec.getString(`renews_at`)),
       }

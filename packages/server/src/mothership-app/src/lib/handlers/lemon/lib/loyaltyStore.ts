@@ -5,7 +5,7 @@ import {
   loyaltyNote,
   type LoyaltyResult,
 } from '$common/billing/loyalty'
-import { loadBillingItems } from './billingStore'
+import { loadBillingItems, loadBillingV1Items } from './billingStore'
 
 const GRANTS = `bonus_grants`
 
@@ -36,7 +36,8 @@ export const syncLoyalty = (
 ): LoyaltySync => {
   const apply = options.apply ?? true
   const now = options.now ?? new Date()
-  const items = loadBillingItems(app, userId)
+  // Both tables, like the Go port (mothership_loyalty.go) that runs after Billing's own writes
+  const items = [...loadBillingItems(app, userId), ...loadBillingV1Items(app, userId)]
   const paidInstances = app.findRecordById(`users`, userId).getFloat(`subscription_quantity`)
   const result = loyaltyBonus(items, now, paidInstances)
 
@@ -72,6 +73,8 @@ export const loyaltyCandidateUserIds = (app: core.App): string[] => {
     .db()
     .newQuery(
       `SELECT DISTINCT user FROM billing_items WHERE provider IN ('lemonsqueezy', 'stripe') AND sku IN (${skus})
+       UNION SELECT DISTINCT owner FROM _billing_items
+         WHERE owner_collection = (SELECT id FROM _collections WHERE name = 'users') AND product IN (${skus})
        UNION SELECT DISTINCT user FROM bonus_grants WHERE source = 'loyalty'
        ORDER BY user`
     )
