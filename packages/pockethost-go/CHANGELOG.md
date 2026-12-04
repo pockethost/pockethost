@@ -25,6 +25,8 @@ the two version numbers don't match.
 
 ## Unreleased
 
+## v5.0.0-alpha.13 (2026-12-03)
+
 ### Upgrading
 
 - `pockethost version` is gone: use `pockethost --version` (or `-v`). Scripts that call `pockethost version` must switch.
@@ -48,12 +50,7 @@ the two version numbers don't match.
 
 ### PocketOne
 
-- Built on PocketOne main at [`70987d1cc`](https://github.com/pocketonehq/pocketone/commit/70987d1cc) (PocketBase v0.43.0): Billing asks the app for a new pay-first buyer's account (`OnOwnerNeeded`) instead of creating one; its `createOwners` setting is gone.
-- Built on PocketOne main at [`ac34290eb`](https://github.com/pocketonehq/pocketone/commit/ac34290eb) (PocketBase v0.43.0): Billing, Stripe, Paddle and Creem extensions, of which the mothership adds Billing and Stripe.
-- Built on PocketOne main at [`6d49801a4`](https://github.com/pocketonehq/pocketone/commit/6d49801a4) (PocketBase v0.43.0): bulk mail's **Links URL** setting, so the mothership's unsubscribe links can point at its own address instead of the Application URL.
-- Built on PocketOne main at [`cd3fd9d04`](https://github.com/pocketonehq/pocketone/commit/cd3fd9d04) (PocketBase v0.43.0): the mothership runs bulk mail on PocketOne's bulk mail extension (campaigns on its Mail screens, recipients rechecked against the audience at send time, and an option to unverify accounts on a bounce or complaint).
-- Built on PocketOne main at [`f43534c45`](https://github.com/pocketonehq/pocketone/commit/f43534c45) (PocketBase v0.42.3): the mothership's watch server stops and waits for its resolves on terminate, so stopping the mothership no longer panics.
-- Built on PocketOne main at [`1b1287a43`](https://github.com/pocketonehq/pocketone/commit/1b1287a43) (PocketBase v0.42.3): `--version` and `-v` answer before the config is read, and a jsvm `Do` that times out while the VM closes no longer panics.
+- Built on PocketOne [v0.0.1-alpha.15](https://github.com/pocketonehq/pocketone/releases/tag/v0.0.1-alpha.15) (PocketBase v0.43.0): Billing and its Stripe, Paddle and Creem processors, of which the mothership adds Billing and Stripe (Billing asks the app for a pay-first buyer's account through `OnOwnerNeeded`); bulk mail's **Links URL** setting and recipients rechecked at send time, which the mothership's bulk mail now runs on; `--version` and `-v` answer before the config is read; the mothership's watch server stops its resolves before the database closes, so stopping it no longer panics.
 
 ## v5.0.0-alpha.12 (2026-11-27)
 
