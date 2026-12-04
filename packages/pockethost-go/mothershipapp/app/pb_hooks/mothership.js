@@ -535,7 +535,8 @@ const nextBonusAtRenewal = (months) => {
 	if (bonus >= 5) return null;
 	return bonus === 0 ? 1 : 1 + bonus * 3;
 };
-const isLs = (i) => i.provider === "lemonsqueezy" && i.quantity > 0;
+/** A paid purchase (Lemon Squeezy, Stripe, PocketOne's Billing), never a manual or baseline row. */
+const isPaid = (i) => i.provider !== "manual" && i.quantity > 0;
 const DAY = 1440 * 60 * 1e3;
 /** Whole calendar months from `a` to `b` (UTC). */
 const wholeMonthsBetween = (a, b) => {
@@ -557,7 +558,7 @@ const addMonths = (d, n) => {
 * start date are skipped.
 */
 const loyaltyChainStart = (items, now) => {
-	const spans = items.filter((i) => isLs(i) && (LOYALTY_MONTHLY_SKUS.includes(i.sku) || LOYALTY_UPFRONT_SKUS.includes(i.sku))).map((i) => {
+	const spans = items.filter((i) => isPaid(i) && (LOYALTY_MONTHLY_SKUS.includes(i.sku) || LOYALTY_UPFRONT_SKUS.includes(i.sku))).map((i) => {
 		const start = i.starts_at ? new Date(i.starts_at).getTime() : NaN;
 		if (isNaN(start)) return void 0;
 		const ends = i.ends_at ? new Date(i.ends_at).getTime() : NaN;
@@ -582,7 +583,7 @@ const loyaltyChainStart = (items, now) => {
 /** More paid instances than the bonus cap: no loyalty bonus at all. */
 const isLoyaltyExcluded = (paidInstances) => Math.floor(paidInstances) > 5;
 /** True when an active lifetime or annual purchase gives the full bonus. */
-const hasUpfrontLoyalty = (items, now) => items.some((i) => isLs(i) && LOYALTY_UPFRONT_SKUS.includes(i.sku) && isBillingItemActive(i, now));
+const hasUpfrontLoyalty = (items, now) => items.some((i) => isPaid(i) && LOYALTY_UPFRONT_SKUS.includes(i.sku) && isBillingItemActive(i, now));
 /** The account's loyalty bonus. `paidInstances` is `users.subscription_quantity`; above the cap the account is excluded. */
 const loyaltyBonus = (items, now, paidInstances = 0) => {
 	if (isLoyaltyExcluded(paidInstances)) return {
@@ -866,6 +867,7 @@ const loadBillingV1Items = (app, userId) => app.findRecordsByFilter(`_billing_it
 		sku: rec.getString(`product`),
 		quantity: rec.getInt(`quantity`),
 		status: BILLING_V1_STATUS[kind]?.[rec.getString(`status`)] ?? `ended`,
+		starts_at: isoOrUndefined(rec.getString(`created`)),
 		ends_at: isoOrUndefined(rec.getString(`ends_at`)),
 		renews_at: isoOrUndefined(rec.getString(`renews_at`))
 	};
@@ -1124,7 +1126,7 @@ const findLoyaltyGrant = (app, userId) => {
 const syncLoyalty = (app, userId, options = {}) => {
 	const apply = options.apply ?? true;
 	const now = options.now ?? /* @__PURE__ */ new Date();
-	const result = loyaltyBonus(loadBillingItems(app, userId), now, app.findRecordById(`users`, userId).getFloat(`subscription_quantity`));
+	const result = loyaltyBonus([...loadBillingItems(app, userId), ...loadBillingV1Items(app, userId)], now, app.findRecordById(`users`, userId).getFloat(`subscription_quantity`));
 	const grant = findLoyaltyGrant(app, userId);
 	const before = grant ? grant.getInt(`amount`) : 0;
 	const note = loyaltyNote(result);
@@ -1154,6 +1156,8 @@ const loyaltyCandidateUserIds = (app) => {
 	const skus = [...LOYALTY_UPFRONT_SKUS, ...LOYALTY_MONTHLY_SKUS].map((s) => `'${s}'`).join(`, `);
 	const rows = arrayOf(new DynamicModel({ user: "" }));
 	app.db().newQuery(`SELECT DISTINCT user FROM billing_items WHERE provider IN ('lemonsqueezy', 'stripe') AND sku IN (${skus})
+       UNION SELECT DISTINCT owner FROM _billing_items
+         WHERE owner_collection = (SELECT id FROM _collections WHERE name = 'users') AND product IN (${skus})
        UNION SELECT DISTINCT user FROM bonus_grants WHERE source = 'loyalty'
        ORDER BY user`).all(rows);
 	return rows.map((r) => `${r.user}`).filter(Boolean);
@@ -1162,7 +1166,7 @@ const loyaltyCandidateUserIds = (app) => {
 //#endregion
 //#region src/lib/handlers/lemon/lib/accountClaimStore.ts
 /** The site the claim and login links point at (the dashboard, not the mothership API). */
-const SITE$2 = `https://pockethost.io`;
+const SITE$1 = `https://pockethost.io`;
 const claimSecret = () => `${process.env.LS_WEBHOOK_SECRET || ""}`;
 const nowSeconds = () => Math.floor(Date.now() / 1e3);
 const hashClaimToken = (token) => $security.sha256(token);
@@ -1252,15 +1256,15 @@ const sendTemplateEmail = (app, to, slug, vars, log) => {
 const sendClaimEmail = (app, userRec, billingEmail, log) => {
 	const t = emailClaimToken($security.hs256, claimSecret(), userRec.id, nowSeconds());
 	sendTemplateEmail(app, billingEmail, `account_claim`, {
-		CLAIM_URL: `${SITE$2}/claim?t=${encodeURIComponent(t)}`,
-		LOGIN_URL: `${SITE$2}/login`
+		CLAIM_URL: `${SITE$1}/claim?t=${encodeURIComponent(t)}`,
+		LOGIN_URL: `${SITE$1}/login`
 	}, log);
 };
 /** A guest checkout landed on an existing account (matched by email). */
 const sendPurchaseAddedEmail = (app, userRec, billingEmail, log) => {
 	sendTemplateEmail(app, billingEmail, `account_purchase_added`, {
 		ACCOUNT_EMAIL: maskEmail(userRec.getString(`email`)),
-		LOGIN_URL: `${SITE$2}/login`
+		LOGIN_URL: `${SITE$1}/login`
 	}, log);
 };
 /** What the claim page may know about an account behind a token. Only an open claim reveals the email. */
@@ -1292,6 +1296,15 @@ const attachClaimToUser = (app, claimUser, target, log) => {
 	app.runInTransaction((tx) => {
 		for (const rec of loadBillingItemRecords(tx, claimUser.id)) {
 			rec.set(`user`, target.id);
+			tx.save(rec);
+		}
+		const users = tx.findCollectionByNameOrId(`users`).id;
+		for (const rec of tx.findRecordsByFilter(`_billing_items`, `owner_collection = {:c} && owner = {:u}`, ``, 0, 0, {
+			c: users,
+			u: claimUser.id
+		})) {
+			if (!rec) continue;
+			rec.set(`owner`, target.id);
 			tx.save(rec);
 		}
 		rememberLsEmails(tx, target, billingEmails);
@@ -1387,198 +1400,6 @@ const HandleClaimAttach = (e) => {
 };
 
 //#endregion
-//#region ../common/billing/stripe.ts
-/**
-* Stripe (Managed Payments) billing, the pure part. JSVM-safe: plain data + sync functions only.
-*
-* A Stripe price's `lookup_key` is the internal SKU it sells (e.g. `hosting.slot.recurring.month`), so no Stripe ids
-* live in code: checkout finds the price by lookup key, and webhooks read the SKU back off the price. The same code
-* then works against a Stripe sandbox and the live account.
-*/
-/** Stripe API version every request pins. Managed Payments on Checkout Sessions needs 2025-03-31.basil or later. */
-const STRIPE_API_VERSION = "2026-04-22.dahlia";
-/** SKUs sold through Stripe checkout. */
-const STRIPE_CHECKOUT_SKUS = [
-	"hosting.slot.recurring.month",
-	"hosting.slot.recurring.year",
-	"hosting.slot.lifetime"
-];
-const isStripeCheckoutSku = (sku) => !!sku && STRIPE_CHECKOUT_SKUS.includes(sku);
-/** The SKU a Stripe price sells, from its lookup key. Undefined for prices we don't know. */
-const skuFromStripePrice = (price) => {
-	const key = `${price?.lookup_key || ""}`;
-	return isKnownSku(key) ? key : void 0;
-};
-const iso = (unix) => typeof unix === "number" && unix > 0 ? (/* @__PURE__ */ new Date(unix * 1e3)).toISOString() : void 0;
-const productName = (price) => typeof price?.product === "object" && price.product ? price.product.name || "" : "";
-/**
-* Stripe subscription status in the vocabulary billing items already use (Lemon Squeezy's), so entitlement, loyalty and
-* cancel logic work unchanged: a subscription set to end is `cancelled` until `ends_at`, as on Lemon Squeezy.
-*/
-const stripeSubscriptionStatus = (sub) => {
-	switch (sub.status) {
-		case "active": return sub.cancel_at_period_end || sub.cancel_at ? "cancelled" : "active";
-		case "trialing": return sub.cancel_at_period_end || sub.cancel_at ? "cancelled" : "on_trial";
-		case "past_due": return "past_due";
-		case "canceled":
-		case "incomplete_expired": return "expired";
-		default: return sub.status || "unknown";
-	}
-};
-/** Map a Stripe subscription to a billing item. Undefined when its price isn't one of ours. */
-const billingItemFromStripeSubscription = (sub) => {
-	const item = sub.items?.data?.find((i) => skuFromStripePrice(i.price));
-	const sku = skuFromStripePrice(item?.price);
-	if (!item || !sku) return void 0;
-	const entitlement = entitlementFromSku(sku, item.quantity || 1);
-	const status = stripeSubscriptionStatus(sub);
-	const periodEnd = item.current_period_end ?? sub.current_period_end;
-	const endsAt = status === "cancelled" ? iso(sub.cancel_at ?? periodEnd) : status === "expired" ? iso(sub.ended_at) : void 0;
-	return {
-		provider: "stripe",
-		kind: "subscription",
-		external_id: sub.id,
-		sku,
-		quantity: entitlement.subscription_quantity,
-		status,
-		starts_at: iso(sub.created),
-		ends_at: endsAt,
-		renews_at: status === "active" || status === "on_trial" ? iso(periodEnd) : void 0,
-		variant_id: item.price?.id || "",
-		product_name: productName(item.price),
-		variant_name: item.price?.nickname || ""
-	};
-};
-/**
-* A one-time (lifetime) purchase as a billing item, keyed by its PaymentIntent so refunds (which name the
-* PaymentIntent) find it. Undefined when no line item is a lifetime price of ours.
-*/
-const billingItemFromStripePayment = (p) => {
-	const line = p.lineItems.find((l) => {
-		const sku = skuFromStripePrice(l.price);
-		return !!sku && sku === "hosting.slot.lifetime";
-	});
-	const sku = skuFromStripePrice(line?.price);
-	if (!line || !sku) return void 0;
-	const entitlement = entitlementFromSku(sku, line.quantity || 1);
-	return {
-		provider: "stripe",
-		kind: "order",
-		external_id: p.paymentIntentId,
-		sku,
-		quantity: entitlement.subscription_quantity,
-		status: p.status || "paid",
-		starts_at: iso(p.created),
-		variant_id: line.price?.id || "",
-		product_name: productName(line.price ?? void 0),
-		variant_name: line.price?.nickname || ""
-	};
-};
-/** Order status after a refund on its charge. */
-const stripeRefundStatus = (charge) => charge.refunded || charge.amount && charge.amount_refunded && charge.amount_refunded >= charge.amount ? "refunded" : "partial_refund";
-/**
-* The subscription an invoice belongs to. API versions from basil on moved it to `parent.subscription_details`; older
-* ones have `subscription`.
-*/
-const invoiceSubscriptionId = (invoice) => {
-	const v = invoice?.parent?.subscription_details?.subscription ?? invoice?.subscription;
-	if (!v) return void 0;
-	return typeof v === "string" ? v : v.id;
-};
-/** Encode params the way Stripe's form API wants them: `a[b][0][c]=v`. Undefined and null are left out. */
-const stripeForm = (params) => {
-	const parts = [];
-	const walk = (prefix, value) => {
-		if (value === void 0 || value === null) return;
-		if (Array.isArray(value)) {
-			value.forEach((v, i) => walk(`${prefix}[${i}]`, v));
-			return;
-		}
-		if (typeof value === "object") {
-			for (const [k, v] of Object.entries(value)) walk(`${prefix}[${k}]`, v);
-			return;
-		}
-		parts.push(`${encodeURIComponent(prefix)}=${encodeURIComponent(`${value}`)}`);
-	};
-	for (const [k, v] of Object.entries(params)) walk(k, v);
-	return parts.join("&");
-};
-/** Webhook signatures older than this are rejected (Stripe's own default). */
-const STRIPE_SIGNATURE_TOLERANCE_SECONDS = 300;
-/**
-* Check a `Stripe-Signature` header (`t=<unix>,v1=<hex>[,v1=...]`) against the raw body. `hs256(data, secret)` returns
-* the hex HMAC-SHA256 (PocketBase's `$security.hs256`), `equal` compares in constant time.
-*/
-const verifyStripeSignature = (p) => {
-	if (!p.header || !p.secret) return false;
-	let t = "";
-	const v1 = [];
-	for (const part of p.header.split(",")) {
-		const [k, ...rest] = part.trim().split("=");
-		const v = rest.join("=");
-		if (k === "t") t = v;
-		else if (k === "v1" && v) v1.push(v);
-	}
-	const ts = Number(t);
-	if (!t || !Number.isFinite(ts) || !v1.length) return false;
-	if (Math.abs(p.nowSeconds - ts) > 300) return false;
-	const expected = p.hs256(`${t}.${p.raw}`, p.secret);
-	return v1.some((sig) => p.equal(expected, sig));
-};
-
-//#endregion
-//#region src/lib/handlers/stripe/lib/stripeApi.ts
-/** Overridable for local testing against a mock; production uses the real API. */
-const STRIPE_API = process.env.STRIPE_API_BASE || `https://api.stripe.com/v1`;
-const stripeSecretKey = () => {
-	const key = process.env.STRIPE_SECRET_KEY || $os.getenv(`STRIPE_SECRET_KEY`);
-	if (!key) throw new BadRequestError(`Stripe is not configured (set STRIPE_SECRET_KEY on mothership)`);
-	return key;
-};
-/** One Stripe API call. GET params go in the query string, POST params as a form body. */
-const stripeRequest = (method, path, params = {}) => {
-	const form = stripeForm(params);
-	const url = `${STRIPE_API}${path}${method === "GET" && form ? `${path.includes("?") ? "&" : "?"}${form}` : ""}`;
-	const res = $http.send({
-		url,
-		method,
-		headers: {
-			Authorization: `Bearer ${stripeSecretKey()}`,
-			"Stripe-Version": STRIPE_API_VERSION,
-			"Content-Type": `application/x-www-form-urlencoded`
-		},
-		body: method === "GET" ? "" : form,
-		timeout: 30
-	});
-	if (res.statusCode < 200 || res.statusCode >= 300) {
-		const detail = res.json?.error?.message || JSON.stringify(res.json);
-		throw new BadRequestError(`Stripe ${method} ${path} failed (${res.statusCode}): ${detail}`);
-	}
-	return res.json;
-};
-/** The active price for a SKU (its lookup key), with its product. */
-const stripePriceForSku = (sku) => {
-	const price = stripeRequest(`GET`, `/prices`, {
-		lookup_keys: [sku],
-		active: true,
-		expand: [`data.product`]
-	})?.data?.[0];
-	if (!price) throw new BadRequestError(`No active Stripe price with lookup key ${sku}`);
-	return price;
-};
-/** A subscription with each item's price and product, as billing items need it. */
-const stripeSubscription = (id) => stripeRequest(`GET`, `/subscriptions/${encodeURIComponent(id)}`, { expand: [`items.data.price.product`] });
-const stripeCheckoutLineItems = (sessionId) => stripeRequest(`GET`, `/checkout/sessions/${encodeURIComponent(sessionId)}/line_items`, {
-	limit: 100,
-	expand: [`data.price.product`]
-})?.data || [];
-/** Cancel at period end (the customer keeps access until then). Returns the updated subscription. */
-const stripeCancelSubscription = (id) => {
-	stripeRequest(`POST`, `/subscriptions/${encodeURIComponent(id)}`, { cancel_at_period_end: true });
-	return stripeSubscription(id);
-};
-
-//#endregion
 //#region src/lib/handlers/lemon/api/HandleLemonSqueezyCancel.ts
 const CANCELABLE_SKUS = [`hosting.slot.recurring.month`, `hosting.slot.recurring.month.legacy`];
 /**
@@ -1586,7 +1407,8 @@ const CANCELABLE_SKUS = [`hosting.slot.recurring.month`, `hosting.slot.recurring
 *
 * Body (optional): `{ "itemId": "<billing_items id>" }` cancels one subscription. Without it, every active monthly
 * subscription on the account is cancelled — users can hold several (e.g. PayPal subscriptions that could not change
-* quantity), and "cancel membership" means all of them. Covers Lemon Squeezy and Stripe subscriptions alike.
+* quantity), and "cancel membership" means all of them. Lemon Squeezy only: the dashboard cancels Billing's (Stripe)
+* subscriptions through Billing's own cancel.
 */
 const HandleLemonSqueezyCancel = (e) => {
 	const log = mkLog(`ls-cancel`);
@@ -1606,7 +1428,7 @@ const HandleLemonSqueezyCancel = (e) => {
 		const now = /* @__PURE__ */ new Date();
 		const targets = loadBillingItemRecords($app, userRec.id).filter((rec) => {
 			if (itemId && rec.id !== itemId) return false;
-			return [`lemonsqueezy`, `stripe`].includes(rec.getString(`provider`)) && rec.getString(`kind`) === `subscription` && CANCELABLE_SKUS.includes(rec.getString(`sku`)) && rec.getString(`status`) !== `cancelled` && isBillingItemActive({
+			return rec.getString(`provider`) === `lemonsqueezy` && rec.getString(`kind`) === `subscription` && CANCELABLE_SKUS.includes(rec.getString(`sku`)) && rec.getString(`status`) !== `cancelled` && isBillingItemActive({
 				kind: `subscription`,
 				status: rec.getString(`status`)
 			}, now);
@@ -1615,17 +1437,6 @@ const HandleLemonSqueezyCancel = (e) => {
 		const cancelled = [];
 		for (const rec of targets) {
 			const subscriptionId = rec.getString(`external_id`);
-			if (rec.getString(`provider`) === `stripe`) {
-				const sub = stripeCancelSubscription(subscriptionId);
-				const item = billingItemFromStripeSubscription(sub);
-				if (item) upsertBillingItem($app, userRec.id, item, { providerData: sub });
-				cancelled.push({
-					itemId: rec.id,
-					subscriptionId,
-					endsAt: item?.ends_at || null
-				});
-				continue;
-			}
 			const sub = lsCancelSubscription(subscriptionId);
 			upsertLsSubscription($app, userRec.id, sub);
 			cancelled.push({
@@ -1655,8 +1466,8 @@ const HandleLemonSqueezyCancel = (e) => {
 
 //#endregion
 //#region src/lib/handlers/lemon/api/HandleLemonSqueezyCheckout.ts
-const SITE$1 = `https://pockethost.io`;
-const ALNUM$1 = `abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`;
+const SITE = `https://pockethost.io`;
+const ALNUM = `abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`;
 const HandleLemonSqueezyCheckout = (e) => {
 	const log = mkLog(`ls-checkout`);
 	try {
@@ -1674,12 +1485,12 @@ const HandleLemonSqueezyCheckout = (e) => {
 		if (!pvId) throw new BadRequestError(`pvId is required`);
 		const variantId = lemonSqueezyVariantId(pvId);
 		if (!variantId) throw new BadRequestError(`Unknown plan: ${pvId}`);
-		const claim = authRecord ? `` : $security.randomStringWithAlphabet(40, ALNUM$1);
+		const claim = authRecord ? `` : $security.randomStringWithAlphabet(40, ALNUM);
 		const checkoutData = authRecord ? {
 			email: authRecord.get(`email`),
 			custom: { user_id: authRecord.id }
 		} : { custom: { claim } };
-		const redirectUrl = authRecord ? `${SITE$1}/dashboard?paid=1` : `${SITE$1}/claim`;
+		const redirectUrl = authRecord ? `${SITE}/dashboard?paid=1` : `${SITE}/claim`;
 		const res = $http.send({
 			url: `https://api.lemonsqueezy.com/v1/checkouts`,
 			method: `POST`,
@@ -2734,296 +2545,6 @@ const HandleLoyaltyResume = (e) => {
 };
 
 //#endregion
-//#region src/lib/handlers/stripe/api/HandleBillingCheckout.ts
-const SITE = `https://pockethost.io`;
-const ALNUM = `abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`;
-/** `stripe` sends new checkouts to Stripe Managed Payments; anything else (or unset) keeps Lemon Squeezy. */
-const checkoutProvider = () => `${process.env.BILLING_CHECKOUT_PROVIDER || $os.getenv(`BILLING_CHECKOUT_PROVIDER`) || ""}`.trim().toLowerCase() === `stripe` ? `stripe` : `lemonsqueezy`;
-/**
-* An account that still has a live Lemon Squeezy subscription keeps buying on Lemon Squeezy until Lemon Squeezy's
-* migration moves it, so one account is never billed by both for recurring plans.
-*/
-const hasLiveLsSubscription = (userId) => {
-	const now = /* @__PURE__ */ new Date();
-	return loadBillingItems($app, userId).some((i) => i.provider === `lemonsqueezy` && i.kind === `subscription` && isBillingItemActive(i, now));
-};
-const readPvId = (e) => {
-	const data = new DynamicModel({ pvId: "" });
-	e.bindBody(data);
-	return `${JSON.parse(JSON.stringify(data)).pvId || ""}`.trim();
-};
-/**
-* Start a checkout. The dashboard sends the plan as its Lemon Squeezy pv_id (as before); this picks the provider. Lemon
-* Squeezy: the existing handler, response `{ url, claim? }`. Stripe: a Managed Payments Checkout Session, response `{
-* url, claim?, provider: 'stripe' }`, which the dashboard opens as a page (no overlay).
-*/
-const HandleBillingCheckout = (e) => {
-	const log = mkLog(`billing-checkout`);
-	const authRecord = e.auth;
-	if (checkoutProvider() !== `stripe` || authRecord && hasLiveLsSubscription(authRecord.id)) return HandleLemonSqueezyCheckout(e);
-	try {
-		const pvId = readPvId(e);
-		if (!pvId) throw new BadRequestError(`pvId is required`);
-		const sku = CHECKOUT_PV_IDS.includes(pvId) ? resolveProviderSku(`lemonsqueezy`, pvId) : void 0;
-		if (!isStripeCheckoutSku(sku)) throw new BadRequestError(`Unknown plan: ${pvId}`);
-		const price = stripePriceForSku(sku);
-		const recurring = sku !== `hosting.slot.lifetime`;
-		const claim = authRecord ? `` : $security.randomStringWithAlphabet(40, ALNUM);
-		const metadata = authRecord ? { user_id: authRecord.id } : { claim };
-		const session = stripeRequest(`POST`, `/checkout/sessions`, {
-			mode: recurring ? `subscription` : `payment`,
-			managed_payments: { enabled: true },
-			line_items: [{
-				price: price.id,
-				quantity: 1
-			}],
-			success_url: authRecord ? `${SITE}/dashboard?paid=1` : `${SITE}/claim`,
-			cancel_url: `${SITE}/pricing`,
-			client_reference_id: authRecord ? authRecord.id : void 0,
-			customer_email: authRecord ? authRecord.getString(`email`) : void 0,
-			metadata,
-			subscription_data: recurring ? { metadata } : void 0
-		});
-		if (!session?.url) throw new Error(`No checkout URL in Stripe response`);
-		log(`stripe checkout created`, authRecord ? authRecord.id : `guest`, sku, session.id);
-		return e.json(200, authRecord ? {
-			url: session.url,
-			provider: `stripe`
-		} : {
-			url: session.url,
-			claim,
-			provider: `stripe`
-		});
-	} catch (err) {
-		log(`${err}`);
-		throw err;
-	}
-};
-
-//#endregion
-//#region src/lib/handlers/stripe/api/HandleStripeWebhook.ts
-const idOf = (v) => typeof v === "string" ? v : v?.id ? `${v.id}` : "";
-/**
-* Stripe (Managed Payments) webhook. Like the Lemon Squeezy one: each event updates the billing item it is about, then
-* the user's instance count is recomputed from all of their billing items. Subscriptions are always re-read from the
-* Stripe API, so events arriving out of order can't roll state back.
-*
-* Events: `checkout.session.completed` (a new purchase: finds or creates the account), `customer.subscription.*` and
-* `invoice.*` (renewals, failed payments, cancellations), `charge.refunded` (lifetime refunds).
-*/
-const HandleStripeWebhook = (e) => {
-	const log = mkLog(`stripe`);
-	const audit = mkAudit(log, $app);
-	const context = {};
-	try {
-		const secret = process.env.STRIPE_WEBHOOK_SECRET || $os.getenv(`STRIPE_WEBHOOK_SECRET`);
-		if (!secret) throw new Error(`No secret`);
-		const raw = readerToString(e.request.body);
-		if (!verifyStripeSignature({
-			header: e.request.header.get(`Stripe-Signature`),
-			raw,
-			secret,
-			nowSeconds: Math.floor(Date.now() / 1e3),
-			hs256: (data, key) => $security.hs256(data, key),
-			equal: (a, b) => $security.equal(a, b)
-		})) throw new BadRequestError(`Invalid signature`);
-		const event = JSON.parse(raw);
-		const obj = event.data?.object || {};
-		context.event_id = event.id;
-		context.event_name = event.type;
-		context.resource_id = idOf(obj);
-		log(`event`, event.type, event.id, context.resource_id);
-		/** What this event is about: a subscription to re-read, or a one-time payment. */
-		const target = (() => {
-			switch (event.type) {
-				case `checkout.session.completed`:
-				case `checkout.session.async_payment_succeeded`:
-					if (obj.payment_status !== `paid` && obj.payment_status !== `no_payment_required`) return void 0;
-					return obj.mode === `subscription` ? {
-						subscriptionId: idOf(obj.subscription),
-						session: obj
-					} : { session: obj };
-				case `customer.subscription.created`:
-				case `customer.subscription.updated`:
-				case `customer.subscription.deleted`:
-				case `customer.subscription.paused`:
-				case `customer.subscription.resumed`: return { subscriptionId: obj.id };
-				case `invoice.paid`:
-				case `invoice.payment_failed`: {
-					const subscriptionId = invoiceSubscriptionId(obj);
-					return subscriptionId ? { subscriptionId } : void 0;
-				}
-				case `charge.refunded`: return obj.payment_intent ? { refundCharge: obj } : void 0;
-				default: return;
-			}
-		})();
-		if (!target) {
-			audit(`STRIPE`, `Ignored ${event.type}.`, context);
-			return e.json(200, { status: `ignored` });
-		}
-		let item;
-		let providerData;
-		if (target.subscriptionId) {
-			const sub = stripeSubscription(target.subscriptionId);
-			item = billingItemFromStripeSubscription(sub);
-			if (!item) {
-				audit(`STRIPE`, `Ignored ${event.type}: subscription ${sub.id} has no SKU price.`, context);
-				return e.json(200, { status: `ignored` });
-			}
-			providerData = sub;
-		} else if (target.session) {
-			const paymentIntentId = idOf(target.session.payment_intent);
-			if (!paymentIntentId) throw new Error(`Checkout ${target.session.id} has no payment intent`);
-			item = billingItemFromStripePayment({
-				paymentIntentId,
-				created: target.session.created,
-				lineItems: stripeCheckoutLineItems(target.session.id)
-			});
-			if (!item) throw new Error(`No lifetime price on checkout ${target.session.id}`);
-			providerData = {
-				checkout_session: target.session.id,
-				payment_intent: paymentIntentId,
-				created: target.session.created
-			};
-		} else if (target.refundCharge) {
-			const known = findBillingItemRecord($app, {
-				provider: `stripe`,
-				kind: `order`,
-				external_id: idOf(target.refundCharge.payment_intent)
-			});
-			if (!known) {
-				audit(`STRIPE`, `Refund on a non-lifetime charge ${target.refundCharge.id}; nothing to update.`, context);
-				return e.json(200, { status: `ignored` });
-			}
-			try {
-				providerData = {
-					...JSON.parse(known.getString(`provider_data`) || `{}`),
-					refund_charge: target.refundCharge.id
-				};
-			} catch {}
-			item = {
-				provider: `stripe`,
-				kind: `order`,
-				external_id: known.getString(`external_id`),
-				sku: known.getString(`sku`),
-				quantity: known.getInt(`quantity`),
-				status: stripeRefundStatus(target.refundCharge),
-				variant_id: known.getString(`variant_id`),
-				product_name: known.getString(`product_name`),
-				variant_name: known.getString(`variant_name`)
-			};
-		}
-		if (!item) throw new Error(`Nothing to apply for ${event.type}`);
-		context.product_name = item.product_name;
-		context.variant_name = item.variant_name;
-		context.quantity = item.quantity;
-		const session = target.session;
-		const metadata = session?.metadata || providerData?.metadata || {};
-		if (metadata.reference) {
-			audit(`STRIPE`, `Ignored ${event.type}: Billing's purchase (checkout ${metadata.reference}).`, context);
-			return e.json(200, { status: `ignored` });
-		}
-		const userRec = (() => {
-			const known = findBillingItemRecord($app, item);
-			if (known) {
-				context.user_id_source = `billing_item`;
-				return $app.findRecordById(`users`, known.getString(`user`));
-			}
-			if (metadata.user_id) {
-				context.user_id_source = `metadata`;
-				try {
-					return $app.findRecordById(`users`, metadata.user_id);
-				} catch {
-					throw new Error(`User ${metadata.user_id} not found`);
-				}
-			}
-			if (!session) return void 0;
-			const email = `${session.customer_details?.email || session.customer_email || ""}`.trim();
-			if (!email) throw new Error(`No user ID or checkout email on ${session.id}`);
-			const match = findUserByCheckoutEmail($app, email);
-			if (match) {
-				context.user_id_source = `email`;
-				return match;
-			}
-			if (!metadata.claim) throw new Error(`No PocketHost user for checkout email ${email}`);
-			const { user, created } = createBuyerAccount($app, email, metadata.claim, log);
-			context.user_id_source = created ? `create` : `email`;
-			context.account_created = created;
-			return user;
-		})();
-		if (!userRec) {
-			audit(`STRIPE`, `Skipped ${event.type}: ${context.resource_id} not tied to an account yet.`, context);
-			return e.json(200, { status: `ignored` });
-		}
-		context.user_id = userRec.id;
-		context.user_email = userRec.getString(`email`);
-		context.guest_checkout = !!metadata.claim;
-		ensureUserBootstrapped($app, userRec);
-		upsertBillingItem($app, userRec.id, item, { providerData });
-		const { before, after } = reconcileUser($app, userRec);
-		context.slots_before = before;
-		context.slots_after = after;
-		let loyalty;
-		try {
-			loyalty = syncLoyalty($app, userRec.id);
-			context.bonus_before = loyalty.before;
-			context.bonus_after = loyalty.bonus;
-		} catch (err) {
-			context.bonus_error = `${err}`;
-			log(`loyalty sync failed`, `${err}`);
-		}
-		const isNewPurchase = !!session;
-		const billingEmail = `${session?.customer_details?.email || ""}`.trim();
-		if (isNewPurchase) try {
-			if (context.account_created && billingEmail) sendClaimEmail($app, userRec, billingEmail, log);
-			else if (metadata.claim && context.user_id_source === `email` && billingEmail) {
-				if (userRec.getString(`claim_hash`) !== $security.sha256(`${metadata.claim}`)) {
-					rememberBrowserClaim($app, userRec, metadata.claim);
-					if (!userRec.getBool(`claim_open`)) sendPurchaseAddedEmail($app, userRec, billingEmail, log);
-				}
-			}
-		} catch (err) {
-			log(`claim email failed`, `${err}`);
-		}
-		const notify = mkNotifier(log, $app);
-		try {
-			if (isNewPurchase) notify(`lemonbot`, `lemon_order_discord`, userRec.id, context);
-			else if (event.type === `customer.subscription.updated` && item.status === `cancelled`) notify(`lemonbot`, `lemon_cancel_discord`, userRec.id, context);
-			else if (event.type === `charge.refunded`) notify(`lemonbot`, `lemon_refund_discord`, userRec.id, context);
-		} catch (err) {
-			log(`discord notice failed`, `${err}`);
-		}
-		const sendLoyaltyEmail = (email) => {
-			if (!email) return;
-			try {
-				const tpl = $app.findFirstRecordByData(`message_templates`, `slug`, email.template);
-				if (!$app.findRecordsByFilter(`notifications`, `user = {:user} && message_template = {:tpl} && payload ~ {:ref}`, ``, 1, 0, {
-					user: userRec.id,
-					tpl: tpl.id,
-					ref: `"loyalty_ref":"${email.ref}"`
-				}).length) notify(`email`, email.template, userRec.id, {
-					...email.vars,
-					loyalty_ref: email.ref
-				});
-			} catch (err) {
-				log(`${email.template} email failed`, `${err}`);
-			}
-		};
-		if (loyalty && isNewPurchase) sendLoyaltyEmail(loyaltyPurchaseEmail(loyalty, item.sku, `stripe:${item.kind}:${item.external_id}`));
-		const bonusMsg = context.bonus_before !== void 0 && context.bonus_before !== context.bonus_after ? ` Loyalty bonus ${context.bonus_before} → ${context.bonus_after}.` : context.bonus_error ? ` Loyalty sync failed.` : ``;
-		audit(`STRIPE`, `${event.type}: slots ${before} → ${after}.${bonusMsg}`, context);
-		return e.json(200, { status: `ok` });
-	} catch (err) {
-		audit(`STRIPE_ERR`, `${err}`, context);
-		return e.json(500, {
-			status: `error`,
-			error: `${err}`
-		});
-	}
-};
-
-//#endregion
-exports.HandleBillingCheckout = HandleBillingCheckout;
 exports.HandleClaimAttach = HandleClaimAttach;
 exports.HandleClaimComplete = HandleClaimComplete;
 exports.HandleClaimStatus = HandleClaimStatus;
@@ -3034,4 +2555,3 @@ exports.HandleLemonSqueezySale = HandleLemonSqueezySale;
 exports.HandleLoyaltyBackfill = HandleLoyaltyBackfill;
 exports.HandleLoyaltyResume = HandleLoyaltyResume;
 exports.HandleLoyaltyResumePage = HandleLoyaltyResumePage;
-exports.HandleStripeWebhook = HandleStripeWebhook;
