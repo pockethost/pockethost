@@ -231,8 +231,9 @@ func startLSMove(ctx context.Context, app core.App, user *core.Record, item, suc
 
 // finishLSMove cancels the Lemon Squeezy subscription a Billing item replaces, once the Stripe subscription exists.
 // Lemon Squeezy then ends it at the end of its paid period, the day the Stripe trial ends. It runs on every change
-// of the item, so a failed cancel is tried again at the next one; once the Lemon Squeezy webhook has recorded the
-// cancel it does nothing.
+// of the item, so a failed cancel is tried again at the next one. A cancel that worked is recorded on the row at once
+// (status cancelled), so the item's other events don't cancel again before Lemon Squeezy's own webhook arrives with
+// the full subscription.
 func finishLSMove(app core.App, it billingv1.Item, cancel func(id string) error) error {
 	if it.Kind != billingv1.KindSubscription || !it.Active {
 		return nil
@@ -259,6 +260,16 @@ func finishLSMove(app core.App, it billingv1.Item, cancel func(id string) error)
 	}
 	if err := cancel(lsID); err != nil {
 		return fmt.Errorf("cancel Lemon Squeezy subscription %s: %w", lsID, err)
+	}
+	var data map[string]any
+	if json.Unmarshal([]byte(row.GetString("provider_data")), &data) != nil || data == nil {
+		data = map[string]any{}
+	}
+	data["status"] = "cancelled"
+	row.Set("provider_data", data)
+	row.Set("status", "cancelled")
+	if err := app.SaveNoValidate(row); err != nil {
+		return fmt.Errorf("record the cancel of Lemon Squeezy subscription %s: %w", lsID, err)
 	}
 	app.Logger().Info("billing: moved a Lemon Squeezy subscription to Stripe", "ls_subscription", lsID,
 		"item", it.ID, "user", it.Owner)

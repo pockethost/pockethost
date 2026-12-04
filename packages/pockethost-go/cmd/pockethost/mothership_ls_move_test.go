@@ -92,9 +92,11 @@ func TestLSMove(t *testing.T) {
 	if err := finishLSMove(app, it, cancel); err != nil || len(cancelled) != 1 || cancelled[0] != "1001" {
 		t.Fatalf("cancel: %v %v", cancelled, err)
 	}
-	paypal.Set("provider_data", map[string]any{"status": "cancelled", "payment_processor": "paypal"})
-	if err := app.Save(paypal); err != nil {
-		t.Fatal(err)
+	// the cancel is recorded on the row, so the Stripe item's next event doesn't cancel again
+	paypal, _ = app.FindRecordById("billing_items", paypal.Id)
+	if readLSData(paypal).Status != "cancelled" || paypal.GetString("status") != "cancelled" ||
+		readLSData(paypal).PaymentProcessor != "paypal" {
+		t.Fatalf("cancel not recorded: %s %s", paypal.GetString("status"), paypal.GetString("provider_data"))
 	}
 	if err := finishLSMove(app, it, cancel); err != nil || len(cancelled) != 1 {
 		t.Fatalf("cancelled again: %v %v", cancelled, err)
