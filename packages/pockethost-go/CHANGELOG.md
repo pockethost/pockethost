@@ -31,12 +31,15 @@ the two version numbers don't match.
 
 ### Added
 
-- The mothership has Billing and its Stripe processor (PocketOne's `ext/billing` and `ext/stripe`): a Billing page in the admin and Billing's own `_billing_*` collections, empty and unused for now. The mothership's Lemon Squeezy and Stripe billing (`billing_items`, `/api/ls/*`, `/api/billing/*`, `/api/stripe/webhook`) is unchanged.
+- The mothership sells through Billing and its Stripe processor (PocketOne's `ext/billing` and `ext/stripe`), with a Billing page in the admin and Billing's own `_billing_*` collections. Every new purchase, signed in or pay-first, goes through Billing; Lemon Squeezy takes no new sales, and its existing subscriptions keep renewing there.
+- A pay-first Billing purchase gets PocketHost's account and claim: the mothership makes the buyer's account in Billing's `OnOwnerNeeded` (unverified, with the browser's open claim) and sends `account_claim`, or `account_purchase_added` when the email already has an account.
+- Billing purchases earn the loyalty bonus and send the loyalty welcome, and their sales, cancels and refunds post the `lemon_*_discord` notices.
 
 ### Changed
 
 - A user's instance count now includes their items in Billing's `_billing_items` as well as `billing_items`: the mothership's Lemon Squeezy and Stripe code counts both when it recounts a user, and a Billing write recounts its owner (a Billing item's product key is the SKU). The over-limit policy treats a Billing item as having paid before.
-- The mothership's Stripe webhook (`/api/stripe/webhook`) ignores purchases made through Billing (those with Billing's checkout id in `metadata.reference`); Billing's own webhook records them.
+- The mothership's own Stripe code is gone: `/api/billing/checkout`, `/api/billing/cancel` and `/api/stripe/webhook` no longer exist, and `/api/ls/cancel` cancels only Lemon Squeezy subscriptions (the dashboard cancels Billing's through Billing).
+- Stripe and Billing purchases count toward the loyalty bonus (only Lemon Squeezy ones did), and claiming a pay-first purchase into an existing account moves its Billing items too.
 - The mothership no longer serves `POST /api/sns`: SES bounce and complaint notifications go to bulk mail's `/api/_c/mail.feedback/v1/ses`, which suppresses the address and, with its unverify setting on, unverifies the account.
 
 ### Fixed
@@ -45,6 +48,7 @@ the two version numbers don't match.
 
 ### PocketOne
 
+- Built on PocketOne main at [`70987d1cc`](https://github.com/pocketonehq/pocketone/commit/70987d1cc) (PocketBase v0.43.0): Billing asks the app for a new pay-first buyer's account (`OnOwnerNeeded`) instead of creating one; its `createOwners` setting is gone.
 - Built on PocketOne main at [`ac34290eb`](https://github.com/pocketonehq/pocketone/commit/ac34290eb) (PocketBase v0.43.0): Billing, Stripe, Paddle and Creem extensions, of which the mothership adds Billing and Stripe.
 - Built on PocketOne main at [`6d49801a4`](https://github.com/pocketonehq/pocketone/commit/6d49801a4) (PocketBase v0.43.0): bulk mail's **Links URL** setting, so the mothership's unsubscribe links can point at its own address instead of the Application URL.
 - Built on PocketOne main at [`cd3fd9d04`](https://github.com/pocketonehq/pocketone/commit/cd3fd9d04) (PocketBase v0.43.0): the mothership runs bulk mail on PocketOne's bulk mail extension (campaigns on its Mail screens, recipients rechecked against the audience at send time, and an option to unverify accounts on a bounce or complaint).
