@@ -219,9 +219,9 @@ func startLSMove(ctx context.Context, app core.App, user *core.Record, item, suc
 		Email: user.Email(), Via: "go"}
 	res, err := b.Checkout(ctx, a, billingv1.CheckoutInput{Product: m.Product, Quantity: m.Quantity,
 		SuccessURL: successURL, CancelURL: cancelURL, Server: billingv1.CheckoutServer{
-			TrialDays: m.TrialDays,
-			Metadata:  map[string]string{lsMoveKey: row.GetString("external_id")},
-			OffSale:   true, // legacy plans are off sale; their customers keep them
+			TrialDays:            m.TrialDays,
+			Metadata:             map[string]string{lsMoveKey: row.GetString("external_id")},
+			AllowOffSalePurchase: true, // legacy plans are off sale; their customers keep them
 		}})
 	if err != nil {
 		return "", err
