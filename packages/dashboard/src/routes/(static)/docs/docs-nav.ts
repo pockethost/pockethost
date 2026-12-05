@@ -29,6 +29,7 @@ export const docsNav: DocNavSection[] = [
     title: 'Deploying & files',
     items: [
       { slug: 'cli', title: 'PocketHost CLI' },
+      { slug: 'mcp', title: 'Claude and AI Agents (MCP)' },
       { slug: 'deploy-from-ci', title: 'Deploy from CI' },
       { slug: 'static-assets', title: 'Static Assets' },
       { slug: 'backup-restore', title: 'Backups & Data Protection' },

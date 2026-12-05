@@ -423,7 +423,7 @@ func registerMCPTools(app core.App) {
 	if s == nil {
 		panic("mothership: ext/mcp isn't registered (the standard set's mcp is off?)")
 	}
-	for _, list := range [][]mcp.Endpoint{userTools(), accountTools()} {
+	for _, list := range [][]mcp.Endpoint{userTools(), accountTools(), adminTools()} {
 		for _, t := range list {
 			if err := s.AddEndpoint(t); err != nil {
 				panic(err)
