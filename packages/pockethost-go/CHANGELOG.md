@@ -40,6 +40,7 @@ the two version numbers don't match.
 
 ### PocketOne
 
+- PocketOne main `ed0306494`: bulk mail's Pause and Cancel stick while a message is being sent (the sender no longer saves its stale copy of the campaign over them); the standard extensions gain llms-txt, robots-txt and sitemap-xml (a generated `/llms.txt`, `/robots.txt` and `/sitemap.xml` when the app has none of its own).
 - PocketOne main `b2ff39652`: `ext/ses`, mail.feedback/v1 as provider-neutral events, bulk mail's campaign attribution for feedback.
 - PocketOne main `d45d2dfdb`: bulk mail's transactional campaigns.
 - PocketOne main `ebe833897`: Billing's `CheckoutServer.FirstChargeAt` (nothing charged today, the full price on a set day; Stripe uses a billing cycle anchor without proration).
