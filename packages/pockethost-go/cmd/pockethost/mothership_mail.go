@@ -12,7 +12,7 @@ import (
 )
 
 // registerMailRoutes is POST /api/mail (superuser: one platform email, skipped for unverified or unsubscribed users).
-// SES bounces and complaints go to bulk mail's feedback endpoint (/api/_c/mail.feedback/v1/ses).
+// SES bounces and complaints reach bulk mail through ext/ses (/api/_c/mail.feedback.ses/v1/sns).
 func registerMailRoutes(e *core.ServeEvent) {
 	e.Router.POST("/api/mail", handleMailSend).Bind(apis.RequireSuperuserAuth())
 }

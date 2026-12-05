@@ -24,6 +24,7 @@ import (
 	"pocketone.dev/ext/extkit"
 	"pocketone.dev/ext/jsvm"
 	p1mothership "pocketone.dev/ext/mothership"
+	"pocketone.dev/ext/ses"
 	"pocketone.dev/ext/standard"
 	"pocketone.dev/ext/stripe"
 )
@@ -99,6 +100,9 @@ func mothership(args []string) {
 	set.APITokens = apitokens.New(mothershipTokens)
 	// bulk mail's limits (default 5 a second, 5,000 a day) sized for campaigns to every PocketHost user
 	set.BulkMail = bulkmail.New(bulkmail.Config{Rate: 10, Daily: 50000})
+	// SES bounces and complaints (SNS -> /api/_c/mail.feedback.ses/v1/sns) become mail.feedback/v1 events, which bulk
+	// mail turns into suppressions; topics and the API URL are set in Settings -> Mail -> Amazon SES
+	set.Add(ses.New(ses.Config{}))
 	set.Add(fleetExtensions()...) // instance.watch/v1: the edges' lazy mirror (one stream each, hostnames on demand)
 	// Billing (billing/v1 at /api/_c/billing/v1/, its own _billing_* collections and migrations) with Stripe as its
 	// processor, beside the mothership's own Lemon Squeezy and Stripe code (billing_items, /api/billing/*,
