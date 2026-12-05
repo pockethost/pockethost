@@ -122,7 +122,7 @@ export type MovableSubscription = {
 export const MOVE_BILLING_PATH = '/account/move-billing'
 
 /**
- * The account's Lemon Squeezy PayPal subscriptions still to move. Lemon Squeezy, our payment provider, is retiring, and
+ * The account's Lemon Squeezy PayPal subscriptions still to move. Lemon Squeezy stops processing March 31, 2027, and
  * its move to Stripe can't take PayPal, so these customers check out once on Stripe.
  */
 export const movableSubscriptions = async (): Promise<MovableSubscription[]> => {

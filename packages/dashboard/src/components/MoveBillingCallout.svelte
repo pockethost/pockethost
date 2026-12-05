@@ -4,8 +4,8 @@
   import { userStore } from '$util/stores'
 
   /**
-   * Account-level notice: shown on every logged-in dashboard page while the user pays Lemon Squeezy by PayPal. Lemon
-   * Squeezy, our payment provider, is retiring; PayPal subscriptions can't move to Stripe by themselves.
+   * Account-level notice: shown on every logged-in dashboard page while the user pays Lemon Squeezy by PayPal. PayPal
+   * subscriptions can't move to Stripe by themselves. Customer copy says only that PocketHost no longer accepts PayPal.
    */
 
   let count = 0
@@ -28,11 +28,11 @@
     <wa-icon slot="icon" name="credit-card"></wa-icon>
     <div class="flex flex-col md:flex-row justify-between gap-4 w-full items-center">
       <div class="text-start">
-        <strong>Move your billing before March 31, 2027.</strong>
-        Lemon Squeezy, our payment provider, is retiring, and we're moving your billing to Stripe. PayPal can't make the move,
-        so please switch to a card, Apple Pay, Google Pay or Link. You won't pay anything until your next renewal.
+        <strong>Please update your payment method before March 31, 2027.</strong>
+        PocketHost is no longer accepting PayPal. Switch to a card, Apple Pay, Google Pay or Link; you won't pay anything
+        until your next renewal.
       </div>
-      <wa-button href={MOVE_BILLING_PATH} variant="brand" size="s">Move your billing</wa-button>
+      <wa-button href={MOVE_BILLING_PATH} variant="brand" size="s">Update your payment method</wa-button>
     </div>
   </wa-callout>
 {/if}
