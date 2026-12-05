@@ -12,7 +12,7 @@ export const toc: BlogTocEntry[] = [
     path: '/blog/pocketcon-2027',
     description:
       'PocketCon is a free online conference for people who build with PocketBase, on Saturday, February 6, 2027. The first community talks are in, and the call for speakers is open until December 31.',
-    date: 'Dec 7, 2026',
+    date: 'Dec 4, 2026',
     author: 'capn',
   },
   {
