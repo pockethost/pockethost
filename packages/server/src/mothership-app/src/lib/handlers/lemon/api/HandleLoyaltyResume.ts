@@ -1,7 +1,7 @@
 import { parseResumeToken } from '$common/billing/loyalty'
 import { mkLog } from '$util/Logger'
 import { mkAudit } from '$util/mkAudit'
-import { findBillingItemRecord, reconcileUser, upsertLsSubscription } from '../lib/billingStore'
+import { findBillingItemRecord, loadLsReplacements, reconcileUser, upsertLsSubscription } from '../lib/billingStore'
 import { syncLoyalty } from '../lib/loyaltyStore'
 import { lsRequest } from '../lib/lsApi'
 
@@ -20,11 +20,21 @@ const secret = () => `${process.env.LS_WEBHOOK_SECRET || ''}`
 
 const ACCOUNT = `<p><a href="https://pockethost.io/account">Go to your account</a></p>`
 
+const MOVED = `<p>Your subscription is active and now billed through our new payment system. There's nothing to resume.</p>${ACCOUNT}`
+
+/** The Lemon Squeezy subscription was moved to Stripe (a PayPal move): resuming it would charge PayPal beside it. */
+const isMovedToStripe = (subscriptionId: string) => {
+  const rec = findBillingItemRecord($app, { provider: `lemonsqueezy`, kind: `subscription`, external_id: subscriptionId })
+  return !!rec && subscriptionId in loadLsReplacements($app, rec.getString(`user`))
+}
+
 export const HandleLoyaltyResumePage = (e: core.RequestEvent) => {
   const token = e.request!.url!.query().get('t')
-  if (!parseResumeToken($security.hs256, secret(), token)) {
+  const subscriptionId = parseResumeToken($security.hs256, secret(), token)
+  if (!subscriptionId) {
     return e.html(400, page(`Invalid link`, `<p>This resume link isn't valid.</p>${ACCOUNT}`))
   }
+  if (isMovedToStripe(subscriptionId)) return e.html(200, page(`You're all set`, MOVED))
   return e.html(
     200,
     page(
@@ -53,6 +63,13 @@ export const HandleLoyaltyResume = (e: core.RequestEvent) => {
     external_id: subscriptionId,
   })
   if (!rec) return e.html(404, page(`Not found`, `<p>We couldn't find that subscription.</p>${ACCOUNT}`))
+  if (isMovedToStripe(subscriptionId)) {
+    audit(`LS`, `Refused to resume subscription ${subscriptionId}: it moved to Stripe.`, {
+      user: rec.getString(`user`),
+      subscriptionId,
+    })
+    return e.html(200, page(`You're all set`, MOVED))
+  }
   if (rec.getString(`status`) !== `cancelled`) {
     const ended = [`expired`, `unpaid`].includes(rec.getString(`status`))
     return e.html(

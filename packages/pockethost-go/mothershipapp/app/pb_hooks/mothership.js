@@ -389,6 +389,32 @@ const endReplacedItems = (items, replaced) => items.map((i) => {
 		ends_at: ends
 	};
 });
+/**
+* How the Lemon Squeezy webhook treats an event about a subscription the customer moved to Stripe (a PayPal move). The
+* move itself cancels it, so it is not a customer leaving:
+* - `quiet`: no "sorry to see you go" / "last chance" email, no Discord cancel post.
+* - `announce`: post the one "moved to Stripe" line in place of the cancel post (on `subscription_cancelled`).
+* - `recancel`: Lemon Squeezy says it renews again (resumed in its portal), so it would charge beside Stripe: cancel it
+*   again.
+* Not moved: all false, the webhook does what it always did.
+*/
+const lsMovedSubscriptionPlan = (eventName, moved, attrs) => {
+	if (!moved) return {
+		quiet: false,
+		announce: false,
+		recancel: false
+	};
+	const renewing = attrs?.cancelled === false && [
+		"active",
+		"on_trial",
+		"past_due"
+	].includes(`${attrs?.status}`);
+	return {
+		quiet: true,
+		announce: eventName === "subscription_cancelled",
+		recancel: renewing
+	};
+};
 const UNLIMITED_SLOTS = 2147483647;
 const LAPSED_ENTITLEMENT = {
 	product_sku: "",
@@ -2415,6 +2441,17 @@ const HandleLemonSqueezySale = (e) => {
 			if (skipped) context.stale_event_skipped = true;
 		}
 		if (order) upsertBillingItem($app, userRec.id, order, { providerData: attrs });
+		const moved = !!first && `${first.id}` in loadLsReplacements($app, userRec.id);
+		const movePlan = lsMovedSubscriptionPlan(context.event_name, moved, firstAttrs);
+		context.moved_to_stripe = moved || void 0;
+		if (movePlan.recancel) try {
+			const sub = lsCancelSubscription(first.id);
+			if (sub) upsertLsSubscription($app, userRec.id, sub);
+			context.recancelled = true;
+		} catch (err) {
+			context.recancel_error = `${err}`;
+			log(`re-cancel of moved subscription failed`, `${err}`);
+		}
 		const { before, after } = reconcileUser($app, userRec);
 		context.slots_before = before;
 		context.slots_after = after;
@@ -2440,8 +2477,22 @@ const HandleLemonSqueezySale = (e) => {
 			log(`claim email failed`, `${err}`);
 		}
 		const notify = mkNotifier(log, $app);
+		/** Notify once per template, user and subscription (resource_id). */
+		const notifyOnce = (channel, slug, ctx) => {
+			try {
+				const tpl = $app.findFirstRecordByData(`message_templates`, `slug`, slug);
+				if (!$app.findRecordsByFilter(`notifications`, `user = {:user} && message_template = {:tpl} && payload ~ {:ref}`, ``, 1, 0, {
+					user: userRec.id,
+					tpl: tpl.id,
+					ref: `"resource_id":"${ctx.resource_id}"`
+				}).length) notify(channel, slug, userRec.id, ctx);
+			} catch (err) {
+				log(`${slug} notice failed`, `${err}`);
+			}
+		};
 		if (context.event_name === `order_created`) notify(`lemonbot`, `lemon_order_discord`, userRec.id, context);
-		else if (CANCEL_EVENTS.includes(context.event_name)) notify(`lemonbot`, `lemon_cancel_discord`, userRec.id, context);
+		else if (movePlan.announce || movePlan.recancel) notifyOnce(`lemonbot`, movePlan.recancel ? `lemon_move_recancel_discord` : `lemon_move_discord`, context);
+		else if (CANCEL_EVENTS.includes(context.event_name) && !movePlan.quiet) notify(`lemonbot`, `lemon_cancel_discord`, userRec.id, context);
 		else if (REFUND_EVENTS.includes(context.event_name)) notify(`lemonbot`, `lemon_refund_discord`, userRec.id, context);
 		const sendLoyaltyEmail = (email) => {
 			if (!email) return;
@@ -2465,7 +2516,7 @@ const HandleLemonSqueezySale = (e) => {
 			if (sku) sendLoyaltyEmail(loyaltyPurchaseEmail(loyalty, sku, `subscription:${first.id}`));
 		}
 		if (loyalty && context.event_name === `order_created` && order) sendLoyaltyEmail(loyaltyPurchaseEmail(loyalty, order.sku, `order:${context.resource_id}`));
-		if (first && (context.event_name === `subscription_cancelled` || context.event_name === `subscription_expired`)) try {
+		if (first && !movePlan.quiet && (context.event_name === `subscription_cancelled` || context.event_name === `subscription_expired`)) try {
 			const id = `${first.id}`;
 			sendLoyaltyEmail(loyaltyEndingEmail(context.event_name === `subscription_cancelled` ? `cancel` : `expired`, loadBillingItems($app, userRec.id), id, firstAttrs.ends_at || void 0, /* @__PURE__ */ new Date(), userRec.getFloat(`subscription_quantity`), {
 				resume: `${mothershipPublicUrl()}/api/loyalty/resume?t=${encodeURIComponent(resumeToken($security.hs256, `${process.env.LS_WEBHOOK_SECRET || ""}`, id))}`,
@@ -2475,7 +2526,8 @@ const HandleLemonSqueezySale = (e) => {
 			log(`loyalty ending email failed`, `${err}`);
 		}
 		const bonusMsg = context.bonus_before !== void 0 && context.bonus_before !== context.bonus_after ? ` Loyalty bonus ${context.bonus_before} → ${context.bonus_after}.` : context.bonus_error ? ` Loyalty sync failed.` : ``;
-		audit(`LS`, `${context.event_name}: slots ${before} → ${after}.${bonusMsg}`, context);
+		const moveMsg = context.recancelled ? ` Moved to Stripe: cancelled again.` : context.recancel_error ? ` Moved to Stripe: re-cancel FAILED.` : moved ? ` Moved to Stripe.` : ``;
+		audit(`LS`, `${context.event_name}: slots ${before} → ${after}.${bonusMsg}${moveMsg}`, context);
 		return e.json(200, { status: "ok" });
 	} catch (err) {
 		audit(`LS_ERR`, `${err}`, context);
@@ -2549,9 +2601,21 @@ const HandleLoyaltyBackfill = (e) => {
 const page = (title, body) => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:4rem auto;padding:0 1rem;line-height:1.5}button{font-size:1rem;padding:.6rem 1.2rem;border-radius:.4rem;border:0;background:#2563eb;color:#fff;cursor:pointer}</style></head><body><h1>${title}</h1>${body}</body></html>`;
 const secret = () => `${process.env.LS_WEBHOOK_SECRET || ""}`;
 const ACCOUNT = `<p><a href="https://pockethost.io/account">Go to your account</a></p>`;
+const MOVED = `<p>Your subscription is active and now billed through our new payment system. There's nothing to resume.</p>${ACCOUNT}`;
+/** The Lemon Squeezy subscription was moved to Stripe (a PayPal move): resuming it would charge PayPal beside it. */
+const isMovedToStripe = (subscriptionId) => {
+	const rec = findBillingItemRecord($app, {
+		provider: `lemonsqueezy`,
+		kind: `subscription`,
+		external_id: subscriptionId
+	});
+	return !!rec && subscriptionId in loadLsReplacements($app, rec.getString(`user`));
+};
 const HandleLoyaltyResumePage = (e) => {
 	const token = e.request.url.query().get("t");
-	if (!parseResumeToken($security.hs256, secret(), token)) return e.html(400, page(`Invalid link`, `<p>This resume link isn't valid.</p>${ACCOUNT}`));
+	const subscriptionId = parseResumeToken($security.hs256, secret(), token);
+	if (!subscriptionId) return e.html(400, page(`Invalid link`, `<p>This resume link isn't valid.</p>${ACCOUNT}`));
+	if (isMovedToStripe(subscriptionId)) return e.html(200, page(`You're all set`, MOVED));
 	return e.html(200, page(`Resume your subscription`, `<p>Pick up right where you left off. You keep every bonus instance and keep earning.</p><form method="post"><input type="hidden" name="t" value="${token.replace(/"/g, "&quot;")}"><button type="submit">Resume my subscription</button></form>`));
 };
 const HandleLoyaltyResume = (e) => {
@@ -2570,6 +2634,13 @@ const HandleLoyaltyResume = (e) => {
 		external_id: subscriptionId
 	});
 	if (!rec) return e.html(404, page(`Not found`, `<p>We couldn't find that subscription.</p>${ACCOUNT}`));
+	if (isMovedToStripe(subscriptionId)) {
+		audit(`LS`, `Refused to resume subscription ${subscriptionId}: it moved to Stripe.`, {
+			user: rec.getString(`user`),
+			subscriptionId
+		});
+		return e.html(200, page(`You're all set`, MOVED));
+	}
 	if (rec.getString(`status`) !== `cancelled`) {
 		const ended = [`expired`, `unpaid`].includes(rec.getString(`status`));
 		return e.html(200, page(ended ? `This subscription has ended` : `You're all set`, ended ? `<p>It can't be resumed anymore, but you can <a href="https://pockethost.io/pricing">subscribe again</a>.</p>` : `<p>Your subscription is already active.</p>${ACCOUNT}`));

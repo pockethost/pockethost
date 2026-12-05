@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -250,10 +251,17 @@ func startLSMove(ctx context.Context, app core.App, user *core.Record, item, suc
 // of the item, so a failed cancel is tried again at the next one. A cancel that worked is recorded on the row at once
 // (status cancelled), so the item's other events don't cancel again before Lemon Squeezy's own webhook arrives with
 // the full subscription.
+// lsMoveMu serializes finishLSMove: Stripe sends a new subscription's webhooks together, Billing writes the item for each,
+// and two unserialized runs both saw the Lemon Squeezy row still active and both cancelled it (two cancel events, two
+// Discord posts, on the first real move, 2026-12-05).
+var lsMoveMu sync.Mutex
+
 func finishLSMove(app core.App, it billingv1.Item, cancel func(id string) error) error {
 	if it.Kind != billingv1.KindSubscription || !it.Active {
 		return nil
 	}
+	lsMoveMu.Lock()
+	defer lsMoveMu.Unlock()
 	rec, err := app.FindRecordById("_billing_items", it.ID)
 	if err != nil {
 		return err

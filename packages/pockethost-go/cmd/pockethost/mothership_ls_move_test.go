@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -118,6 +119,25 @@ func TestLSMove(t *testing.T) {
 	}
 	if err := finishLSMove(app, it, cancel); err != nil || len(cancelled) != 1 {
 		t.Fatalf("cancelled again: %v %v", cancelled, err)
+	}
+
+	// Stripe's webhooks arrive together: concurrent runs cancel once
+	paypal.Set("provider_data", map[string]any{"status": "active", "payment_processor": "paypal"})
+	paypal.Set("status", "active")
+	if err := app.Save(paypal); err != nil {
+		t.Fatal(err)
+	}
+	var mu sync.Mutex
+	calls := 0
+	slow := func(string) error { mu.Lock(); calls++; mu.Unlock(); time.Sleep(20 * time.Millisecond); return nil }
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Add(1)
+		go func() { defer wg.Done(); _ = finishLSMove(app, it, slow) }()
+	}
+	wg.Wait()
+	if calls != 1 {
+		t.Fatalf("concurrent moves cancelled %d times, want 1", calls)
 	}
 
 	// a failed cancel is reported (and tried again at the item's next change)

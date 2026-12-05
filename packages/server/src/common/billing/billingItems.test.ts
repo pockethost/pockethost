@@ -16,6 +16,7 @@ import {
   isRecurringLsOrder,
   LAPSED_ENTITLEMENT,
   lsDisputeSummary,
+  lsMovedSubscriptionPlan,
   reconcileEntitlement,
   type BillingItem,
 } from './billingItems'
@@ -320,5 +321,44 @@ describe('endReplacedItems', () => {
   it('keeps an earlier end', () => {
     const [a] = endReplacedItems([ls('1001', '2026-12-01T00:00:00.000Z')], { '1001': moved })
     expect(a!.ends_at).toBe('2026-12-01T00:00:00.000Z')
+  })
+})
+
+describe('lsMovedSubscriptionPlan', () => {
+  const cancelled = { status: 'cancelled', cancelled: true }
+
+  it('changes nothing for a subscription that was not moved', () => {
+    expect(lsMovedSubscriptionPlan('subscription_cancelled', false, cancelled)).toEqual({
+      quiet: false,
+      announce: false,
+      recancel: false,
+    })
+  })
+
+  it('keeps a moved subscription\'s cancel quiet and announces the move once, on subscription_cancelled', () => {
+    expect(lsMovedSubscriptionPlan('subscription_cancelled', true, cancelled)).toEqual({
+      quiet: true,
+      announce: true,
+      recancel: false,
+    })
+    expect(lsMovedSubscriptionPlan('subscription_updated', true, cancelled)).toEqual({
+      quiet: true,
+      announce: false,
+      recancel: false,
+    })
+    expect(lsMovedSubscriptionPlan('subscription_expired', true, { status: 'expired', cancelled: true })).toEqual({
+      quiet: true,
+      announce: false,
+      recancel: false,
+    })
+  })
+
+  it('cancels a moved subscription again when Lemon Squeezy says it renews (resumed in its portal)', () => {
+    for (const status of ['active', 'on_trial', 'past_due']) {
+      expect(lsMovedSubscriptionPlan('subscription_resumed', true, { status, cancelled: false }).recancel).toBe(true)
+    }
+    expect(lsMovedSubscriptionPlan('subscription_updated', true, { status: 'expired', cancelled: false }).recancel).toBe(
+      false
+    )
   })
 })

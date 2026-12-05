@@ -107,6 +107,25 @@ export const endReplacedItems = (items: BillingItem[], replaced: Record<string, 
     return { ...i, status: 'cancelled', ends_at: ends }
   })
 
+/**
+ * How the Lemon Squeezy webhook treats an event about a subscription the customer moved to Stripe (a PayPal move). The
+ * move itself cancels it, so it is not a customer leaving:
+ * - `quiet`: no "sorry to see you go" / "last chance" email, no Discord cancel post.
+ * - `announce`: post the one "moved to Stripe" line in place of the cancel post (on `subscription_cancelled`).
+ * - `recancel`: Lemon Squeezy says it renews again (resumed in its portal), so it would charge beside Stripe: cancel it
+ *   again.
+ * Not moved: all false, the webhook does what it always did.
+ */
+export const lsMovedSubscriptionPlan = (
+  eventName: string | undefined,
+  moved: boolean,
+  attrs: { status?: string; cancelled?: boolean } | undefined
+): { quiet: boolean; announce: boolean; recancel: boolean } => {
+  if (!moved) return { quiet: false, announce: false, recancel: false }
+  const renewing = attrs?.cancelled === false && ['active', 'on_trial', 'past_due'].includes(`${attrs?.status}`)
+  return { quiet: true, announce: eventName === 'subscription_cancelled', recancel: renewing }
+}
+
 export const UNLIMITED_SLOTS = 2147483647
 
 export const LAPSED_ENTITLEMENT = {

@@ -5,6 +5,7 @@ import {
   isLsDisputeEvent,
   isRecurringLsOrder,
   lsDisputeSummary,
+  lsMovedSubscriptionPlan,
   type BillingItem,
   type LsOrderResource,
   type LsSubscriptionResource,
@@ -33,13 +34,14 @@ import {
   findBillingItemRecord,
   findUserByCheckoutEmail,
   loadBillingItems,
+  loadLsReplacements,
   reconcileUser,
   rememberLsEmails,
   upsertBillingItem,
   upsertLsSubscription,
 } from '../lib/billingStore'
 import { syncLoyalty } from '../lib/loyaltyStore'
-import { lsSubscription, lsSubscriptionsByOrderId } from '../lib/lsApi'
+import { lsCancelSubscription, lsSubscription, lsSubscriptionsByOrderId } from '../lib/lsApi'
 
 type LsWebhookPayload = {
   meta?: { event_name?: string; custom_data?: { user_id?: string; claim?: string } }
@@ -66,6 +68,10 @@ type SaleContext = {
   bonus_before?: number
   bonus_after?: number
   bonus_error?: string
+  /** The subscription was moved to Stripe (a PayPal move): its cancel is not a customer leaving. */
+  moved_to_stripe?: boolean
+  recancelled?: boolean
+  recancel_error?: string
   /**
    * The parts of the webhook payload that reconcile reads back as an ownership claim (`lsClaimsFromAudit`): the
    * checkout's `user_id` and the resource it is about.
@@ -250,6 +256,22 @@ export const HandleLemonSqueezySale = (e: core.RequestEvent) => {
       upsertBillingItem($app, userRec.id, order, { providerData: attrs })
     }
 
+    // A subscription the customer moved to Stripe: the move cancelled it, so stay quiet (no cancel email or post), and if
+    // Lemon Squeezy says it renews again (resumed in its portal) cancel it again so it never charges beside Stripe.
+    const moved = !!first && `${first.id}` in loadLsReplacements($app, userRec.id)
+    const movePlan = lsMovedSubscriptionPlan(context.event_name, moved, firstAttrs)
+    context.moved_to_stripe = moved || undefined
+    if (movePlan.recancel) {
+      try {
+        const sub = lsCancelSubscription(first!.id)
+        if (sub) upsertLsSubscription($app, userRec.id, sub)
+        context.recancelled = true
+      } catch (err) {
+        context.recancel_error = `${err}`
+        log(`re-cancel of moved subscription failed`, `${err}`)
+      }
+    }
+
     const { before, after } = reconcileUser($app, userRec)
     context.slots_before = before
     context.slots_after = after
@@ -283,9 +305,29 @@ export const HandleLemonSqueezySale = (e: core.RequestEvent) => {
     }
 
     const notify = mkNotifier(log, $app)
+    /** Notify once per template, user and subscription (resource_id). */
+    const notifyOnce = (channel: `lemonbot`, slug: string, ctx: SaleContext) => {
+      try {
+        const tpl = $app.findFirstRecordByData(`message_templates`, `slug`, slug)
+        const sent = $app.findRecordsByFilter(
+          `notifications`,
+          `user = {:user} && message_template = {:tpl} && payload ~ {:ref}`,
+          ``,
+          1,
+          0,
+          { user: userRec.id, tpl: tpl.id, ref: `"resource_id":"${ctx.resource_id}"` }
+        )
+        if (!sent.length) notify(channel, slug, userRec.id, ctx)
+      } catch (err) {
+        log(`${slug} notice failed`, `${err}`)
+      }
+    }
     if (context.event_name === `order_created`) {
       notify(`lemonbot`, `lemon_order_discord`, userRec.id, context)
-    } else if (CANCEL_EVENTS.includes(context.event_name)) {
+    } else if (movePlan.announce || movePlan.recancel) {
+      // Lemon Squeezy sends subscription_cancelled more than once for one move; post the move once.
+      notifyOnce(`lemonbot`, movePlan.recancel ? `lemon_move_recancel_discord` : `lemon_move_discord`, context)
+    } else if (CANCEL_EVENTS.includes(context.event_name) && !movePlan.quiet) {
       notify(`lemonbot`, `lemon_cancel_discord`, userRec.id, context)
     } else if (REFUND_EVENTS.includes(context.event_name)) {
       notify(`lemonbot`, `lemon_refund_discord`, userRec.id, context)
@@ -321,7 +363,11 @@ export const HandleLemonSqueezySale = (e: core.RequestEvent) => {
     }
     // Cancel ("sorry to see you go", with a one-click resume link) and expiry ("last chance"), only when that
     // subscription ending breaks the account's chain.
-    if (first && (context.event_name === `subscription_cancelled` || context.event_name === `subscription_expired`)) {
+    if (
+      first &&
+      !movePlan.quiet &&
+      (context.event_name === `subscription_cancelled` || context.event_name === `subscription_expired`)
+    ) {
       try {
         const id = `${first.id}`
         sendLoyaltyEmail(
@@ -351,7 +397,14 @@ export const HandleLemonSqueezySale = (e: core.RequestEvent) => {
         : context.bonus_error
           ? ` Loyalty sync failed.`
           : ``
-    audit(`LS`, `${context.event_name}: slots ${before} → ${after}.${bonusMsg}`, context)
+    const moveMsg = context.recancelled
+      ? ` Moved to Stripe: cancelled again.`
+      : context.recancel_error
+        ? ` Moved to Stripe: re-cancel FAILED.`
+        : moved
+          ? ` Moved to Stripe.`
+          : ``
+    audit(`LS`, `${context.event_name}: slots ${before} → ${after}.${bonusMsg}${moveMsg}`, context)
     return e.json(200, { status: 'ok' })
   } catch (err) {
     audit(`LS_ERR`, `${err}`, context)
