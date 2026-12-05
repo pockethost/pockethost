@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/stores'
+  import AcceptedPaymentMethods from '$components/AcceptedPaymentMethods.svelte'
   import FeatureTab from '$components/FeatureTab.svelte'
   import { movableSubscriptions, startMoveBilling, type MovableSubscription } from '$util/billing'
   import { userStore } from '$util/stores'
@@ -46,22 +47,22 @@
 </script>
 
 <svelte:head>
-  <title>Update your payment method - PocketHost</title>
+  <title>Update your billing method - PocketHost</title>
 </svelte:head>
 
-<FeatureTab title="Update your payment method" {errorMessage}>
+<FeatureTab title="Update your billing method" {errorMessage}>
   <svelte:fragment slot="summary">
     <p class="text-sm text-white/70 leading-relaxed">
-      PocketHost is no longer accepting PayPal. Please switch to another payment method (a card, Apple Pay, Google Pay or
-      Link) before March 31, 2027. Your plan and your instances stay the same, and you won't pay anything until your next
-      renewal.
+      PocketHost is no longer accepting PayPal payments. Please update your billing method before March 31, 2027. We
+      accept:
     </p>
+    <div class="mt-3"><AcceptedPaymentMethods /></div>
   </svelte:fragment>
 
   {#if moved}
     <wa-callout variant="success" open class="mb-4">
       <wa-icon slot="icon" name="circle-check"></wa-icon>
-      Thanks! Your payment method is updated. We've cancelled your PayPal subscription, so PayPal won't charge you again,
+      Thanks! Your billing method is updated. We've cancelled your PayPal subscription, so PayPal won't charge you again,
       and your instances keep running as they are. It can take a minute to show here.
       <p class="mt-3"><a href="/account" class="account-stat-link">Back to account</a></p>
     </wa-callout>
@@ -100,7 +101,7 @@
           </div>
           {#if sub.available}
             <wa-button variant="brand" loading={moving === sub.item} disabled={!!moving} onclick={() => move(sub.item)}>
-              Update payment method
+              Update billing method
             </wa-button>
           {/if}
         </div>

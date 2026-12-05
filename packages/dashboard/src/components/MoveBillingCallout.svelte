@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/stores'
+  import AcceptedPaymentMethods from '$components/AcceptedPaymentMethods.svelte'
   import { MOVE_BILLING_PATH, movableSubscriptions } from '$util/billing'
   import { userStore } from '$util/stores'
 
@@ -27,12 +28,14 @@
   <wa-callout variant="warning" class="wa-callout-padded wa-callout-subtle-border mb-4" data-testid="move-billing">
     <wa-icon slot="icon" name="credit-card"></wa-icon>
     <div class="flex flex-col md:flex-row justify-between gap-4 w-full items-center">
-      <div class="text-start">
-        <strong>Please update your payment method before March 31, 2027.</strong>
-        PocketHost is no longer accepting PayPal. Switch to a card, Apple Pay, Google Pay or Link; you won't pay anything
-        until your next renewal.
+      <div class="text-start flex flex-col gap-2">
+        <div>
+          <strong>PocketHost is no longer accepting PayPal payments.</strong>
+          Please update your billing method before March 31, 2027. We accept:
+        </div>
+        <AcceptedPaymentMethods />
       </div>
-      <wa-button href={MOVE_BILLING_PATH} variant="brand" size="s">Update your payment method</wa-button>
+      <wa-button href={MOVE_BILLING_PATH} variant="brand">Update billing method</wa-button>
     </div>
   </wa-callout>
 {/if}
