@@ -10,7 +10,7 @@ PocketHost has an MCP server, so AI assistants and agents that speak MCP can man
 The address is:
 
 ```
-https://mothership.pockethost.io/mcp
+https://mcp.pockethost.io/mcp
 ```
 
 ## Connect
