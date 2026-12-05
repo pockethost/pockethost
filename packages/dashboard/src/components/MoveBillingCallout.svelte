@@ -6,7 +6,8 @@
 
   /**
    * Account-level notice: shown on every logged-in dashboard page while the user pays Lemon Squeezy by PayPal. PayPal
-   * subscriptions can't move to Stripe by themselves. Customer copy says only that PocketHost no longer accepts PayPal.
+   * subscriptions can't move to Stripe by themselves. Customer copy says only that PocketHost no longer accepts
+   * PayPal.
    */
 
   let count = 0

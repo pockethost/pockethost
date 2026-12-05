@@ -93,8 +93,8 @@
               </div>
             {:else if sub.firstChargeAt}
               <div class="mt-1">
-                You pay nothing today. Your first charge is on {formatDate(sub.firstChargeAt)}, the day PayPal would have
-                charged you.
+                You pay nothing today. Your first charge is on {formatDate(sub.firstChargeAt)}, the day PayPal would
+                have charged you.
               </div>
             {:else}
               <div class="mt-1">Your PayPal payment is behind, so you'll be charged when you check out.</div>

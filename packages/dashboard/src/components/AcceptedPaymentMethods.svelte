@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
-   * The payment methods PocketHost takes through its checkout, shown as brand marks where PayPal subscribers are asked to
-   * switch. Visa, Mastercard, Apple Pay and Google Pay are Font Awesome's free brand icons (Web Awesome's `brands`
+   * The payment methods PocketHost takes through its checkout, shown as brand marks where PayPal subscribers are asked
+   * to switch. Visa, Mastercard, Apple Pay and Google Pay are Font Awesome's free brand icons (Web Awesome's `brands`
    * family, the set the navbar already uses). Font Awesome has no mark for Link, so it is a plain badge.
    */
   const brands = [
