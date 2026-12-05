@@ -27,6 +27,7 @@ the two version numbers don't match.
 
 ### Added
 
+- Bulk mail campaigns can be **Transactional (account notice)**: no unsubscribe footer or List-Unsubscribe headers, and unsubscribed addresses still get them (bounced and complained addresses are still skipped). For billing and account notices such as the PayPal switch email.
 - Lemon Squeezy PayPal subscribers can move their billing to Stripe: the dashboard says "PocketHost is no longer accepting PayPal payments" with the cards and wallets we accept and an "Update billing method" button (and `/account/move-billing`) to anyone paying Lemon Squeezy by PayPal, which opens Billing's Stripe checkout for the same plan and quantity, charging nothing until the day Lemon Squeezy would have renewed it (a billing date, not a trial, so Stripe's page says "Subscribe", not "Try") (`GET`/`POST /api/billing/ls-move`). When the Stripe subscription starts, the mothership cancels the Lemon Squeezy one, and the old subscription stops counting from then, so instances never double and the loyalty bonus carries on.
 
 ### Fixed
@@ -35,6 +36,7 @@ the two version numbers don't match.
 
 ### PocketOne
 
+- PocketOne main `d45d2dfdb`: bulk mail's transactional campaigns.
 - PocketOne main `ebe833897`: Billing's `CheckoutServer.FirstChargeAt` (nothing charged today, the full price on a set day; Stripe uses a billing cycle anchor without proration).
 - PocketOne main `462228799`: Billing's server-only checkout options (`CheckoutInput.Server`: trial days, metadata, off-sale products), bulk mail's repeating campaigns (Repeat every day to every 30 days, until a date; the campaigns collection gets three fields on start), and SKUs: `_billing_products` becomes `_billing_skus`, and Stripe's price ids move to `_stripe_skus` (the upgrade migrations copy them on first start).
 
