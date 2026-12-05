@@ -8,6 +8,14 @@ export type BlogTocEntry = {
 
 export const toc: BlogTocEntry[] = [
   {
+    title: 'Manage Your Instances from Any MCP Client',
+    path: '/blog/mcp-server',
+    description:
+      'PocketHost has an MCP server at mcp.pockethost.io/mcp. Add it to your MCP client, sign in, choose what the agent may do, and manage your instances and account by asking.',
+    date: 'Dec 5, 2026',
+    author: 'capn',
+  },
+  {
     title: 'PocketCon 2027: February 6, free and online',
     path: '/blog/pocketcon-2027',
     description:
