@@ -111,14 +111,14 @@ func billingApp(t *testing.T) (core.App, *core.Record) {
 	old.Fields.Add(&core.NumberField{Name: "quantity"}, &core.DateField{Name: "ends_at"}, &core.DateField{Name: "renews_at"},
 		&core.JSONField{Name: "provider_data"})
 	v1 := core.NewBaseCollection("_billing_items")
-	for _, f := range []string{"owner_collection", "owner", "processor", "kind", "product", "status", "external_id"} {
+	for _, f := range []string{"owner_collection", "owner", "processor", "kind", "sku", "status", "external_id"} {
 		v1.Fields.Add(&core.TextField{Name: f})
 	}
 	v1.Fields.Add(&core.NumberField{Name: "quantity"}, &core.DateField{Name: "ends_at"}, &core.JSONField{Name: "data"},
 		&core.AutodateField{Name: "created", OnCreate: true})
-	products := core.NewBaseCollection("_billing_products")
-	products.Fields.Add(&core.TextField{Name: "key"}, &core.TextField{Name: "name"}, &core.JSONField{Name: "prices"})
-	for _, c := range []*core.Collection{users, old, v1, products} {
+	skus := core.NewBaseCollection("_billing_skus")
+	skus.Fields.Add(&core.TextField{Name: "key"}, &core.TextField{Name: "name"}, &core.JSONField{Name: "grants"})
+	for _, c := range []*core.Collection{users, old, v1, skus} {
 		if err := app.Save(c); err != nil {
 			t.Fatal(err)
 		}
@@ -166,7 +166,7 @@ func TestBillingCountBothTables(t *testing.T) {
 	}
 
 	item := saveItem(t, app, "_billing_items", map[string]any{"owner_collection": u.Collection().Id, "owner": u.Id,
-		"processor": "stripe", "kind": "subscription", "product": "hosting.slot.recurring.month", "quantity": 3,
+		"processor": "stripe", "kind": "subscription", "sku": "hosting.slot.recurring.month", "quantity": 3,
 		"status": "active", "external_id": "sub_1"})
 	if q, st, p := userCount(t, app, u.Id); q != 5 || st != "active" || p != "lemonsqueezy" {
 		t.Fatalf("after a Billing item: %d %s %s, want 5 active lemonsqueezy", q, st, p)
@@ -194,12 +194,32 @@ func TestBillingV1Statuses(t *testing.T) {
 	app, u := billingApp(t)
 	for i, st := range []string{"past_due", "ended", "refunded"} {
 		saveItem(t, app, "_billing_items", map[string]any{"owner_collection": u.Collection().Id, "owner": u.Id,
-			"processor": "stripe", "kind": "subscription", "product": "hosting.slot.recurring.month", "quantity": 1,
+			"processor": "stripe", "kind": "subscription", "sku": "hosting.slot.recurring.month", "quantity": 1,
 			"status": st, "external_id": "s" + string(rune('a'+i))})
 	}
 	saveItem(t, app, "_billing_items", map[string]any{"owner_collection": u.Collection().Id, "owner": u.Id, "kind": "manual",
-		"product": "hosting.grandfathered.hacker", "quantity": 1, "status": "active"})
+		"sku": "hosting.grandfathered.hacker", "quantity": 1, "status": "active"})
 	if q, st, p := userCount(t, app, u.Id); q != 2 || st != "active" || p != "stripe" {
 		t.Fatalf("got %d %s %s, want 2 active stripe", q, st, p)
+	}
+}
+
+// A Billing SKU's grants.instances multiplies its quantity: one unit of the legacy unlimited plan is 250 instances. A
+// SKU with no grant counts one instance per unit.
+func TestBillingCountUsesSKUGrants(t *testing.T) {
+	app, u := billingApp(t)
+	saveItem(t, app, "_billing_skus", map[string]any{"key": "hosting.legacy.unlimited.month", "name": "Unlimited",
+		"grants": map[string]int{"instances": 250}})
+	saveItem(t, app, "_billing_items", map[string]any{"owner_collection": u.Collection().Id, "owner": u.Id,
+		"processor": "stripe", "kind": "subscription", "sku": "hosting.legacy.unlimited.month", "quantity": 1,
+		"status": "active", "external_id": "sub_unlimited"})
+	if q, _, _ := userCount(t, app, u.Id); q != 250 {
+		t.Fatalf("unlimited: %d instances, want 250", q)
+	}
+	saveItem(t, app, "_billing_items", map[string]any{"owner_collection": u.Collection().Id, "owner": u.Id,
+		"processor": "stripe", "kind": "subscription", "sku": "hosting.slot.recurring.month", "quantity": 2,
+		"status": "active", "external_id": "sub_slots"})
+	if q, _, _ := userCount(t, app, u.Id); q != 252 {
+		t.Fatalf("unlimited plus 2 slots with no grant row: %d instances, want 252", q)
 	}
 }

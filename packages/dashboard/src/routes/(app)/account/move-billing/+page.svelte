@@ -81,7 +81,7 @@
       {#each subs as sub (sub.item)}
         <div class="rounded-lg border border-white/10 bg-white/5 p-4 flex flex-col md:flex-row gap-4 md:items-center">
           <div class="flex-1 text-sm text-white/80 leading-relaxed">
-            <div class="text-base font-semibold text-white">{sub.name || sub.product}</div>
+            <div class="text-base font-semibold text-white">{sub.name || sub.sku}</div>
             <div>{instances(sub.quantity)}, paid by PayPal</div>
             {#if !sub.available}
               <div class="mt-1">

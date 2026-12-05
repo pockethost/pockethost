@@ -176,8 +176,9 @@ func loadAllBillingItems(app core.App, userID string) ([]billingItem, error) {
 		if status == "" {
 			status = "ended"
 		}
-		out = append(out, billingItem{Provider: provider, Kind: kind, SKU: r.GetString("product"),
-			Quantity: r.GetInt("quantity"), Status: status, StartsAt: r.GetDateTime("created").Time(),
+		sku := r.GetString("sku")
+		out = append(out, billingItem{Provider: provider, Kind: kind, SKU: sku,
+			Quantity: r.GetInt("quantity") * skuInstances(app, sku), Status: status, StartsAt: r.GetDateTime("created").Time(),
 			EndsAt: r.GetDateTime("ends_at").Time()})
 	}
 	return out, nil
@@ -263,4 +264,21 @@ func registerBillingCount(app core.App) {
 	app.OnRecordAfterCreateSuccess("_billing_items").BindFunc(recount)
 	app.OnRecordAfterUpdateSuccess("_billing_items").BindFunc(recount)
 	app.OnRecordAfterDeleteSuccess("_billing_items").BindFunc(recount)
+}
+
+// skuInstances is how many instances one unit of a Billing SKU gives: its `grants.instances` in `_billing_skus` (250
+// for a legacy unlimited plan, sold at one unit), or 1 when the SKU or its grant isn't there.
+func skuInstances(app core.App, sku string) int {
+	r, err := app.FindFirstRecordByData("_billing_skus", "key", sku)
+	if err != nil {
+		return 1
+	}
+	var grants map[string]int
+	if err := r.UnmarshalJSONField("grants", &grants); err != nil {
+		return 1
+	}
+	if n, ok := grants["instances"]; ok {
+		return n
+	}
+	return 1
 }

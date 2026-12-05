@@ -16,6 +16,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	billingv1 "pocketone.dev/ext/contracts/billing/v1"
+	paymentsv1 "pocketone.dev/ext/contracts/payments/v1"
 	"pocketone.dev/ext/extkit"
 )
 
@@ -39,7 +40,7 @@ var lsMoveStatuses = map[string]bool{"active": true, "past_due": true, "unpaid":
 // lsMovable is one subscription the user can move.
 type lsMovable struct {
 	Item      string     `json:"item"` // the billing_items row
-	Product   string     `json:"product"`
+	SKU       string     `json:"sku"`
 	Name      string     `json:"name"`
 	Quantity  int        `json:"quantity"`
 	Status    string     `json:"status"`
@@ -55,6 +56,19 @@ type lsProviderData struct {
 	RenewsAt         string `json:"renews_at"`
 	ProductName      string `json:"product_name"`
 	VariantName      string `json:"variant_name"`
+	FirstItem        struct {
+		Quantity int `json:"quantity"`
+	} `json:"first_subscription_item"`
+}
+
+// lsQuantity is how many units the Lemon Squeezy subscription bills for, which the Stripe checkout copies.
+// billing_items.quantity counts instances instead: for a legacy unlimited plan that's its allowance (250) while the
+// customer pays for one unit, so the subscription's own quantity wins when Lemon Squeezy sent it.
+func lsQuantity(r *core.Record, d lsProviderData) int {
+	if d.FirstItem.Quantity > 0 {
+		return d.FirstItem.Quantity
+	}
+	return max(r.GetInt("quantity"), 1)
 }
 
 func readLSData(r *core.Record) lsProviderData {
@@ -93,7 +107,7 @@ func lsMovableFor(app core.App, userID string, now time.Time) ([]lsMovable, erro
 		if _, done := replaced[r.GetString("external_id")]; done {
 			continue
 		}
-		m := lsMovable{Item: r.Id, Product: r.GetString("sku"), Quantity: max(r.GetInt("quantity"), 1), Status: d.Status,
+		m := lsMovable{Item: r.Id, SKU: r.GetString("sku"), Quantity: lsQuantity(r, d), Status: d.Status,
 			Name: strings.TrimSpace(d.ProductName + " " + d.VariantName)}
 		renews := r.GetDateTime("renews_at").Time()
 		if renews.IsZero() && d.RenewsAt != "" {
@@ -103,13 +117,12 @@ func lsMovableFor(app core.App, userID string, now time.Time) ([]lsMovable, erro
 			m.RenewsAt = &renews
 		}
 		m.TrialDays = lsTrialDays(d.Status, renews, now)
-		if p, err := app.FindFirstRecordByData("_billing_products", "key", m.Product); err == nil {
-			var prices map[string]string
-			_ = json.Unmarshal([]byte(p.GetString("prices")), &prices)
-			m.Available = prices["stripe"] != ""
-			if p.GetString("name") != "" {
-				m.Name = p.GetString("name")
-			}
+		if s, err := app.FindFirstRecordByData("_billing_skus", "key", m.SKU); err == nil && s.GetString("name") != "" {
+			m.Name = s.GetString("name")
+		}
+		if stripe, ok := paymentsv1.Contract.Get(app, "stripe"); ok {
+			_, err := stripe.PriceFor(context.Background(), paymentsv1.SKURef{SKU: m.SKU})
+			m.Available = err == nil
 		}
 		out = append(out, m)
 	}
@@ -217,7 +230,7 @@ func startLSMove(ctx context.Context, app core.App, user *core.Record, item, suc
 	}
 	a := extkit.Auth{Kind: "record", ID: user.Id, Collection: user.Collection().Name, RecordID: user.Id,
 		Email: user.Email(), Via: "go"}
-	res, err := b.Checkout(ctx, a, billingv1.CheckoutInput{Product: m.Product, Quantity: m.Quantity,
+	res, err := b.Checkout(ctx, a, billingv1.CheckoutInput{SKU: m.SKU, Quantity: m.Quantity,
 		SuccessURL: successURL, CancelURL: cancelURL, Server: billingv1.CheckoutServer{
 			TrialDays:            m.TrialDays,
 			Metadata:             map[string]string{lsMoveKey: row.GetString("external_id")},

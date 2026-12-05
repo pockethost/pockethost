@@ -56,11 +56,11 @@ const post = async <T>(path: string, body?: Record<string, unknown>) => {
  * payment creates the account: the claim token is kept for /claim.
  */
 export const startCheckout = async (pvId: string, nextPath: string) => {
-  const product = resolveProviderSku('lemonsqueezy', pvId)
-  if (!product) throw new Error(`Unknown plan`)
+  const sku = resolveProviderSku('lemonsqueezy', pvId)
+  if (!sku) throw new Error(`Unknown plan`)
   const origin = window.location.origin
   const { url, claim } = await post<{ url: string; claim?: string }>(`${BILLING}/checkout`, {
-    product,
+    sku,
     successUrl: `${origin}${nextPath}`,
     cancelUrl: `${origin}${CANCEL_PATH}`,
   })
@@ -83,11 +83,11 @@ const NOTHING_TO_CANCEL = `No cancellable membership on this account`
  * mothership's route). Fails only when there's nothing to cancel.
  */
 export const cancelMembership = async (): Promise<CancelMembershipResult> => {
-  const products = CANCELABLE_SKUS.map((s) => `product = "${s}"`).join(' || ')
+  const skus = CANCELABLE_SKUS.map((s) => `sku = "${s}"`).join(' || ')
   const items = await client()
     .client.collection('_billing_items')
     .getFullList({
-      filter: `kind = "subscription" && (status = "active" || status = "trialing" || status = "past_due") && (${products})`,
+      filter: `kind = "subscription" && (status = "active" || status = "trialing" || status = "past_due") && (${skus})`,
     })
   const ends: string[] = []
   for (const it of items) {
@@ -107,7 +107,7 @@ export const cancelMembership = async (): Promise<CancelMembershipResult> => {
 /** A Lemon Squeezy PayPal subscription that can move to Stripe (the mothership's GET /api/billing/ls-move). */
 export type MovableSubscription = {
   item: string
-  product: string
+  sku: string
   name: string
   quantity: number
   status: string

@@ -46,12 +46,12 @@ func billingItemChanged(e *billingv1.ItemEvent, now time.Time) error {
 	}
 
 	ctx := map[string]any{
-		"product_name": it.Product, "variant_name": it.Product, "quantity": it.Quantity,
+		"product_name": it.SKU, "variant_name": it.SKU, "quantity": it.Quantity,
 		"user_email": user.Email(), "resource_id": it.ExternalID, "event_name": e.EventKind,
 		"provider": it.Processor, "slots_before": e.EntitlementsBefore["instances"],
 		"slots_after": e.EntitlementsAfter["instances"],
 	}
-	if p, err := app.FindFirstRecordByData("_billing_products", "key", it.Product); err == nil && p.GetString("name") != "" {
+	if p, err := app.FindFirstRecordByData("_billing_skus", "key", it.SKU); err == nil && p.GetString("name") != "" {
 		ctx["product_name"] = p.GetString("name")
 	}
 
@@ -68,7 +68,7 @@ func billingItemChanged(e *billingv1.ItemEvent, now time.Time) error {
 		}
 	}
 	if lerr == nil && e.Before == nil && it.Active {
-		if m := loyaltyPurchaseEmail(r, it.Product, "billing:"+it.Kind+":"+it.ExternalID); m != nil {
+		if m := loyaltyPurchaseEmail(r, it.SKU, "billing:"+it.Kind+":"+it.ExternalID); m != nil {
 			return sendLoyaltyEmail(app, user.Id, m)
 		}
 	}

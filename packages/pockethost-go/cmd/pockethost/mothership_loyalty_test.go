@@ -186,7 +186,7 @@ func loyaltyApp(t *testing.T) (core.App, *core.Record) {
 		"bonus_welcome_annual", "bonus_welcome_lifetime"} {
 		saveItem(t, app, "message_templates", map[string]any{"slug": s})
 	}
-	saveItem(t, app, "_billing_products", map[string]any{"key": "hosting.slot.recurring.year", "name": "Annual"})
+	saveItem(t, app, "_billing_skus", map[string]any{"key": "hosting.slot.recurring.year", "name": "Annual"})
 	return app, u
 }
 
@@ -214,10 +214,10 @@ func sentTemplates(t *testing.T, app core.App, userID string) []string {
 func TestBillingItemChanged(t *testing.T) {
 	app, u := loyaltyApp(t)
 	rec := saveItem(t, app, "_billing_items", map[string]any{"owner_collection": u.Collection().Id, "owner": u.Id,
-		"processor": "stripe", "kind": "subscription", "product": "hosting.slot.recurring.year", "quantity": 1,
+		"processor": "stripe", "kind": "subscription", "sku": "hosting.slot.recurring.year", "quantity": 1,
 		"status": "active", "external_id": "sub_1"})
 	after := billingv1.Item{ID: rec.Id, OwnerCollection: u.Collection().Id, Owner: u.Id, Processor: "stripe",
-		Kind: "subscription", ExternalID: "sub_1", Product: "hosting.slot.recurring.year", Quantity: 1,
+		Kind: "subscription", ExternalID: "sub_1", SKU: "hosting.slot.recurring.year", Quantity: 1,
 		Status: "active", Active: true}
 	ev := &billingv1.ItemEvent{App: app, After: after, Source: "webhook",
 		EntitlementsBefore: map[string]int{}, EntitlementsAfter: map[string]int{"instances": 1}}

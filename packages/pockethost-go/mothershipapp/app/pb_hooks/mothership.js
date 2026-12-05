@@ -869,6 +869,19 @@ const BILLING_V1_STATUS = {
 	manual: { active: `active` }
 };
 /**
+* How many instances one unit of a Billing SKU gives: its `grants.instances` in `_billing_skus` (250 for a legacy
+* unlimited plan, sold at one unit), or 1 when the SKU or its grant isn't there. skuInstances in
+* mothership_billing.go.
+*/
+const skuInstances = (app, sku) => {
+	try {
+		const grants = JSON.parse(app.findFirstRecordByData(`_billing_skus`, `key`, sku).getString(`grants`) || `{}`);
+		return typeof grants?.instances === `number` ? grants.instances : 1;
+	} catch {
+		return 1;
+	}
+};
+/**
 * The user's items in Billing's `_billing_items` (purchases through PocketOne's Billing extension), as billing items.
 * They count toward the user's instances (reconcileUser) but are never written back to `billing_items`.
 */
@@ -877,12 +890,13 @@ const loadBillingV1Items = (app, userId) => app.findRecordsByFilter(`_billing_it
 	owner: userId
 }).filter((r) => !!r).map((rec) => {
 	const kind = rec.getString(`kind`);
+	const sku = rec.getString(`sku`);
 	return {
 		provider: rec.getString(`processor`) || `manual`,
 		kind,
 		external_id: rec.getString(`external_id`),
-		sku: rec.getString(`product`),
-		quantity: rec.getInt(`quantity`),
+		sku,
+		quantity: rec.getInt(`quantity`) * skuInstances(app, sku),
 		status: BILLING_V1_STATUS[kind]?.[rec.getString(`status`)] ?? `ended`,
 		starts_at: isoOrUndefined(rec.getString(`created`)),
 		ends_at: isoOrUndefined(rec.getString(`ends_at`)),

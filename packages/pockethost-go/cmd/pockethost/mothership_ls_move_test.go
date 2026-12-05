@@ -1,13 +1,29 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	billingv1 "pocketone.dev/ext/contracts/billing/v1"
+	paymentsv1 "pocketone.dev/ext/contracts/payments/v1"
 )
+
+// fakeStripe is a payments/v1 processor named stripe that only knows which price sells which SKU.
+type fakeStripe struct {
+	paymentsv1.Processor
+	skus paymentsv1.SKUMap
+}
+
+func (*fakeStripe) Name() string { return "stripe" }
+func (f *fakeStripe) PriceFor(ctx context.Context, in paymentsv1.SKURef) (paymentsv1.PriceRef, error) {
+	return f.skus.PriceFor(ctx, in)
+}
+func (f *fakeStripe) SetSKU(ctx context.Context, in paymentsv1.SKUPrice) (paymentsv1.SKUPrice, error) {
+	return f.skus.SetSKU(ctx, in)
+}
 
 func TestLSTrialDays(t *testing.T) {
 	now := time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC)
@@ -45,8 +61,11 @@ func lsMoveApp(t *testing.T, now time.Time) (core.App, *core.Record, *core.Recor
 	saveItem(t, app, "billing_items", map[string]any{"user": u.Id, "provider": "lemonsqueezy", "kind": "subscription",
 		"sku": "hosting.slot.recurring.month", "quantity": 1, "status": "active", "external_id": "1002",
 		"provider_data": map[string]any{"status": "active", "payment_processor": "stripe"}})
-	saveItem(t, app, "_billing_products", map[string]any{"key": "hosting.slot.recurring.month.legacy",
-		"name": "PocketHost Instance (legacy)", "prices": map[string]string{"stripe": "price_legacy"}})
+	saveItem(t, app, "_billing_skus", map[string]any{"key": "hosting.slot.recurring.month.legacy",
+		"name": "PocketHost Instance (legacy)"})
+	stripe := &fakeStripe{}
+	stripe.SetSKU(t.Context(), paymentsv1.SKUPrice{SKU: "hosting.slot.recurring.month.legacy", Price: "price_legacy", Sells: true})
+	paymentsv1.Contract.Provide(app, stripe)
 	return app, u, paypal
 }
 
@@ -73,7 +92,7 @@ func TestLSMove(t *testing.T) {
 		t.Fatalf("before the move: %d instances", q)
 	}
 	item := saveItem(t, app, "_billing_items", map[string]any{"owner_collection": users.Id, "owner": u.Id,
-		"processor": "stripe", "kind": "subscription", "product": "hosting.slot.recurring.month.legacy", "quantity": 2,
+		"processor": "stripe", "kind": "subscription", "sku": "hosting.slot.recurring.month.legacy", "quantity": 2,
 		"status": "trialing", "external_id": "sub_1", "data": map[string]any{"metadata": map[string]string{lsMoveKey: "1001"}}})
 	if q, _, _ := userCount(t, app, u.Id); q != 3 {
 		t.Fatalf("after the move: %d instances, want 3 (no double count)", q)
@@ -119,13 +138,36 @@ func TestLSMove(t *testing.T) {
 func TestLSMoveUnavailable(t *testing.T) {
 	now := time.Now()
 	app, u, _ := lsMoveApp(t, now)
-	p, _ := app.FindFirstRecordByData("_billing_products", "key", "hosting.slot.recurring.month.legacy")
-	app.Delete(p)
+	stripe, _ := paymentsv1.Contract.Get(app, "stripe")
+	stripe.SetSKU(t.Context(), paymentsv1.SKUPrice{SKU: "hosting.slot.recurring.month.legacy", Price: "price_legacy"})
 	subs, err := lsMovableFor(app, u.Id, now)
 	if err != nil || len(subs) != 1 || subs[0].Available {
 		t.Fatalf("%+v %v", subs, err)
 	}
 	if _, err := startLSMove(t.Context(), app, u, subs[0].Item, "", "", now); err == nil {
 		t.Fatal("moved a plan with no price")
+	}
+}
+
+// The move checks out Lemon Squeezy's own quantity. A legacy unlimited row stores its 250-instance allowance as its
+// quantity, but the customer pays for one unit.
+func TestLSMoveQuantityIsLemonSqueezys(t *testing.T) {
+	now := time.Now()
+	app, u, _ := lsMoveApp(t, now)
+	saveItem(t, app, "billing_items", map[string]any{"user": u.Id, "provider": "lemonsqueezy", "kind": "subscription",
+		"sku": "hosting.legacy.unlimited.month", "quantity": 250, "status": "active", "external_id": "1003",
+		"provider_data": map[string]any{"status": "active", "payment_processor": "paypal",
+			"first_subscription_item": map[string]any{"quantity": 1}}})
+	subs, err := lsMovableFor(app, u.Id, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int{}
+	for _, s := range subs {
+		got[s.SKU] = s.Quantity
+	}
+	// the legacy slot row has no first_subscription_item, so its own quantity stands
+	if got["hosting.legacy.unlimited.month"] != 1 || got["hosting.slot.recurring.month.legacy"] != 2 {
+		t.Fatalf("quantities %v, want unlimited 1 and legacy slots 2", got)
 	}
 }
