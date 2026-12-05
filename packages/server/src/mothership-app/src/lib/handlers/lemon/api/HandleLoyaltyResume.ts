@@ -24,7 +24,11 @@ const MOVED = `<p>Your subscription is active and now billed through our new pay
 
 /** The Lemon Squeezy subscription was moved to Stripe (a PayPal move): resuming it would charge PayPal beside it. */
 const isMovedToStripe = (subscriptionId: string) => {
-  const rec = findBillingItemRecord($app, { provider: `lemonsqueezy`, kind: `subscription`, external_id: subscriptionId })
+  const rec = findBillingItemRecord($app, {
+    provider: `lemonsqueezy`,
+    kind: `subscription`,
+    external_id: subscriptionId,
+  })
   return !!rec && subscriptionId in loadLsReplacements($app, rec.getString(`user`))
 }
 

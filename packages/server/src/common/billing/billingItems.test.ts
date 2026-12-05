@@ -335,7 +335,7 @@ describe('lsMovedSubscriptionPlan', () => {
     })
   })
 
-  it('keeps a moved subscription\'s cancel quiet and announces the move once, on subscription_cancelled', () => {
+  it("keeps a moved subscription's cancel quiet and announces the move once, on subscription_cancelled", () => {
     expect(lsMovedSubscriptionPlan('subscription_cancelled', true, cancelled)).toEqual({
       quiet: true,
       announce: true,
@@ -357,8 +357,8 @@ describe('lsMovedSubscriptionPlan', () => {
     for (const status of ['active', 'on_trial', 'past_due']) {
       expect(lsMovedSubscriptionPlan('subscription_resumed', true, { status, cancelled: false }).recancel).toBe(true)
     }
-    expect(lsMovedSubscriptionPlan('subscription_updated', true, { status: 'expired', cancelled: false }).recancel).toBe(
-      false
-    )
+    expect(
+      lsMovedSubscriptionPlan('subscription_updated', true, { status: 'expired', cancelled: false }).recancel
+    ).toBe(false)
   })
 })

@@ -392,11 +392,11 @@ const endReplacedItems = (items, replaced) => items.map((i) => {
 /**
 * How the Lemon Squeezy webhook treats an event about a subscription the customer moved to Stripe (a PayPal move). The
 * move itself cancels it, so it is not a customer leaving:
+*
 * - `quiet`: no "sorry to see you go" / "last chance" email, no Discord cancel post.
 * - `announce`: post the one "moved to Stripe" line in place of the cancel post (on `subscription_cancelled`).
 * - `recancel`: Lemon Squeezy says it renews again (resumed in its portal), so it would charge beside Stripe: cancel it
-*   again.
-* Not moved: all false, the webhook does what it always did.
+*   again. Not moved: all false, the webhook does what it always did.
 */
 const lsMovedSubscriptionPlan = (eventName, moved, attrs) => {
 	if (!moved) return {
