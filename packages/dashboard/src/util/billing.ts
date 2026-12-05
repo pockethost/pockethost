@@ -112,8 +112,8 @@ export type MovableSubscription = {
   quantity: number
   status: string
   renewsAt?: string
-  /** Days until the first Stripe charge; 0 means charged at checkout. */
-  trialDays: number
+  /** The day of the first Stripe charge (Lemon Squeezy's renewal); absent means charged at checkout. */
+  firstChargeAt?: string
   /** False when the plan has no Stripe price yet: support moves it by hand. */
   available: boolean
 }

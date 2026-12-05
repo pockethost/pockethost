@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -22,8 +21,8 @@ import (
 
 // Moving a Lemon Squeezy PayPal subscription to Stripe. Lemon Squeezy stops processing on March 31, 2027 and its
 // migration can't carry PayPal subscriptions, so each of those customers checks out again through Billing (Stripe):
-// the same plan and quantity, with a free trial until the day Lemon Squeezy would have renewed them, so nobody pays
-// twice. The new Stripe subscription carries the Lemon Squeezy subscription's id in its metadata (lsMoveKey). When it
+// the same plan and quantity, charged nothing until the day Lemon Squeezy would have renewed them (a billing cycle
+// anchor, not a trial, so Stripe's page doesn't say "Try"), so nobody pays twice. The new Stripe subscription carries the Lemon Squeezy subscription's id in its metadata (lsMoveKey). When it
 // arrives, the mothership cancels the Lemon Squeezy subscription (finishLSMove), and from the Stripe subscription's
 // start the old row stops counting (endReplacedLSItems), so the instance count never doubles and the loyalty chain
 // runs on without a gap.
@@ -39,14 +38,15 @@ var lsMoveStatuses = map[string]bool{"active": true, "past_due": true, "unpaid":
 
 // lsMovable is one subscription the user can move.
 type lsMovable struct {
-	Item      string     `json:"item"` // the billing_items row
-	SKU       string     `json:"sku"`
-	Name      string     `json:"name"`
-	Quantity  int        `json:"quantity"`
-	Status    string     `json:"status"`
-	RenewsAt  *time.Time `json:"renewsAt,omitempty"`
-	TrialDays int        `json:"trialDays"` // days until the first Stripe charge; 0 charges at checkout
-	Available bool       `json:"available"` // false: no Stripe price for this plan yet (support moves it by hand)
+	Item     string     `json:"item"` // the billing_items row
+	SKU      string     `json:"sku"`
+	Name     string     `json:"name"`
+	Quantity int        `json:"quantity"`
+	Status   string     `json:"status"`
+	RenewsAt *time.Time `json:"renewsAt,omitempty"`
+	// FirstChargeAt is the day of the first Stripe charge (Lemon Squeezy's renewal); nil charges at checkout.
+	FirstChargeAt *time.Time `json:"firstChargeAt,omitempty"`
+	Available     bool       `json:"available"` // false: no Stripe price for this plan yet (support moves it by hand)
 }
 
 // lsProviderData is what this reads of the Lemon Squeezy attributes kept in billing_items.provider_data.
@@ -77,14 +77,13 @@ func readLSData(r *core.Record) lsProviderData {
 	return d
 }
 
-// lsTrialDays is the free trial that lines the first Stripe charge up with Lemon Squeezy's next renewal, rounded up to
-// whole days so it's never early. A subscription that isn't paid up (past due, suspended) has no trial: it's charged
-// at checkout.
-func lsTrialDays(status string, renewsAt time.Time, now time.Time) int {
+// lsFirstCharge is when the Stripe subscription first charges: Lemon Squeezy's next renewal, to the second. A
+// subscription that isn't paid up (past due, suspended), or whose renewal is already due, is charged at checkout (nil).
+func lsFirstCharge(status string, renewsAt time.Time, now time.Time) *time.Time {
 	if status != "active" || !renewsAt.After(now) {
-		return 0
+		return nil
 	}
-	return min(int(math.Ceil(renewsAt.Sub(now).Hours()/24)), 730) // Stripe's longest trial
+	return &renewsAt
 }
 
 // lsMovableFor is the user's live Lemon Squeezy PayPal subscriptions that no Billing item replaces yet.
@@ -116,7 +115,7 @@ func lsMovableFor(app core.App, userID string, now time.Time) ([]lsMovable, erro
 		if !renews.IsZero() {
 			m.RenewsAt = &renews
 		}
-		m.TrialDays = lsTrialDays(d.Status, renews, now)
+		m.FirstChargeAt = lsFirstCharge(d.Status, renews, now)
 		if s, err := app.FindFirstRecordByData("_billing_skus", "key", m.SKU); err == nil && s.GetString("name") != "" {
 			m.Name = s.GetString("name")
 		}
@@ -230,9 +229,13 @@ func startLSMove(ctx context.Context, app core.App, user *core.Record, item, suc
 	}
 	a := extkit.Auth{Kind: "record", ID: user.Id, Collection: user.Collection().Name, RecordID: user.Id,
 		Email: user.Email(), Via: "go"}
+	var firstCharge time.Time
+	if m.FirstChargeAt != nil {
+		firstCharge = *m.FirstChargeAt
+	}
 	res, err := b.Checkout(ctx, a, billingv1.CheckoutInput{SKU: m.SKU, Quantity: m.Quantity,
 		SuccessURL: successURL, CancelURL: cancelURL, Server: billingv1.CheckoutServer{
-			TrialDays:            m.TrialDays,
+			FirstChargeAt:        firstCharge,
 			Metadata:             map[string]string{lsMoveKey: row.GetString("external_id")},
 			AllowOffSalePurchase: true, // legacy plans are off sale; their customers keep them
 		}})
@@ -243,7 +246,7 @@ func startLSMove(ctx context.Context, app core.App, user *core.Record, item, suc
 }
 
 // finishLSMove cancels the Lemon Squeezy subscription a Billing item replaces, once the Stripe subscription exists.
-// Lemon Squeezy then ends it at the end of its paid period, the day the Stripe trial ends. It runs on every change
+// Lemon Squeezy then ends it at the end of its paid period, the day of the first Stripe charge. It runs on every change
 // of the item, so a failed cancel is tried again at the next one. A cancel that worked is recorded on the row at once
 // (status cancelled), so the item's other events don't cancel again before Lemon Squeezy's own webhook arrives with
 // the full subscription.

@@ -25,25 +25,24 @@ func (f *fakeStripe) SetSKU(ctx context.Context, in paymentsv1.SKUPrice) (paymen
 	return f.skus.SetSKU(ctx, in)
 }
 
-func TestLSTrialDays(t *testing.T) {
+func TestLSFirstCharge(t *testing.T) {
 	now := time.Date(2026, 12, 4, 18, 0, 0, 0, time.UTC)
+	renews := now.Add(10*24*time.Hour + time.Minute)
 	cases := []struct {
 		status string
 		renews time.Time
-		want   int
+		want   bool // charged later, on renews
 	}{
-		{"active", now.Add(10*24*time.Hour + time.Minute), 11}, // rounded up: never charged before LS would have
-		{"active", now.Add(10 * 24 * time.Hour), 10},
-		{"active", now.Add(time.Hour), 1},
-		{"active", now.Add(-time.Hour), 0},   // renewal already due: charged now
-		{"past_due", now.Add(time.Hour), 0},  // not paid up
-		{"suspended", now.Add(time.Hour), 0}, //
-		{"active", time.Time{}, 0},
-		{"active", now.AddDate(3, 0, 0), 730}, // Stripe's longest trial
+		{"active", renews, true},               // the first charge is Lemon Squeezy's renewal, to the second
+		{"active", now.Add(-time.Hour), false}, // renewal already due: charged now
+		{"past_due", renews, false},            // not paid up
+		{"suspended", renews, false},           //
+		{"active", time.Time{}, false},
 	}
 	for _, c := range cases {
-		if got := lsTrialDays(c.status, c.renews, now); got != c.want {
-			t.Errorf("%s %v: got %d, want %d", c.status, c.renews, got, c.want)
+		got := lsFirstCharge(c.status, c.renews, now)
+		if (got != nil) != c.want || (got != nil && !got.Equal(c.renews)) {
+			t.Errorf("%s %v: got %v", c.status, c.renews, got)
 		}
 	}
 }
@@ -69,7 +68,7 @@ func lsMoveApp(t *testing.T, now time.Time) (core.App, *core.Record, *core.Recor
 	return app, u, paypal
 }
 
-// The PayPal subscription is listed with its trial; the card one isn't. Once a Stripe subscription names it, it's no
+// The PayPal subscription is listed with its first charge date; the card one isn't. Once a Stripe subscription names it, it's no
 // longer listed, it stops counting from the Stripe subscription's start (3 instances, not 5), and the Lemon Squeezy
 // subscription is cancelled once, until the Lemon Squeezy webhook records the cancel.
 func TestLSMove(t *testing.T) {
@@ -80,7 +79,7 @@ func TestLSMove(t *testing.T) {
 		t.Fatalf("movable: %+v %v", subs, err)
 	}
 	m := subs[0]
-	if m.Item != paypal.Id || m.Quantity != 2 || m.TrialDays != 12 || !m.Available || m.Name != "PocketHost Instance (legacy)" {
+	if m.Item != paypal.Id || m.Quantity != 2 || m.FirstChargeAt == nil || m.FirstChargeAt.Before(now.Add(11*24*time.Hour)) || !m.Available || m.Name != "PocketHost Instance (legacy)" {
 		t.Fatalf("movable: %+v", m)
 	}
 
