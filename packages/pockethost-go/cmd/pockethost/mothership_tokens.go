@@ -18,7 +18,7 @@ import (
 )
 
 // mothershipTokens configures the standard set's ext/api-tokens on the mothership: tokens belong to users (PocketHost's
-// customers) and superusers, and the OAuth server is on, so MCP clients (Claude and others) sign in to /mcp by
+// customers) and superusers, and the OAuth server is on, so MCP clients sign in to /mcp by
 // themselves. Users pick PocketHost's scopes on the consent page (or Full access); superusers have no scopes to pick,
 // so their connections always have full access.
 var mothershipTokens = apitokens.Config{
