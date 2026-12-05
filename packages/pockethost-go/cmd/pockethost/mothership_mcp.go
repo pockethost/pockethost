@@ -71,6 +71,8 @@ func argString(args map[string]any, name string) string {
 // shaping results
 
 // instanceView is what tools show of an instance: its fields, its address, and its secrets' names only (never values).
+// The owner's synced login (the superusers field: tokenKey and password hash) never leaves: a tokenKey signs that
+// user's mothership tokens.
 func instanceView(rec map[string]any) map[string]any {
 	if sub, _ := rec["subdomain"].(string); sub != "" {
 		rec["url"] = "https://" + sub + instanceDomain
@@ -89,6 +91,7 @@ func instanceView(rec map[string]any) map[string]any {
 		delete(rec, "secrets")
 		rec["secret_names"] = names
 	}
+	delete(rec, fieldSuperusers)
 	delete(rec, "collectionId")
 	delete(rec, "collectionName")
 	return rec
