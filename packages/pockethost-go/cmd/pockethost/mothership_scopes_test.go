@@ -180,7 +180,7 @@ func TestMothershipScopes(t *testing.T) {
 		{Name: "superuser owns no instances", Method: "GET", URL: probe(ids[0]), Headers: h(suJWT), ExpectedStatus: 403, ExpectedContent: []string{"Only PocketHost users"}},
 		// the OAuth server is on: MCP clients find it and the scopes users can pick
 		{Name: "OAuth metadata", Method: "GET", URL: "/.well-known/oauth-authorization-server", ExpectedStatus: 200,
-			ExpectedContent: []string{`"registration_endpoint"`, `"account"`, `"instances:read"`}},
+			ExpectedContent: []string{`"authorization_endpoint"`, `"account"`, `"instances:read"`}},
 		// records API: a limited token sees only its instances
 		{Name: "list with full rights", Method: "GET", URL: list, Headers: h(write), ExpectedStatus: 200, ExpectedContent: []string{`"totalItems":3`}},
 		{Name: "list narrowed to one", Method: "GET", URL: list, Headers: h(one), ExpectedStatus: 200, ExpectedContent: []string{`"totalItems":1`, ids[0]}, NotExpectedContent: []string{ids[1]}},
