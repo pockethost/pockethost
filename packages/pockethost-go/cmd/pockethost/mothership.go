@@ -23,6 +23,7 @@ import (
 	"pocketone.dev/ext/config"
 	"pocketone.dev/ext/extkit"
 	"pocketone.dev/ext/jsvm"
+	"pocketone.dev/ext/mcp"
 	p1mothership "pocketone.dev/ext/mothership"
 	"pocketone.dev/ext/ses"
 	"pocketone.dev/ext/standard"
@@ -98,6 +99,10 @@ func mothership(args []string) {
 	set := standard.New()
 	set.Providers = standard.ConfiguredProviders() // pocketone.yaml's providers: section
 	set.APITokens = apitokens.New(mothershipTokens)
+	// /mcp: PocketHost's own tools instead of the stock pb_* ones (mothership_mcp.go)
+	mcpCfg := mothershipMCP
+	mcpCfg.Version = Version
+	set.MCP = mcp.New(mcpCfg)
 	// bulk mail's limits (default 5 a second, 5,000 a day) sized for campaigns to every PocketHost user
 	set.BulkMail = bulkmail.New(bulkmail.Config{Rate: 10, Daily: 50000})
 	// SES bounces and complaints (SNS -> /api/_c/mail.feedback.ses/v1/sns) become mail.feedback/v1 events, which bulk
@@ -122,7 +127,8 @@ func mothership(args []string) {
 		Automigrate:  false,
 	})
 
-	registerTokens(app)            // API tokens (pbt_...) for deploys, checked by the edges
+	registerTokens(app)            // API tokens (pbt_...) for deploys, checked by the edges; OAuth for MCP clients
+	registerMCPTools(app)          // PocketHost's tools on /mcp
 	registerOwnerFields(app)       // what instances get from their owners, so edges never read users
 	registerInstanceRules(app)     // autoVacuum, selectable versions, custom domains, edge moves
 	registerUserHooks(app)         // bonus_instances, the welcome email, notifications, unsubscribe <-> suppressions
