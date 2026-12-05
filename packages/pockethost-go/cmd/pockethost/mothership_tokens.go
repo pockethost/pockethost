@@ -17,21 +17,23 @@ import (
 	"pocketone.dev/ext/extkit"
 )
 
-// mothershipTokens configures the standard set's ext/api-tokens on the mothership: tokens are for users (PocketHost's
-// customers) only, and there's no OAuth server (the dashboard creates tokens; edges verify them).
+// mothershipTokens configures the standard set's ext/api-tokens on the mothership: tokens belong to users (PocketHost's
+// customers) and superusers, and the OAuth server is on, so MCP clients (Claude and others) sign in to /mcp by
+// themselves. Users pick PocketHost's scopes on the consent page (or Full access); superusers have no scopes to pick,
+// so their connections always have full access.
 var mothershipTokens = apitokens.Config{
-	Collections: []string{"users"},
-	OAuth:       apitokens.OAuthConfig{Disabled: true},
+	Collections: []string{"users", core.CollectionNameSuperusers},
 }
 
 // legacyPrefix starts the personal access tokens the mothership issued before ext/api-tokens
 // (`ph_pat_<record id>_<secret>`, rows of the api_tokens collection).
 const legacyPrefix = "ph_pat_"
 
-// registerTokens sets up PocketHost's API tokens on the standard set's ext/api-tokens (pbt_..., owned by users only):
-// the two scopes the dashboard creates them with. Their values are instance ids ("instances=abc123"); the bare name
-// covers every instance the owner has. The scopes reach no route on the mothership itself: edges check a token
-// with api-tokens.verify/v1 (as superuser) and apply the scopes to the instance a request is for.
+// registerTokens sets up PocketHost's API tokens on the standard set's ext/api-tokens (pbt_...): the scopes users pick
+// (instances, instances:read, account; see mothership_scopes.go). Instance scopes' values are instance ids
+// ("instances=abc123"); the bare name covers every instance the owner has. Edges check a token with
+// api-tokens.verify/v1 (as superuser) and apply the scopes to the instance a request is for; on the mothership they
+// reach the dashboard's instance and account routes.
 //
 // Old ph_pat_ tokens move over on their next use (their prefix is registered): the edge's verify call imports a valid one (checked against the
 // api_tokens row, whose hash is of the secret part only) with the same rights, and deletes the row. Customers' CI
@@ -50,17 +52,14 @@ func registerTokens(app core.App) *apitokens.Tokens {
 		}
 		return nil
 	}
-	values := &apitokens.ScopeValues{Description: "an instance id", Check: owns}
-	tk.MustRegisterScope(apitokens.Scope{Name: edge.ScopeInstances, Collections: []string{"users"}, Values: values,
-		Description: "Deploy to your instances, read their files and logs, and restart them"})
-	tk.MustRegisterScope(apitokens.Scope{Name: edge.ScopeInstancesRead, Collections: []string{"users"}, Values: values,
-		Description: "Read your instances' files and logs"})
+	registerScopes(tk, &apitokens.ScopeValues{Description: "an instance id", Check: owns})
 
 	// A token without scopes would have its owner's full rights on the mothership (billing, keys, other tokens):
-	// PocketHost tokens always carry an instance scope.
+	// PocketHost tokens always carry a scope. The one exception is an MCP connection made through the OAuth consent
+	// page with Full access (bound to /mcp): it acts as its owner, like a dashboard session, through the MCP tools.
 	app.OnRecordCreate(apitokens.CollectionId).BindFunc(func(e *core.RecordEvent) error {
-		if len(e.Record.GetStringSlice("scopes")) == 0 {
-			return errors.New("choose what the token may do: instances or instances:read")
+		if len(e.Record.GetStringSlice("scopes")) == 0 && !mcpAudience(e.Record.GetString("audience")) {
+			return errors.New("choose what the token may do: instances, instances:read or account")
 		}
 		return e.Next()
 	})

@@ -25,10 +25,21 @@ func registerInstanceRoutes(e *core.ServeEvent) {
 	e.Router.DELETE("/api/instance/{id}", handleInstanceDelete)
 }
 
-// instanceCaller is the signed-in user's id, or a 401.
-func instanceCaller(re *core.RequestEvent) (string, error) {
+// instanceCaller is the signed-in PocketHost user's id, for acting on instance id ("" to create one). Superusers own no
+// instances (403). A token or MCP connection holding `instances` for some instances only may act on just those
+// (others look missing) and can't create one.
+func instanceCaller(re *core.RequestEvent, id string) (string, error) {
 	if re.Auth == nil {
 		return "", apis.NewUnauthorizedError("Sign in to the dashboard.", nil)
+	}
+	if re.Auth.Collection().Name != "users" {
+		return "", apis.NewForbiddenError("Only PocketHost users have instances.", nil)
+	}
+	if !instanceScopeAllows(re, id, true) {
+		if id == "" {
+			return "", apis.NewForbiddenError("This token is limited to some instances, so it can't create one.", nil)
+		}
+		return "", apis.NewNotFoundError("Instance not found, or you cannot access it.", nil)
 	}
 	return re.Auth.Id, nil
 }
@@ -72,7 +83,7 @@ const defaultRegion = "sfo"
 var regionNameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{1,31}$`)
 
 func handleInstanceCreate(re *core.RequestEvent) error {
-	uid, err := instanceCaller(re)
+	uid, err := instanceCaller(re, "")
 	if err != nil {
 		return err
 	}
@@ -204,7 +215,7 @@ type instanceUpdateFields struct {
 }
 
 func handleInstanceUpdate(re *core.RequestEvent) error {
-	uid, err := instanceCaller(re)
+	uid, err := instanceCaller(re, re.Request.PathValue("id"))
 	if err != nil {
 		return err
 	}
@@ -365,7 +376,7 @@ func setSyncLogin(app core.App, instanceID string, on bool) error {
 // source's settings; the edge then copies the files (duplicateStatus copying -> ready or failed). The source must be
 // off, so the copy is consistent and its hooks never run in two places.
 func handleInstanceDuplicate(re *core.RequestEvent) error {
-	uid, err := instanceCaller(re)
+	uid, err := instanceCaller(re, "") // makes a new instance: needs every instance, like create
 	if err != nil {
 		return err
 	}
@@ -465,7 +476,7 @@ func duplicatePowerOnError(duplicateStatus, duplicateError string) string {
 // delete
 
 func handleInstanceDelete(re *core.RequestEvent) error {
-	uid, err := instanceCaller(re)
+	uid, err := instanceCaller(re, re.Request.PathValue("id"))
 	if err != nil {
 		return err
 	}

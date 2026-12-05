@@ -94,7 +94,7 @@ func mothership(args []string) {
 		hooks = fstest.MapFS{}
 	}
 	// The standard set, with the mothership's own JS (embedded hooks and migrations) on its JS engine. API tokens are
-	// for users only (PocketHost's customers), with no OAuth server: the dashboard creates them, edges verify them.
+	// for users and superusers, with the OAuth server on so MCP clients sign in to /mcp (mothershipTokens).
 	set := standard.New()
 	set.Providers = standard.ConfiguredProviders() // pocketone.yaml's providers: section
 	set.APITokens = apitokens.New(mothershipTokens)
@@ -161,6 +161,7 @@ func mothership(args []string) {
 			registerDownloadRoutes(e)   // signed archive and backup links under /_ph/
 			registerCloudflareRoutes(e) // custom hostname register, sweep, daily sweep cron
 			registerInstanceRoutes(e)   // the dashboard's instance create, update, duplicate, delete
+			guardInstanceValues(e)      // tokens limited to some instances see only those in the records API
 			registerLSMoveRoutes(e)     // GET/POST /api/billing/ls-move: a Lemon Squeezy PayPal subscription to Stripe
 			live.serve(e)               // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
 			// the mothership keeps its own versions list (pocketbase_versions); nothing else writes it
