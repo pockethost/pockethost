@@ -2010,7 +2010,8 @@ const runReconcile = (opts = {}) => {
 		const oldPreserve = existing.find(isPreserve);
 		const base = onlyUser ? all : all.filter((i) => !isPreserve(i));
 		const v1 = loadBillingV1Items($app, uid);
-		const withoutPreserve = reconcileEntitlement([...base, ...v1], now);
+		const replaced = loadLsReplacements($app, uid);
+		const withoutPreserve = reconcileEntitlement(endReplacedItems([...base, ...v1], replaced), now);
 		const gap = Math.max(0, current.subscription_quantity - withoutPreserve.subscription_quantity);
 		let preserveWrite;
 		let preserveItem;
@@ -2045,7 +2046,7 @@ const runReconcile = (opts = {}) => {
 				});
 			}
 		}
-		const items = [...preserveItem ? [...base, preserveItem] : base, ...v1];
+		const items = endReplacedItems([...preserveItem ? [...base, preserveItem] : base, ...v1], replaced);
 		const computed = reconcileEntitlement(items, now);
 		if (preserveItem && isBillingItemActive(preserveItem, now)) preserved.push({
 			user_id: uid,
@@ -2142,11 +2143,11 @@ const runReconcile = (opts = {}) => {
 	for (const id of Object.keys(outside)) try {
 		const rec = $app.findRecordById(`users`, id);
 		const { leaving, arriving } = outside[id];
-		const items = [
+		const items = endReplacedItems([
 			...loadBillingItems($app, id).filter((i) => !leaving.includes(lsResourceKeyOfItem(i) || ``)),
 			...loadBillingV1Items($app, id),
 			...arriving
-		];
+		], loadLsReplacements($app, id));
 		affectedOutsideRun.push({
 			user_id: id,
 			email: lc(rec.getString(`email`)),

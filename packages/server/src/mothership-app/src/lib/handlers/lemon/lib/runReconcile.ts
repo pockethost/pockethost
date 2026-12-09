@@ -2,6 +2,7 @@ import {
   baselineItemFromUser,
   billingItemFromLsOrder,
   billingItemFromLsSubscription,
+  endReplacedItems,
   isBaselineExternalId,
   isBillingItemActive,
   isRecurringLsOrder,
@@ -24,6 +25,7 @@ import {
   loadAllLsBillingItems,
   loadBillingItems,
   loadBillingV1Items,
+  loadLsReplacements,
   lsEmailsFor,
   reconcileUser,
   rememberLsEmails,
@@ -399,7 +401,10 @@ export const runReconcile = (opts: ReconcileOptions = {}) => {
       const base = onlyUser ? all : all.filter((i) => !isPreserve(i))
       // Billing's own items count too, but are never merged into (or written back to) billing_items.
       const v1 = loadBillingV1Items($app, uid)
-      const withoutPreserve = reconcileEntitlement([...base, ...v1], now)
+      // A Lemon Squeezy subscription the user moved to Stripe counts as ended, as in reconcileUser, so the cancelled LS
+      // subscription (still inside its paid period) and its Stripe replacement aren't both counted.
+      const replaced = loadLsReplacements($app, uid)
+      const withoutPreserve = reconcileEntitlement(endReplacedItems([...base, ...v1], replaced), now)
       const gap = Math.max(0, current.subscription_quantity - withoutPreserve.subscription_quantity)
 
       let preserveWrite: Plan['preserveWrite']
@@ -430,7 +435,7 @@ export const runReconcile = (opts: ReconcileOptions = {}) => {
         }
       }
 
-      const items = [...(preserveItem ? [...base, preserveItem] : base), ...v1]
+      const items = endReplacedItems([...(preserveItem ? [...base, preserveItem] : base), ...v1], replaced)
       const computed = reconcileEntitlement(items, now)
       if (preserveItem && isBillingItemActive(preserveItem, now)) {
         preserved.push({
@@ -538,11 +543,14 @@ export const runReconcile = (opts: ReconcileOptions = {}) => {
     try {
       const rec = $app.findRecordById(`users`, id)
       const { leaving, arriving } = outside[id]!
-      const items = [
-        ...loadBillingItems($app, id).filter((i) => !leaving.includes(lsResourceKeyOfItem(i) || ``)),
-        ...loadBillingV1Items($app, id),
-        ...arriving,
-      ]
+      const items = endReplacedItems(
+        [
+          ...loadBillingItems($app, id).filter((i) => !leaving.includes(lsResourceKeyOfItem(i) || ``)),
+          ...loadBillingV1Items($app, id),
+          ...arriving,
+        ],
+        loadLsReplacements($app, id)
+      )
       affectedOutsideRun.push({
         user_id: id,
         email: lc(rec.getString(`email`)),

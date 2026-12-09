@@ -318,6 +318,17 @@ describe('endReplacedItems', () => {
     expect(reconcileEntitlement([a!, b!], new Date('2026-12-06T00:00:00Z')).subscription_quantity).toBe(2)
   })
 
+  it('counts a moved account once while its cancelled Lemon Squeezy subscription is still in its paid period', () => {
+    const at = new Date('2026-12-08T00:00:00Z')
+    const cancelledLs = { ...ls('1001', '2027-03-01T00:00:00.000Z'), quantity: 1, status: 'cancelled' }
+    const stripe: BillingItem = { ...ls('sub_1'), provider: 'stripe', quantity: 1 }
+    // what the bulk reconcile summed before: both count
+    expect(reconcileEntitlement([cancelledLs, stripe], at).subscription_quantity).toBe(2)
+    expect(
+      reconcileEntitlement(endReplacedItems([cancelledLs, stripe], { '1001': moved }), at).subscription_quantity
+    ).toBe(1)
+  })
+
   it('keeps an earlier end', () => {
     const [a] = endReplacedItems([ls('1001', '2026-12-01T00:00:00.000Z')], { '1001': moved })
     expect(a!.ends_at).toBe('2026-12-01T00:00:00.000Z')
