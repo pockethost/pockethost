@@ -105,7 +105,7 @@ Our ethos is centered around supporting indie developers and hackers. We activel
 
 ## 10. Limitation of Liability
 
-- **Maximum Liability**: Our total liability to you is limited to the amount you've paid us in hosting fees over the last **three months**, with a maximum of **$500**.
+- **Maximum Liability**: Our total liability to you is limited to the amount you've paid us in hosting fees over the last **12 months**, with a maximum of **$500**.
 - **No Liability for Damages**: We are not liable for any indirect, incidental, special, consequential, or punitive damages, including loss of profits, data, or other intangibles.
 - **Service Availability**: We do not guarantee uninterrupted or error-free service and are not liable for any downtime or service interruptions.
 
