@@ -335,7 +335,7 @@ These are the measures in place today. PocketHost does not claim any security ce
 | The Constant Company, LLC (Vultr), USA | Servers for the Los Angeles, Amsterdam, Singapore, Sydney and Melbourne regions, and PocketHost's control server | The region you choose, and the United States (New Jersey) for the control server |
 | DigitalOcean, LLC, USA | Servers and volume snapshots for the San Francisco region | United States |
 | Cloudflare, Inc., USA | DNS, TLS, network protection and routing of requests to your app | Cloudflare's global network |
-| IDrive Inc. (IDrive e2), USA | Cold storage for older backups and archives of inactive instances, and backups of the control server (instance settings and environment variables) | United States (Oregon) |
+| IDrive Inc. (IDrive e2), USA | Cold storage for older backups and archives of inactive instances, backups of the control server (instance settings and environment variables), and file storage PocketHost set up for some instances | United States (Oregon) |
 | Google LLC (Google Workspace), USA | Support email, if you include Customer Data in a support request | United States and Google's other data centre locations |
 | Anthropic, PBC, USA | AI assistance PocketHost uses to handle support and operations, which may see Customer Data in a support case | United States |
 
