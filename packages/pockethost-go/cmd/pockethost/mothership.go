@@ -106,8 +106,9 @@ func mothership(args []string) {
 	// bulk mail's limits (default 5 a second, 5,000 a day) sized for campaigns to every PocketHost user
 	set.BulkMail = bulkmail.New(bulkmail.Config{Rate: 10, Daily: 50000})
 	// SES bounces and complaints (SNS -> /api/_c/mail.feedback.ses/v1/sns) become mail.feedback/v1 events, which bulk
-	// mail turns into suppressions; topics and the API URL are set in Settings -> Mail -> Amazon SES
-	set.Add(ses.New(ses.Config{}))
+	// mail turns into suppressions; topics and the API URL are set in Settings -> Mail -> Amazon SES. SES is a standard
+	// member, so it's set here, never Added: startup refuses two extensions named "ses".
+	set.SES = ses.New(ses.Config{})
 	set.Add(fleetExtensions()...) // instance.watch/v1: the edges' lazy mirror (one stream each, hostnames on demand)
 	// Billing (billing/v1 at /api/_c/billing/v1/, its own _billing_* collections and migrations) with Stripe as its
 	// processor, beside the mothership's own Lemon Squeezy and Stripe code (billing_items, /api/billing/*,
