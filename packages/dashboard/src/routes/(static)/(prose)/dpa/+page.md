@@ -178,9 +178,9 @@ access to other customers' data.
 
 ## 12. Liability
 
-Each party's liability under this DPA is subject to the limitations of liability in the Terms. Those limitations do
-not apply to liability under the SCCs (Clause 12), to data subjects' rights under Article 82 GDPR, or where the law
-does not allow a limit.
+Each party's total liability arising out of or related to this DPA, including the SCCs, whether in contract, tort or
+otherwise, is subject to the limitations and exclusions of liability in the Terms. This does not limit any rights data
+subjects have against either party under the SCCs or Article 82 GDPR.
 
 ## 13. Term, changes and precedence
 
