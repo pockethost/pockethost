@@ -2,7 +2,7 @@
 
 # Terms of Service
 
-**Last Modified Date: November 16, 2026**
+**Last Modified Date: December 8, 2026**
 
 Welcome to PocketHost! These Terms of Service ("Terms") govern your access to and use of PocketHost's services, so please read them carefully.
 
@@ -105,7 +105,7 @@ Our ethos is centered around supporting indie developers and hackers. We activel
 
 ## 10. Limitation of Liability
 
-- **Maximum Liability**: Our total liability to you is limited to the amount you've paid us in hosting fees over the last **12 months**, with a maximum of **$500**.
+- **Maximum Liability**: Our total liability to you is limited to the fees paid for your PocketHost plan (including through a merchant of record) in the **12 months** before the event that gave rise to the claim, with a maximum of **$500**. This limit applies to all claims together, including claims under the Data Processing Agreement, to the fullest extent permitted by law.
 - **No Liability for Damages**: We are not liable for any indirect, incidental, special, consequential, or punitive damages, including loss of profits, data, or other intangibles.
 - **Service Availability**: We do not guarantee uninterrupted or error-free service and are not liable for any downtime or service interruptions.
 
