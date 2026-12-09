@@ -32,8 +32,9 @@ instructions, including with regard to transfers to other countries. The Terms, 
 your instances (including the region you choose) are your complete instructions. Other instructions must be agreed in
 writing.
 
-2.2 If PocketHost is required by law to process Customer Data in another way, it will tell you first, unless the law
-forbids telling you.
+2.2 If Union or Member State law (or UK or Swiss law, for data under those laws) that applies to PocketHost requires
+it to process Customer Data in another way, it will tell you first, unless that law forbids it on important grounds of
+public interest. Requests under any other country's law are handled under section 14.2 and Clause 15 of the SCCs.
 
 2.3 PocketHost will tell you immediately if, in its opinion, an instruction breaks Data Protection Law.
 
@@ -64,8 +65,9 @@ published at [pockethost.io/sub-processors](/sub-processors).
 
 5.2 PocketHost will tell you about a new sub-processor at least **30 days** before it starts processing Customer
 Data, by email to your account address and by updating the published list. If PocketHost must replace a
-sub-processor urgently to keep the service running or secure, it will tell you as soon as it can, and section 5.3
-applies from that notice.
+sub-processor urgently to keep the service running or secure, the notice may be shorter than 30 days, but PocketHost
+will always tell you before the new sub-processor processes Customer Data. You may then object under section 5.3 and
+end the affected subscription straight away.
 
 5.3 You may object on reasonable data protection grounds within those 30 days by writing to ben@pockethost.io. We will
 try to find a solution together. If we can't, you may end the affected subscription, and PocketHost will refund the
@@ -77,10 +79,10 @@ well as this DPA, and stays responsible to you for its sub-processors' performan
 ## 6. Transfers outside the EEA, UK and Switzerland
 
 6.1 PocketHost is based in the United States, and Customer Data may be processed in the countries listed in Annex I
-and Annex III. Where the processing of Customer Data is subject to the GDPR and PocketHost or its sub-processors
-process it in a country without an adequacy decision, the parties agree to the **Standard Contractual Clauses**
-approved by the European Commission in Implementing Decision (EU) 2021/914 (the "**SCCs**"), which are incorporated
-into this DPA by reference:
+and Annex III. Where the processing of Customer Data is subject to the GDPR, the parties agree to the **Standard
+Contractual Clauses** approved by the European Commission in Implementing Decision (EU) 2021/914 (the "**SCCs**"),
+which are incorporated into this DPA by reference, for every transfer of that data to PocketHost, which is established
+in the United States and is not certified under the EU-US Data Privacy Framework:
 
 - **Module 2** (controller to processor) applies where you are a controller.
 - **Module 3** (processor to processor) applies where you are a processor.
@@ -92,7 +94,7 @@ into this DPA by reference:
   you. Where you are not established in the EU but fall under Article 3(2) GDPR and have appointed a representative
   under Article 27(1), it is the authority of the Member State where your representative is established. Where you
   have not appointed one, it is the authority of a Member State where the data subjects whose data is transferred are
-  located.
+  located, which is the one you tell us, or otherwise the Irish Data Protection Commission.
 - Clause 17: Option 1. The SCCs are governed by the law of Ireland.
 - Clause 18: disputes under the SCCs go to the courts of Ireland.
 - Annexes I, II and III of the SCCs are filled in by Annexes I, II and III of this DPA.
@@ -104,7 +106,8 @@ Table 4: either party may end the Addendum as set out in its Section 19.
 
 6.3 **Switzerland.** For transfers subject to the FADP, the SCCs apply with these changes. The Swiss Federal Data
 Protection and Information Commissioner is the competent authority for those transfers. References to the GDPR
-include the FADP. The term "Member State" does not prevent data subjects in Switzerland from bringing claims where
+include the FADP. References to the EU, the Union and a Member State include Switzerland where
+the FADP applies. The term "Member State" does not prevent data subjects in Switzerland from bringing claims where
 they habitually reside, as Clause 18(c) allows.
 
 6.4 If the SCCs conflict with this DPA or the Terms, the SCCs win.
@@ -137,7 +140,8 @@ PocketHost will help you with export, restore or deletion where you can't do it 
 far as they concern PocketHost's processing and the information is available to PocketHost.
 
 8.3 Reasonable help under this section is free. PocketHost may charge a reasonable fee for help that takes
-significant time, after telling you the cost in advance.
+significant time, after telling you the cost in advance. PocketHost does not charge for help needed because of its own
+breach of this DPA.
 
 ## 9. Personal data breaches
 
@@ -156,7 +160,8 @@ it learns more and will take reasonable steps to contain the breach.
 
 10.1 You can export your Customer Data at any time with the PocketHost CLI or with PocketBase backups.
 
-10.2 At the end of the service, or earlier at your choice, PocketHost deletes Customer Data, after you have had the
+10.2 The service ends for an instance when you delete it, or when your account is deleted or closed. At the end of
+the service, or earlier at your choice, PocketHost deletes Customer Data, after you have had the
 chance to export it under section 10.1. Live data is deleted within 30 days of the instance or account being deleted.
 Copies in backups, snapshots and cold storage are deleted as they expire, within **180 days**, or within 30 days of
 your written request. On request PocketHost confirms the deletion in writing.
@@ -178,9 +183,19 @@ access to other customers' data.
 
 ## 12. Liability
 
-Each party's total liability arising out of or related to this DPA, including the SCCs, whether in contract, tort or
-otherwise, is subject to the limitations and exclusions of liability in the Terms. This does not limit any rights data
-subjects have against either party under the SCCs or Article 82 GDPR.
+12.1 To the fullest extent the law and the SCCs allow, each party's total liability to the other arising out of or
+related to this DPA, the SCCs and the UK Addendum, whether in contract, tort (including negligence), under an indemnity
+or right of recourse, or otherwise, is subject to the limitations and exclusions of liability in the Terms. Those
+limits apply once to all claims under the Terms, this DPA, the SCCs and the UK Addendum taken together, not separately
+to each.
+
+12.2 Nothing in this DPA limits the rights data subjects have against either party under the SCCs, the UK Addendum or
+Article 82 GDPR, or any liability that the applicable law does not allow to be limited. Each party bears the fines a
+supervisory authority imposes on it.
+
+12.3 Section 12.1 allocates risk between the parties and is not meant to change the SCCs. If any part of it is found
+to conflict with the SCCs or to be unenforceable, that part applies to the furthest extent allowed and the rest stays
+in force.
 
 ## 13. Term, changes and precedence
 
@@ -188,8 +203,8 @@ subjects have against either party under the SCCs or Article 82 GDPR.
 10.
 
 13.2 PocketHost may update this DPA to reflect changes in law, in its sub-processors (by the process in section 5), or
-in the service, provided the update does not lower the protection of Customer Data. Other changes need your
-acceptance. Until you accept, the version you accepted continues to apply.
+in the service, provided the update does not lower the protection of Customer Data. PocketHost will email you at least 30 days
+before such an update takes effect, and keeps every version available. Other changes need your acceptance. Until you accept, the version you accepted continues to apply.
 
 13.3 If documents conflict, this order applies: the SCCs, then this DPA, then the Terms. The Terms' rights to suspend
 or delete instances for misuse still apply, and deleting under them is processing you instruct by agreeing to the
@@ -214,7 +229,8 @@ forbids it, challenge requests it believes are unlawful, and disclose only the m
 **A. Parties**
 
 - **Data exporter:** the Customer: the legal name, address and country, signer's name and title, and role recorded
-  when the Customer accepted this DPA in the dashboard, with the account email as contact. Role: controller (Module 2)
+  when the Customer accepted this DPA in the dashboard, with the account email as contact, and any EU representative or data protection officer the Customer tells
+  PocketHost about. Role: controller (Module 2)
   or processor (Module 3), as recorded. Activities: operating its own application on PocketHost. Signed and dated by
   the acceptance recorded in the dashboard.
 - **Data importer:** Allfree Group LLC, doing business as PocketHost, PO Box 871, Reno, Nevada, USA. Contact: Ben
@@ -277,7 +293,7 @@ These are the measures in place today. PocketHost does not claim any security ce
 - Point-in-time recovery history for 72 hours on PocketHost's newer servers. It is kept on the same server as the
   instance.
 - Daily server volume snapshots in the San Francisco region. Other regions have no PocketHost copy off the server.
-- Older PocketBase backup files kept in cold storage for 180 days.
+- Older PocketBase backup files kept in cold storage for 180 days (San Francisco region).
 - Customers can make and download their own PocketBase backups at any time.
 
 **Network protection**
@@ -287,13 +303,13 @@ These are the measures in place today. PocketHost does not claim any security ce
 
 **Monitoring and incident response**
 
-- Hourly automated health checks of every server and the control server. Problems are reported to the operator.
+- Automated health checks of the servers and the control server. Problems are reported to the operator.
 - A written personal data breach procedure: assess, contain, notify affected customers (section 9), and record the
   breach.
 
 **Development and changes**
 
-- Changes are built and tested before deployment, deployed one server at a time where possible, with the previous
+- Changes are built and checked before deployment, deployed one server at a time where possible, with the previous
   version kept for rollback.
 
 **Sub-processors**
