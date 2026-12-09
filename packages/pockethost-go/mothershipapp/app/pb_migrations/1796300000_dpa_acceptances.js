@@ -1,7 +1,8 @@
 /// <reference path="../pb_data/types.d.ts" />
 // Click-to-accept for the Data Processing Agreement (/dpa). One row per acceptance: who accepted (user), which DPA
-// version, the name and company they accepted for, and the IP and user agent the request came from (set by the Go hook
-// registerDPAHooks, never by the client). Rows are a signature record: users can read their own and create them, and
+// version, the signer's name and title, the customer's legal name, address, country and GDPR role (SCC Annex I.A),
+// and the account email, IP and user agent the request came from (set by the Go hook registerDPAHooks, never by the
+// client). Rows are a signature record: users can read their own and create them, and
 // nobody but a superuser can change or delete them.
 migrate(
   (app) => {
@@ -54,7 +55,19 @@ migrate(
           },
           text('dpaversn', 'version', { required: true, min: 1, max: 20 }),
           text('dpaname1', 'name', { required: true, presentable: true, min: 1, max: 200 }),
-          text('dpacomp1', 'company', { max: 200 }),
+          text('dpatitle', 'title', { max: 200 }),
+          text('dpalegal', 'legal_name', { required: true, min: 1, max: 300 }),
+          text('dpaaddr1', 'address', { required: true, min: 1, max: 500 }),
+          text('dpacntry', 'country', { required: true, min: 1, max: 100 }),
+          {
+            ...base,
+            id: 'dparole1',
+            maxSelect: 1,
+            name: 'role',
+            required: true,
+            type: 'select',
+            values: ['controller', 'processor'],
+          },
           text('dpaemail', 'email', { max: 255 }),
           text('dpaip001', 'ip', { max: 64 }),
           text('dpaua001', 'user_agent', { max: 500 }),

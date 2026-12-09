@@ -5,23 +5,23 @@
 **Last updated: December 8, 2026**
 
 PocketHost uses the companies below to run your instances. They may process data stored in your instances on our
-behalf. Each one is bound by written data protection terms with PocketHost, and PocketHost stays responsible for them
-under our [Data Processing Agreement](/dpa).
+behalf. Each one is bound by written data protection terms, and PocketHost stays responsible for them under our
+[Data Processing Agreement](/dpa).
 
 | Company | What it does for PocketHost | Where |
 |---|---|---|
 | The Constant Company, LLC (Vultr) | Servers for the Los Angeles, Amsterdam, Singapore, Sydney and Melbourne regions, and our control server | The region you choose, and the United States for our control server |
 | DigitalOcean, LLC | Servers for the San Francisco region | United States |
 | Cloudflare, Inc. | DNS, TLS, network protection and routing of requests to your app | Global network |
-| IDrive Inc. (IDrive e2) | Storage for older backups and archives of inactive instances | United States |
-| Google LLC (Google Workspace) | Support email | United States |
+| IDrive Inc. (IDrive e2) | Storage for older backups, archives of inactive instances, and backups of our control server | United States |
+| Google LLC (Google Workspace) | Support email | United States and Google's other data centre locations |
 | Anthropic, PBC | AI assistance with support and operations | United States |
 
 ## Where your data lives
 
 Your instance's database, uploaded files and backups are stored in the region where your instance runs. These are
 kept in the United States wherever your instance runs: your account and instance settings (including environment
-variables) on our control server, and older backups and archives in cold storage.
+variables) on our control server and in its backups, and older backups and archives in cold storage.
 
 ## Payments
 

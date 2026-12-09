@@ -11,10 +11,10 @@ If your app stores personal data of people in the EU, the UK or Switzerland, dat
 
 1. Read the [Data Processing Agreement](/dpa) and the list of [sub-processors](/sub-processors).
 2. Open [Settings → Data Processing](/account/dpa).
-3. Enter your full name, and your company if you accept on its behalf.
+3. Enter the customer's legal name (your company, or your own name), address and country, whether you are the controller or a processor for the data in your instances, and your name and title.
 4. Tick the box and click **Accept**.
 
-The page then shows which version you accepted, when, and by whom. Clicking **Accept** is a binding electronic signature, so there is nothing to print or mail. To keep a copy, print or save the [Data Processing Agreement](/dpa) page.
+The page then shows which version was accepted, when, and by whom. Clicking **Accept** is a binding electronic signature, so there is nothing to print or mail. To keep a copy, print or save the [Data Processing Agreement](/dpa) page.
 
 When the DPA changes in a way that needs your agreement, the Data Processing page asks you to accept the new version.
 

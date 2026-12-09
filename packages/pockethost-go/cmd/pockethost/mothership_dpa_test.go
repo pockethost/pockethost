@@ -10,7 +10,7 @@ import (
 
 func dpaTestRecords() (*core.Record, *core.Record) {
 	c := core.NewBaseCollection("dpa_acceptances")
-	for _, n := range []string{"user", "version", "name", "company", "email", "ip", "user_agent"} {
+	for _, n := range []string{"user", "version", "name", "title", "legal_name", "address", "country", "role", "email", "ip", "user_agent"} {
 		c.Fields.Add(&core.TextField{Name: n})
 	}
 	users := core.NewAuthCollection("users")
@@ -24,7 +24,11 @@ func TestPrepareDPAAcceptance(t *testing.T) {
 	r, auth := dpaTestRecords()
 	r.Set("version", dpaVersion)
 	r.Set("name", "  Ada Lovelace ")
-	r.Set("company", " Analytical Engines Ltd ")
+	r.Set("title", " CTO ")
+	r.Set("legal_name", " Analytical Engines Ltd ")
+	r.Set("address", " 1 Engine Way, London ")
+	r.Set("country", " United Kingdom ")
+	r.Set("role", "controller")
 	r.Set("user", "someone-else")   // ignored: the signer is the signed-in user
 	r.Set("email", "x@example.com") // ignored
 	r.Set("ip", "1.2.3.4")          // ignored
@@ -33,7 +37,8 @@ func TestPrepareDPAAcceptance(t *testing.T) {
 	}
 	for field, want := range map[string]string{
 		"user": auth.Id, "email": "owner@example.com", "ip": "203.0.113.7",
-		"name": "Ada Lovelace", "company": "Analytical Engines Ltd",
+		"name": "Ada Lovelace", "title": "CTO", "legal_name": "Analytical Engines Ltd",
+		"address": "1 Engine Way, London", "country": "United Kingdom", "role": "controller",
 	} {
 		if got := r.GetString(field); got != want {
 			t.Errorf("%s = %q, want %q", field, got, want)
@@ -45,14 +50,22 @@ func TestPrepareDPAAcceptance(t *testing.T) {
 }
 
 func TestPrepareDPAAcceptanceRejects(t *testing.T) {
-	for name, c := range map[string]struct{ version, name, want string }{
-		"old version": {"0", "Ada", "out of date"},
-		"no version":  {"", "Ada", "out of date"},
-		"no name":     {dpaVersion, "   ", "full name"},
+	ok := map[string]string{"version": dpaVersion, "name": "Ada", "legal_name": "AE Ltd", "address": "1 Way", "country": "UK", "role": "processor"}
+	for name, c := range map[string]struct{ field, value, want string }{
+		"old version": {"version", "0", "out of date"},
+		"no version":  {"version", "", "out of date"},
+		"no name":     {"name", "   ", "full name"},
+		"no legal":    {"legal_name", "", "legal name"},
+		"no address":  {"address", " ", "address"},
+		"no country":  {"country", "", "country"},
+		"bad role":    {"role", "owner", "controller or a processor"},
+		"no role":     {"role", "", "controller or a processor"},
 	} {
 		r, auth := dpaTestRecords()
-		r.Set("version", c.version)
-		r.Set("name", c.name)
+		for k, v := range ok {
+			r.Set(k, v)
+		}
+		r.Set(c.field, c.value)
 		if err := prepareDPAAcceptance(r, auth, "", ""); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)
 		}
@@ -74,9 +87,10 @@ func TestDPAAcceptAPI(t *testing.T) {
 	}
 	c := core.NewBaseCollection("dpa_acceptances")
 	c.Fields.Add(&core.RelationField{Name: "user", CollectionId: users.Id, MaxSelect: 1, Required: true, CascadeDelete: true})
-	for _, n := range []string{"version", "name", "company", "email", "ip", "user_agent"} {
+	for _, n := range []string{"version", "name", "title", "legal_name", "address", "country", "email", "ip", "user_agent"} {
 		c.Fields.Add(&core.TextField{Name: n})
 	}
+	c.Fields.Add(&core.SelectField{Name: "role", Values: []string{"controller", "processor"}, MaxSelect: 1, Required: true})
 	c.Fields.Add(&core.AutodateField{Name: "created", OnCreate: true})
 	own, create := "user = @request.auth.id", `@request.auth.id != "" && @request.auth.collectionName = "users"`
 	c.ListRule, c.ViewRule, c.CreateRule = &own, &own, &create
@@ -100,6 +114,10 @@ func TestDPAAcceptAPI(t *testing.T) {
 	row.Set("user", a.Id)
 	row.Set("version", dpaVersion)
 	row.Set("name", "Ada")
+	row.Set("legal_name", "AE Ltd")
+	row.Set("address", "1 Way")
+	row.Set("country", "UK")
+	row.Set("role", "controller")
 	if err := app.Save(row); err != nil {
 		t.Fatal(err)
 	}
@@ -109,11 +127,11 @@ func TestDPAAcceptAPI(t *testing.T) {
 	body := func(s string) *strings.Reader { return strings.NewReader(s) }
 	for _, s := range []tests.ApiScenario{
 		{Name: "accept", Method: "POST", URL: base, Headers: map[string]string{"Authorization": ja, "User-Agent": "probe/1"},
-			Body:           body(`{"version":"` + dpaVersion + `","name":" Ada Lovelace ","company":"AE","user":"` + b.Id + `","email":"x@y.z","ip":"9.9.9.9"}`),
+			Body:           body(`{"version":"` + dpaVersion + `","name":" Ada Lovelace ","legal_name":"AE Ltd","address":"1 Way","country":"UK","role":"controller","user":"` + b.Id + `","email":"x@y.z","ip":"9.9.9.9"}`),
 			ExpectedStatus: 200, ExpectedContent: []string{`"user":"` + a.Id + `"`, `"email":"a@example.com"`, `"name":"Ada Lovelace"`, `"user_agent":"probe/1"`},
 			NotExpectedContent: []string{"9.9.9.9", "x@y.z"}},
 		{Name: "old version", Method: "POST", URL: base, Headers: map[string]string{"Authorization": ja},
-			Body: body(`{"version":"0","name":"Ada"}`), ExpectedStatus: 400, ExpectedContent: []string{"out of date"}},
+			Body: body(`{"version":"0","name":"Ada","legal_name":"AE","address":"x","country":"UK","role":"controller"}`), ExpectedStatus: 400, ExpectedContent: []string{"out of date"}},
 		{Name: "signed out", Method: "POST", URL: base, Body: body(`{"version":"` + dpaVersion + `","name":"Ada"}`),
 			ExpectedStatus: 400, ExpectedContent: []string{"Failed to create record"}},
 		{Name: "no update", Method: "PATCH", URL: base + "/" + row.Id, Headers: map[string]string{"Authorization": ja},

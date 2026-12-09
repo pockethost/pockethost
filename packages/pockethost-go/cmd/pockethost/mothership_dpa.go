@@ -14,8 +14,8 @@ import (
 const dpaVersion = "1"
 
 // registerDPAHooks records click-to-accept of the DPA (collection dpa_acceptances). The server fills in who, from
-// where and with which account email; the client only says it accepts the current version and for which name and
-// company. Rows can't be updated or deleted through the API (rules in the migration).
+// where and with which account email; the client sends the version, the signer and the customer's details (SCC
+// Annex I.A). Rows can't be updated or deleted through the API (rules in the migration).
 func registerDPAHooks(app core.App) {
 	app.OnRecordCreateRequest("dpa_acceptances").Bind(&hook.Handler[*core.RecordRequestEvent]{
 		Func: func(e *core.RecordRequestEvent) error {
@@ -36,12 +36,22 @@ func prepareDPAAcceptance(r *core.Record, auth *core.Record, ip, userAgent strin
 	if r.GetString("version") != dpaVersion {
 		return apis.NewBadRequestError("This version of the Data Processing Agreement is out of date. Reload the page and try again.", nil)
 	}
-	name := strings.TrimSpace(r.GetString("name"))
-	if name == "" {
-		return apis.NewBadRequestError("Enter your full name.", nil)
+	for _, f := range []struct{ field, msg string }{
+		{"name", "Enter your full name."},
+		{"legal_name", "Enter the legal name of the customer (your company, or your own name)."},
+		{"address", "Enter the customer's address."},
+		{"country", "Enter the customer's country."},
+	} {
+		v := strings.TrimSpace(r.GetString(f.field))
+		if v == "" {
+			return apis.NewBadRequestError(f.msg, nil)
+		}
+		r.Set(f.field, v)
 	}
-	r.Set("name", name)
-	r.Set("company", strings.TrimSpace(r.GetString("company")))
+	r.Set("title", strings.TrimSpace(r.GetString("title")))
+	if role := r.GetString("role"); role != "controller" && role != "processor" {
+		return apis.NewBadRequestError("Choose whether you are the controller or a processor.", nil)
+	}
 	r.Set("user", auth.Id)
 	r.Set("email", auth.Email())
 	r.Set("ip", ip)

@@ -6,11 +6,17 @@
 export const DPA_VERSION = '1'
 export const DPA_COLLECTION = 'dpa_acceptances'
 
+export type DpaRole = 'controller' | 'processor'
+
 export type DpaAcceptance = {
   id: string
   version: string
   name: string
-  company: string
+  title: string
+  legal_name: string
+  address: string
+  country: string
+  role: DpaRole
   email: string
   created: string
 }
