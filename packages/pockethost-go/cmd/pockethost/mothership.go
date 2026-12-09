@@ -143,6 +143,7 @@ func mothership(args []string) {
 	registerBillingItems(app)      // loyalty bonus, loyalty welcome and Discord notices for Billing items
 	registerBillingCount(app)      // a user's instance count after Billing writes one of their items
 	registerLSHubMoves(app)        // Stripe subscriptions Lemon Squeezy's Migration Hub made: their user and SKU
+	registerHackerOffer(app)       // only a qualifying Hacker account may check out with the Hacker coupon
 	registerSSHKeyHooks(app)       // ssh_keys: one ed25519 key, on instances the user owns
 	registerDPAHooks(app)          // dpa_acceptances: click-to-accept of the Data Processing Agreement
 	live := registerLiveStats(app) // the `live` add-on's counts and realtime topics
@@ -168,19 +169,20 @@ func mothership(args []string) {
 			if _, err := refreshPublicStats(e.App); err != nil {
 				e.App.Logger().Error("mothership: public stats", "error", err)
 			}
-			registerMirror(e)           // GET /api/mirror, the edges' dump, in Go
-			registerEdgeRoutes(e)       // heartbeat, the edges' instance reports, stale edges, runtime reset
-			registerPublicRoutes(e)     // /stats.json, /api/unsubscribe, /api/user/trusted-ips
-			registerMailRoutes(e)       // POST /api/mail
-			registerSignupRoutes(e)     // GET/POST /api/signup
-			registerDownloadRoutes(e)   // signed archive and backup links under /_ph/
-			registerCloudflareRoutes(e) // custom hostname register, sweep, daily sweep cron
-			registerInstanceRoutes(e)   // the dashboard's instance create, update, duplicate, delete
-			guardInstanceValues(e)      // tokens limited to some instances see only those in the records API
-			registerLSMoveRoutes(e)     // GET/POST /api/billing/ls-move: a Lemon Squeezy PayPal subscription to Stripe
-			live.serve(e)               // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
-			scheduleUsage(e.App)        // owners' disk use from the edges' instance_stats
-			schedulePolicy(e.App)       // a dry run of the over-limit policy, logged hourly
+			registerMirror(e)            // GET /api/mirror, the edges' dump, in Go
+			registerEdgeRoutes(e)        // heartbeat, the edges' instance reports, stale edges, runtime reset
+			registerPublicRoutes(e)      // /stats.json, /api/unsubscribe, /api/user/trusted-ips
+			registerMailRoutes(e)        // POST /api/mail
+			registerSignupRoutes(e)      // GET/POST /api/signup
+			registerDownloadRoutes(e)    // signed archive and backup links under /_ph/
+			registerCloudflareRoutes(e)  // custom hostname register, sweep, daily sweep cron
+			registerInstanceRoutes(e)    // the dashboard's instance create, update, duplicate, delete
+			guardInstanceValues(e)       // tokens limited to some instances see only those in the records API
+			registerLSMoveRoutes(e)      // GET/POST /api/billing/ls-move: a Lemon Squeezy PayPal subscription to Stripe
+			registerHackerOfferRoutes(e) // GET/POST /api/billing/hacker-offer: the $99 lifetime thank-you offer
+			live.serve(e)                // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
+			scheduleUsage(e.App)         // owners' disk use from the edges' instance_stats
+			schedulePolicy(e.App)        // a dry run of the over-limit policy, logged hourly
 			return e.Next()
 		},
 		Priority: 999,

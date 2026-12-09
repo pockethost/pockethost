@@ -2,6 +2,7 @@
   import UserLoggedIn from '$components/guards/UserLoggedIn.svelte'
   import UserLoggedOut from '$components/guards/UserLoggedOut.svelte'
   import RegionMoveCallout from '$components/RegionMoveCallout.svelte'
+  import HackerOfferCallout from '$components/HackerOfferCallout.svelte'
   import MoveBillingCallout from '$components/MoveBillingCallout.svelte'
   import AccountSuspendedCallout from '$components/AccountSuspendedCallout.svelte'
   import { globalInstancesStore, userStore } from '$util/stores'
@@ -25,6 +26,7 @@
       </wa-callout>
     {/if}
     <MoveBillingCallout />
+    <HackerOfferCallout />
     <RegionMoveCallout />
     <slot />
   </UserLoggedIn>

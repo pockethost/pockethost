@@ -146,3 +146,24 @@ export const startMoveBilling = async (item: string) => {
   })
   window.location.href = url
 }
+
+/** Whether the signed-in account can take the Hacker thank-you offer (the mothership's GET /api/billing/hacker-offer). */
+export type HackerOffer = { eligible: boolean; endsAt: string; reason?: string }
+
+/**
+ * The Hacker thank-you offer: PocketHost retires the free Hacker plan on February 6, 2027, and until the end of February 6, 2027
+ * an account still on it can buy one lifetime instance for $99 (6 instances with the loyalty bonus). The mothership
+ * decides who qualifies; the dashboard only asks.
+ */
+export const hackerOffer = async (): Promise<HackerOffer> =>
+  client().client.send<HackerOffer>(`/api/billing/hacker-offer`, { method: 'GET' })
+
+/** Start the offer's Stripe checkout. The mothership adds the discount and refuses an account that doesn't qualify. */
+export const startHackerOffer = async () => {
+  const origin = window.location.origin
+  const { url } = await post<{ url: string }>(`/api/billing/hacker-offer`, {
+    successUrl: `${origin}${AFTER_CHECKOUT_PATH}`,
+    cancelUrl: `${origin}/dashboard`,
+  })
+  window.location.href = url
+}
