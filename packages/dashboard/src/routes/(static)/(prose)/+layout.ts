@@ -14,6 +14,14 @@ const pages: Record<string, { title: string; description: string }> = {
     title: 'Privacy Policy',
     description: 'PocketHost privacy policy.',
   },
+  dpa: {
+    title: 'Data Processing Agreement',
+    description: 'The PocketHost Data Processing Agreement (GDPR), with the EU Standard Contractual Clauses.',
+  },
+  'sub-processors': {
+    title: 'Sub-processors',
+    description: 'The companies PocketHost uses to run your instances, and where.',
+  },
   terms: {
     title: 'Terms of Service',
     description: 'PocketHost terms of service.',

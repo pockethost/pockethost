@@ -8,6 +8,7 @@
   $: isKeysActive = pathname.startsWith('/account/keys')
   $: isTokensActive = pathname.startsWith('/account/tokens')
   $: isTrustedIpsActive = pathname.startsWith('/account/trusted-ips')
+  $: isDpaActive = pathname.startsWith('/account/dpa')
 
   $: sections = [
     {
@@ -21,6 +22,7 @@
           icon: 'shield-halved',
           isActive: isTrustedIpsActive,
         },
+        { href: '/account/dpa', label: 'Data Processing', icon: 'file-signature', isActive: isDpaActive },
       ],
     },
   ] satisfies FeatureTabNavSection[]

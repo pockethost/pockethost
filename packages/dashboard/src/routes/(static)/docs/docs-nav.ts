@@ -78,6 +78,7 @@ export const docsNav: DocNavSection[] = [
     title: 'Reference',
     items: [
       { slug: 'pricing-ethos', title: 'Pricing Ethos' },
+      { slug: 'dpa', title: 'GDPR and the DPA' },
       { slug: 'faq', title: 'FAQ' },
       { slug: 'custom-binaries', title: 'Custom Binaries' },
     ],

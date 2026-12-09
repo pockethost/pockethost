@@ -1,0 +1,37 @@
+<div class="prose">
+
+# Sub-processors
+
+**Last updated: December 8, 2026**
+
+PocketHost uses the companies below to run your instances. They may process data stored in your instances on our
+behalf. Each one is bound by written data protection terms with PocketHost, and PocketHost stays responsible for them
+under our [Data Processing Agreement](/dpa).
+
+| Company | What it does for PocketHost | Where |
+|---|---|---|
+| The Constant Company, LLC (Vultr) | Servers for the Los Angeles, Amsterdam, Singapore, Sydney and Melbourne regions, and our control server | The region you choose, and the United States for our control server |
+| DigitalOcean, LLC | Servers for the San Francisco region | United States |
+| Cloudflare, Inc. | DNS, TLS, network protection and routing of requests to your app | Global network |
+| IDrive Inc. (IDrive e2) | Storage for older backups and archives of inactive instances | United States |
+| Google LLC (Google Workspace) | Support email | United States |
+| Anthropic, PBC | AI assistance with support and operations | United States |
+
+## Where your data lives
+
+Your instance's database, uploaded files and backups are stored in the region where your instance runs. These are
+kept in the United States wherever your instance runs: your account and instance settings (including environment
+variables) on our control server, and older backups and archives in cold storage.
+
+## Payments
+
+Stripe and Lemon Squeezy sell PocketHost plans as merchants of record. They handle your payment details under their own
+privacy policies and are not sub-processors of your instance data.
+
+## Changes
+
+We update this page and email every account that accepted our Data Processing Agreement at least 30 days before a new
+sub-processor starts handling instance data. To object, write to ben@pockethost.io. If we can't resolve it, you can end
+the affected subscription and we'll refund the prepaid fees for the remaining period.
+
+</div>

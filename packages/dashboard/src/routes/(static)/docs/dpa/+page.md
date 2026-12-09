@@ -1,0 +1,30 @@
+---
+title: GDPR and the DPA
+description: Accept PocketHost's Data Processing Agreement and see where your instance data is stored
+---
+
+# GDPR and the DPA
+
+If your app stores personal data of people in the EU, the UK or Switzerland, data protection law asks you to have a Data Processing Agreement (DPA) with the company that hosts that data. PocketHost offers one to every account.
+
+## Accept the DPA
+
+1. Read the [Data Processing Agreement](/dpa) and the list of [sub-processors](/sub-processors).
+2. Open [Settings → Data Processing](/account/dpa).
+3. Enter your full name, and your company if you accept on its behalf.
+4. Tick the box and click **Accept**.
+
+The page then shows which version you accepted, when, and by whom. Clicking **Accept** is a binding electronic signature, so there is nothing to print or mail. To keep a copy, print or save the [Data Processing Agreement](/dpa) page.
+
+When the DPA changes in a way that needs your agreement, the Data Processing page asks you to accept the new version.
+
+## Where your data is stored
+
+Your instance's database, uploaded files and backups are stored in the region where your instance runs. To keep that data in the EU, your instance needs to run in an EU region. [Contact support](/support) to ask about moving it.
+
+These are kept in the United States wherever your instance runs:
+
+- Your account and instance settings, including environment variables ([Secrets](/docs/secrets)).
+- Older backups moved to cold storage, and archives of inactive instances.
+
+The [sub-processors](/sub-processors) page lists every company that may handle your instance data and where.
