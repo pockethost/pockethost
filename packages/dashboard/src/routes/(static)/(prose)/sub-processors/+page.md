@@ -32,7 +32,7 @@ privacy policies and are not sub-processors of your instance data.
 
 We update this page and email every account that accepted our Data Processing Agreement at least 30 days before a new
 sub-processor starts handling instance data. In an emergency the notice may be shorter, but it always comes before
-the new company handles instance data. To object, write to ben@pockethost.io. If we can't resolve it, you can end
+the new company handles instance data. To object, write to ben@pockethost.io within 30 days of the notice. If we can't resolve it, you can end
 the affected subscription and we'll refund the prepaid fees for the remaining period.
 
 </div>

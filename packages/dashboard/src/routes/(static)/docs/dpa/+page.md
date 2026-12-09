@@ -18,7 +18,7 @@ The DPA is available on paid plans.
 
 The page then shows which version was accepted, when, and by whom. Clicking **Accept** is a binding electronic signature, so there is nothing to print or mail. To keep a copy, print or save the [Data Processing Agreement](/dpa) page.
 
-When the DPA changes, the Data Processing page asks you to accept the new version.
+When the DPA changes, the Data Processing page asks you to accept the new version. Updates that don't lower your protection apply after 30 days' email notice, whether or not you accept again.
 
 ## Where your data is stored
 
