@@ -5,7 +5,7 @@
 **Version 1 · Last updated: December 8, 2026**
 
 This Data Processing Agreement ("**DPA**") is between **Allfree Group LLC**, doing business as PocketHost, PO Box
-871, Reno, Nevada, USA ("**PocketHost**", "**we**"), and the customer on a paid PocketHost plan that accepts it
+871, Reno, Nevada, USA ("**PocketHost**", "**we**"), and the customer that accepts it while on a paid PocketHost plan
 ("**Customer**", "**you**"). It forms part of the PocketHost [Terms of Service](/terms) (the "**Terms**"). You accept it by
 clicking "Accept" in the PocketHost
 dashboard ([Settings → Data Processing](/account/dpa)) or by signing a copy, on paper or electronically. Any of these is a binding signature of this DPA and of the
@@ -67,10 +67,10 @@ published at [pockethost.io/sub-processors](/sub-processors).
 5.2 PocketHost will tell you about a new sub-processor at least **30 days** before it starts processing Customer
 Data, by email to your account address and by updating the published list. If PocketHost must replace a
 sub-processor urgently to keep the service running or secure, the notice may be shorter than 30 days, but PocketHost
-will always tell you before the new sub-processor processes Customer Data. You may then object under section 5.3 and
-end the affected subscription straight away.
+will always tell you before the new sub-processor processes Customer Data. In that case you may object under section 5.3
+within 30 days after the notice, and may end the affected subscription straight away with the refund in section 5.3.
 
-5.3 You may object on reasonable data protection grounds within those 30 days by writing to ben@pockethost.io. We will
+5.3 You may object on reasonable data protection grounds within 30 days after the notice by writing to ben@pockethost.io. We will
 try to find a solution together. If we can't, you may end the affected subscription, and PocketHost will refund the
 prepaid fees for the remaining period.
 
@@ -101,9 +101,9 @@ in the United States and is not certified under the EU-US Data Privacy Framework
 - Annexes I, II and III of the SCCs are filled in by Annexes I, II and III of this DPA.
 
 6.2 **UK.** For transfers subject to the UK GDPR, the International Data Transfer Addendum to the EU SCCs issued by the
-UK Information Commissioner (version B1.0) applies. Table 1: the parties and contacts in Annex I, with the date of
+UK Information Commissioner (version B1.0) applies, including its Part 2 Mandatory Clauses. Table 1: the parties and contacts in Annex I, with the date of
 acceptance as the start date. Table 2: the SCCs as selected in section 6.1. Table 3: Annexes I to III of this DPA.
-Table 4: either party may end the Addendum as set out in its Section 19.
+Table 4: the Importer and the Exporter may each end the Addendum as set out in its Section 19.
 
 6.3 **Switzerland.** For transfers subject to the FADP, the SCCs apply with these changes. The Swiss Federal Data
 Protection and Information Commissioner is the competent authority for those transfers. References to the GDPR
@@ -161,7 +161,9 @@ it learns more and will take reasonable steps to contain the breach.
 
 10.1 You can export your Customer Data at any time with the PocketHost CLI or with PocketBase backups.
 
-10.2 The service ends for an instance when you delete it, or when your account is deleted or closed. At the end of
+10.2 The service ends for an instance when you delete it, or when your account is deleted or closed. It also ends
+for an instance that PocketHost deletes under the Terms, including an archived inactive instance at the end of its
+archive period. At the end of
 the service, or earlier at your choice, PocketHost deletes Customer Data, after you have had the
 chance to export it under section 10.1. Live data is deleted within 30 days of the instance or account being deleted.
 Copies in backups, snapshots and cold storage are deleted as they expire, within **180 days**, or within 30 days of
@@ -186,8 +188,8 @@ access to other customers' data.
 
 12.1 To the fullest extent the law and the SCCs allow, each party's total liability to the other arising out of or
 related to this DPA, the SCCs and the UK Addendum, whether in contract, tort (including negligence), under an indemnity
-or right of recourse, or otherwise, is subject to the limitations and exclusions of liability in the Terms. Those
-limits apply once to all claims under the Terms, this DPA, the SCCs and the UK Addendum taken together, not separately
+or right of recourse, or otherwise, is subject to the limitations and exclusions of liability in the Terms, as they
+apply to that party. Those limits apply once to all claims under the Terms, this DPA, the SCCs and the UK Addendum taken together, not separately
 to each.
 
 12.2 Nothing in this DPA limits the rights data subjects have against either party under the SCCs, the UK Addendum or
@@ -201,11 +203,16 @@ in force.
 ## 13. Term, changes and precedence
 
 13.1 This DPA lasts as long as PocketHost processes Customer Data for you, including the deletion period in
-section 10. PocketHost offers this DPA only on paid plans.
+section 10. PocketHost offers this DPA for acceptance only on paid plans. Once accepted, it keeps applying if your
+plan later ends, is cancelled or changes to a free plan, for as long as PocketHost holds your Customer Data. Ending a
+paid plan does not by itself end the service under section 10.2.
 
 13.2 PocketHost may update this DPA to reflect changes in law, in its sub-processors (by the process in section 5), or
 in the service, provided the update does not lower the protection of Customer Data. PocketHost will email you at least 30 days
-before such an update takes effect, and keeps every version available. Other changes need your acceptance. Until you accept, the version you accepted continues to apply.
+before such an update takes effect. It then applies to you whether or not you accept it again in the dashboard. No
+update changes the SCCs or the UK Addendum. Any other change applies to you only once you accept it. Until then, the
+version you last accepted, with any updates made under this section, continues to apply. PocketHost keeps every
+version available.
 
 13.3 If documents conflict, this order applies: the SCCs, then this DPA, then the Terms. The Terms' rights to suspend
 or delete instances for misuse still apply, and deleting under them is processing you instruct by agreeing to the

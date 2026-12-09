@@ -5,7 +5,7 @@ description: Accept PocketHost's Data Processing Agreement and see where your in
 
 # GDPR and the DPA
 
-If your app stores personal data of people in the EU, the UK or Switzerland, data protection law asks you to have a Data Processing Agreement (DPA) with the company that hosts that data. PocketHost offers one to every account.
+If your app stores personal data of people in the EU, the UK or Switzerland, data protection law asks you to have a Data Processing Agreement (DPA) with the company that hosts that data. PocketHost offers one on paid plans.
 
 ## Accept the DPA
 
@@ -18,7 +18,7 @@ The DPA is available on paid plans.
 
 The page then shows which version was accepted, when, and by whom. Clicking **Accept** is a binding electronic signature, so there is nothing to print or mail. To keep a copy, print or save the [Data Processing Agreement](/dpa) page.
 
-When the DPA changes in a way that needs your agreement, the Data Processing page asks you to accept the new version.
+When the DPA changes, the Data Processing page asks you to accept the new version.
 
 ## Where your data is stored
 
