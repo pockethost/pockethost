@@ -2,6 +2,7 @@
   import FeatureTab from '$components/FeatureTab.svelte'
   import { client } from '$src/pocketbase-client'
   import { DPA_COLLECTION, DPA_VERSION, type DpaAcceptance, type DpaRole } from '@pockethost/server/common'
+  import { userStore } from '$util/stores'
   import { onMount } from 'svelte'
 
   let acceptances: DpaAcceptance[] = []
@@ -17,6 +18,10 @@
   let role: DpaRole | '' = ''
   let agreed = false
 
+  // Only paid plans are offered the DPA; the server checks the same (dpaPaidAccount).
+  $: paid =
+    ['premium', 'founder', 'flounder'].includes($userStore?.subscription ?? '') &&
+    ($userStore?.subscription_quantity ?? 0) > 0
   $: current = acceptances.find((a) => a.version === DPA_VERSION)
   $: filled = [legalName, address, country, name].every((v) => v.trim().length > 0) && role !== ''
   $: canAccept = !saving && agreed && filled
@@ -94,6 +99,12 @@
       {current.legal_name} accepted version {current.version} on {formatDate(current.created)}, signed by
       {current.name}{current.title ? `, ${current.title}` : ''} ({current.email}), as {current.role}. Keep a copy by
       printing or saving the <a href="/dpa" class="account-stat-link">Data Processing Agreement</a> page.
+    </wa-callout>
+  {:else if !paid}
+    <wa-callout variant="neutral" class="wa-callout-padded wa-callout-subtle-border max-w-form">
+      <wa-icon slot="icon" name="file-signature"></wa-icon>
+      The Data Processing Agreement is available on paid plans.
+      <a href="/access" class="account-stat-link">Upgrade your plan</a> to accept it.
     </wa-callout>
   {:else}
     <form class="max-w-form space-y-4" onsubmit={accept} novalidate>

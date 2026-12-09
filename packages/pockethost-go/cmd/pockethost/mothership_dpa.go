@@ -33,6 +33,9 @@ func registerDPAHooks(app core.App) {
 
 // prepareDPAAcceptance checks what the client sent and sets the fields only the server may set.
 func prepareDPAAcceptance(r *core.Record, auth *core.Record, ip, userAgent string) error {
+	if !dpaPaidAccount(auth) {
+		return apis.NewBadRequestError("The Data Processing Agreement is for paid plans. Upgrade your plan to accept it.", nil)
+	}
 	if r.GetString("version") != dpaVersion {
 		return apis.NewBadRequestError("This version of the Data Processing Agreement is out of date. Reload the page and try again.", nil)
 	}
@@ -60,4 +63,14 @@ func prepareDPAAcceptance(r *core.Record, auth *core.Record, ip, userAgent strin
 	}
 	r.Set("user_agent", userAgent)
 	return nil
+}
+
+// dpaPaidAccount says whether the account may accept the DPA: only paid plans are offered it (Ben, 2026-12-08). The
+// free Hacker plan ("free") and pre-plan "legacy" accounts are not.
+func dpaPaidAccount(auth *core.Record) bool {
+	switch auth.GetString("subscription") {
+	case "premium", "founder", "flounder":
+		return auth.GetInt("subscription_quantity") > 0
+	}
+	return false
 }

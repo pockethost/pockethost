@@ -17,6 +17,8 @@ func dpaTestRecords() (*core.Record, *core.Record) {
 	auth := core.NewRecord(users)
 	auth.Id = "user00000000001"
 	auth.SetEmail("owner@example.com")
+	auth.Set("subscription", "premium")
+	auth.Set("subscription_quantity", 1)
 	return core.NewRecord(c), auth
 }
 
@@ -97,18 +99,25 @@ func TestDPAAcceptAPI(t *testing.T) {
 	if err := app.Save(c); err != nil {
 		t.Fatal(err)
 	}
-	mk := func(email string) *core.Record {
+	users.Fields.Add(&core.TextField{Name: "subscription"}, &core.NumberField{Name: "subscription_quantity"})
+	if err := app.Save(users); err != nil {
+		t.Fatal(err)
+	}
+	mk := func(email, plan string, qty int) *core.Record {
 		u := core.NewRecord(users)
 		u.SetEmail(email)
+		u.Set("subscription", plan)
+		u.Set("subscription_quantity", qty)
 		u.SetPassword("password123")
 		if err := app.Save(u); err != nil {
 			t.Fatal(err)
 		}
 		return u
 	}
-	a, b := mk("a@example.com"), mk("b@example.com")
+	a, b, free := mk("a@example.com", "premium", 1), mk("b@example.com", "founder", 2), mk("f@example.com", "free", 0)
 	ja, _ := a.NewAuthToken()
 	jb, _ := b.NewAuthToken()
+	jf, _ := free.NewAuthToken()
 	// one existing row of a's, for the update/delete/list cases
 	row := core.NewRecord(c)
 	row.Set("user", a.Id)
@@ -132,6 +141,9 @@ func TestDPAAcceptAPI(t *testing.T) {
 			NotExpectedContent: []string{"9.9.9.9", "x@y.z"}},
 		{Name: "old version", Method: "POST", URL: base, Headers: map[string]string{"Authorization": ja},
 			Body: body(`{"version":"0","name":"Ada","legal_name":"AE","address":"x","country":"UK","role":"controller"}`), ExpectedStatus: 400, ExpectedContent: []string{"out of date"}},
+		{Name: "free plan", Method: "POST", URL: base, Headers: map[string]string{"Authorization": jf},
+			Body:           body(`{"version":"` + dpaVersion + `","name":"Ada","legal_name":"AE","address":"x","country":"UK","role":"controller"}`),
+			ExpectedStatus: 400, ExpectedContent: []string{"paid plans"}},
 		{Name: "signed out", Method: "POST", URL: base, Body: body(`{"version":"` + dpaVersion + `","name":"Ada"}`),
 			ExpectedStatus: 400, ExpectedContent: []string{"Failed to create record"}},
 		{Name: "no update", Method: "PATCH", URL: base + "/" + row.Id, Headers: map[string]string{"Authorization": ja},
@@ -144,5 +156,21 @@ func TestDPAAcceptAPI(t *testing.T) {
 		s.TestAppFactory = factory
 		s.DisableTestAppCleanup = true
 		s.Test(t)
+	}
+}
+
+func TestDPAPaidAccount(t *testing.T) {
+	for plan, want := range map[string]map[int]bool{
+		"premium": {0: false, 1: true}, "founder": {1: true}, "flounder": {3: true},
+		"free": {0: false, 1: false}, "legacy": {1: false}, "": {1: false},
+	} {
+		for qty, ok := range want {
+			_, auth := dpaTestRecords()
+			auth.Set("subscription", plan)
+			auth.Set("subscription_quantity", qty)
+			if got := dpaPaidAccount(auth); got != ok {
+				t.Errorf("%q x%d: got %v, want %v", plan, qty, got, ok)
+			}
+		}
 	}
 }

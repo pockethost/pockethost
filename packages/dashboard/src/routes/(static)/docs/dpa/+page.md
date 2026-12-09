@@ -9,6 +9,8 @@ If your app stores personal data of people in the EU, the UK or Switzerland, dat
 
 ## Accept the DPA
 
+The DPA is available on paid plans.
+
 1. Read the [Data Processing Agreement](/dpa) and the list of [sub-processors](/sub-processors).
 2. Open [Settings → Data Processing](/account/dpa).
 3. Enter the customer's legal name (your company, or your own name), address and country, whether you are the controller or a processor for the data in your instances, and your name and title.

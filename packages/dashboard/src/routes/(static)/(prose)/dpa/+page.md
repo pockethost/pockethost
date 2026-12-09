@@ -5,8 +5,9 @@
 **Version 1 · Last updated: December 8, 2026**
 
 This Data Processing Agreement ("**DPA**") is between **Allfree Group LLC**, doing business as PocketHost, PO Box
-871, Reno, Nevada, USA ("**PocketHost**", "**we**"), and the customer that accepts it ("**Customer**", "**you**"). It
-forms part of the PocketHost [Terms of Service](/terms) (the "**Terms**"). You accept it by clicking "Accept" in the PocketHost
+871, Reno, Nevada, USA ("**PocketHost**", "**we**"), and the customer on a paid PocketHost plan that accepts it
+("**Customer**", "**you**"). It forms part of the PocketHost [Terms of Service](/terms) (the "**Terms**"). You accept it by
+clicking "Accept" in the PocketHost
 dashboard ([Settings → Data Processing](/account/dpa)) or by signing a copy, on paper or electronically. Any of these is a binding signature of this DPA and of the
 Standard Contractual Clauses and UK Addendum it incorporates, and the DPA applies from that moment.
 
@@ -199,8 +200,8 @@ in force.
 
 ## 13. Term, changes and precedence
 
-13.1 This DPA lasts as long as PocketHost processes Customer Data for you, including the deletion period in section
-10.
+13.1 This DPA lasts as long as PocketHost processes Customer Data for you, including the deletion period in
+section 10. PocketHost offers this DPA only on paid plans.
 
 13.2 PocketHost may update this DPA to reflect changes in law, in its sub-processors (by the process in section 5), or
 in the service, provided the update does not lower the protection of Customer Data. PocketHost will email you at least 30 days
