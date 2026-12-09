@@ -10,7 +10,7 @@ By accessing or using our services, you agree to be bound by these Terms. If you
 
 ## 1. Introduction
 
-- **Company Name**: PocketHost
+- **Company Name**: Allfree Group LLC, doing business as PocketHost ("PocketHost", "we", "us")
 - **Address**: PO Box 871, Reno, NV 89501, USA
 - **Contact Information**: [ben@pockethost.io](mailto:ben@pockethost.io)
 
