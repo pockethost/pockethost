@@ -85,7 +85,7 @@
   <form class="wa-card-body" onsubmit={handleSubmit}>
     <CardHeader>Choose a name for your PocketBase instance.</CardHeader>
 
-    <div class="flex rename-instance-form-container-query gap-2">
+    <div class="flex gap-2">
       <div class="min-w-0 flex-1">
         <wa-input
           type="text"
@@ -141,15 +141,3 @@
     </div>
   </form>
 </Card>
-
-<style>
-  .rename-instance-form-container-query {
-    flex-direction: column;
-  }
-
-  @container (min-width: 400px) {
-    .rename-instance-form-container-query {
-      flex-direction: row;
-    }
-  }
-</style>
