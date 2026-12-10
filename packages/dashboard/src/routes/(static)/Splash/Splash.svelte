@@ -8,6 +8,8 @@
   import { tweened } from 'svelte/motion'
   import { cubicOut } from 'svelte/easing'
   import PricingPlans from '$src/components/PricingPlans.svelte'
+  import { PUBLIC_REGIONS } from '$util/regionGroups'
+  import HomeRegions from './HomeRegions.svelte'
   import { toc as blogToc } from '../blog/toc'
 
   const docs = [
@@ -58,6 +60,11 @@
       title: 'Custom Domain',
       description:
         'Point your own domain at your PocketHost instance. SSL provisioning and verification are handled automatically.',
+    },
+    {
+      icon: 'earth-americas',
+      title: 'Global Regions',
+      description: `Run each instance in one of ${PUBLIC_REGIONS.length} regions across North America, South America, Europe, Africa, Asia and Oceania, close to the people using your app.`,
     },
     {
       icon: 'download',
@@ -133,7 +140,7 @@
       </h1>
 
       <p class="text-xl w-2/3 md:w-1/2 text-center font-light mb-10 mt-4 text-white/60 fade-up animation-delay-250">
-        No server configs. No downtime. Just build.
+        No server configs. No downtime. {PUBLIC_REGIONS.length} regions.
       </p>
 
       <AuthStateGuard>
@@ -158,6 +165,7 @@
         </UserLoggedOut>
       </AuthStateGuard>
       <nav class="home-jump" aria-label="On this page">
+        <a href="#regions">Regions</a>
         <a href="#pricing">Pricing</a>
         <a href="#docs">Docs</a>
         <a href="#blog">Blog</a>
@@ -168,7 +176,7 @@
   <section class="lg:px-8">
     <div class="max-w-6xl mx-auto">
       <div class="bg-[#111111]/50 border border-white/20 rounded-2xl p-12 backdrop-blur-xl fade-in text-white">
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-8 text-center">
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-8 text-center">
           <div>
             <div class="text-3xl md:text-4xl font-light mb-2 text-white">30s</div>
             <div class="text-white/60 text-sm font-light">Setup Time</div>
@@ -186,6 +194,10 @@
             <div class="text-white/60 text-sm font-light">Instances</div>
           </div>
           <div>
+            <div class="text-3xl md:text-4xl font-light mb-2 text-white">{PUBLIC_REGIONS.length}</div>
+            <div class="text-white/60 text-sm font-light">Regions</div>
+          </div>
+          <div>
             <div class="text-3xl md:text-4xl font-light mb-2 flex items-center justify-center gap-2 text-white">
               {formatter.format(Number($stars.toFixed(0)))}
               <wa-icon name="star" class="w-5 h-5 text-yellow-400"></wa-icon>
@@ -195,6 +207,18 @@
         </div>
       </div>
     </div>
+  </section>
+
+  <section id="regions" class="home-section">
+    <div class="home-head">
+      <p class="home-eyebrow">Regions</p>
+      <h2 class="home-title">{PUBLIC_REGIONS.length} regions, close to your users</h2>
+      <p class="home-lead">
+        Pick a region when you create an instance. Your browser is pinging every one of them right now.
+      </p>
+    </div>
+    <HomeRegions />
+    <p class="home-more"><a href="/docs/regions">How regions work</a></p>
   </section>
 
   <section id="pricing" class="home-section">

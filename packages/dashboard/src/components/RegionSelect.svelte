@@ -1,6 +1,7 @@
 <script lang="ts">
   import { flagOf, groupRegions, initialRegion, regionLabel, type Region } from '$util/regionGroups'
-  import { createLatencyWindow, pingRegion, stickyFastest } from '$util/regionPing'
+  import { monitorRegions } from '$util/regionMonitor'
+  import { stickyFastest } from '$util/regionPing'
   import { selectableRegions } from '$util/regions'
   import RegionMap from './RegionMap.svelte'
   import { onDestroy } from 'svelte'
@@ -37,41 +38,25 @@
     monitor(list)
   })
 
-  /** A few regions at a time, so pings don't queue behind each other and skew the numbers. */
-  const CONCURRENCY = 4
-  /** Each region is pinged about this often. */
-  const ROUND_MS = 2000
   /** Rounds before the averages are worth showing: one to open each connection, two to measure. */
   const WARMUP_ROUNDS = 3
 
-  const win = createLatencyWindow(10)
-  let alive = true
-  onDestroy(() => (alive = false))
-  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+  let stop: (() => void) | undefined
+  onDestroy(() => stop?.())
 
-  const monitor = async (list: Region[]) => {
-    for (let round = 1; alive; round++) {
-      if (document.hidden) {
-        await sleep(500)
-        round--
-        continue
+  const monitor = (list: Region[]) => {
+    stop = monitorRegions(
+      list.map((r) => r.id),
+      {
+        onPing: (id, ms) => (latency[id] = ms),
+        onRound: (round) => {
+          if (round < WARMUP_ROUNDS) return
+          sweeping = false
+          fastest = stickyFastest(latency, fastest)
+          if (!picked && fastest) value = fastest
+        },
       }
-      const start = performance.now()
-      const queue = [...list]
-      await Promise.all(
-        Array.from({ length: CONCURRENCY }, async () => {
-          for (let r = queue.shift(); r && alive; r = queue.shift()) {
-            latency[r.id] = win.add(r.id, await pingRegion(r.id))
-          }
-        })
-      )
-      if (round >= WARMUP_ROUNDS) {
-        sweeping = false
-        fastest = stickyFastest(latency, fastest)
-        if (!picked && fastest) value = fastest
-      }
-      await sleep(Math.max(0, ROUND_MS - (performance.now() - start)))
-    }
+    )
   }
 
   const choose = (id: string) => {

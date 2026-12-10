@@ -16,6 +16,7 @@ export const docsNav: DocNavSection[] = [
     title: 'Your instance',
     items: [
       { slug: 'create', title: 'Create' },
+      { slug: 'regions', title: 'Regions' },
       { slug: 'accessing', title: 'Connect' },
       { slug: 'power', title: 'Power' },
       { slug: 'rename-instance', title: 'Rename' },

@@ -79,3 +79,40 @@ export const REGION_COORDS: Record<string, [number, number]> = {
   syd: [-33.87, 151.21],
   mel: [-37.81, 144.96],
 }
+
+/**
+ * Every region new instances can go to, for pages that can't read `edge_regions` (it needs a signed-in user), such as
+ * the homepage. Matches the mothership's `regions` collection as of Dec 10, 2026; update it when a region opens.
+ */
+export const PUBLIC_REGIONS: Region[] = [
+  ['atl', 'Atlanta', 'US'],
+  ['ord', 'Chicago', 'US'],
+  ['dfw', 'Dallas', 'US'],
+  ['hnl', 'Honolulu', 'US'],
+  ['lax', 'Los Angeles', 'US'],
+  ['mex', 'Mexico City', 'MX'],
+  ['mia', 'Miami', 'US'],
+  ['ewr', 'New Jersey', 'US'],
+  ['sfo', 'San Francisco', 'US'],
+  ['sea', 'Seattle', 'US'],
+  ['sjc', 'Silicon Valley', 'US'],
+  ['scl', 'Santiago', 'CL'],
+  ['sao', 'São Paulo', 'BR'],
+  ['ams', 'Amsterdam', 'NL'],
+  ['fra', 'Frankfurt', 'DE'],
+  ['lhr', 'London', 'GB'],
+  ['mad', 'Madrid', 'ES'],
+  ['man', 'Manchester', 'GB'],
+  ['cdg', 'Paris', 'FR'],
+  ['sto', 'Stockholm', 'SE'],
+  ['jnb', 'Johannesburg', 'ZA'],
+  ['blr', 'Bangalore', 'IN'],
+  ['del', 'Delhi NCR', 'IN'],
+  ['bom', 'Mumbai', 'IN'],
+  ['itm', 'Osaka', 'JP'],
+  ['icn', 'Seoul', 'KR'],
+  ['sgp', 'Singapore', 'SG'],
+  ['nrt', 'Tokyo', 'JP'],
+  ['mel', 'Melbourne', 'AU'],
+  ['syd', 'Sydney', 'AU'],
+].map(([id, name, country]) => ({ id: id!, name: name!, country: country! }))

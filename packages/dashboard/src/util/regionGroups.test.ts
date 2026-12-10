@@ -35,3 +35,10 @@ describe('region grouping', () => {
     expect(flagOf('')).toBe('🌐')
   })
 })
+
+describe('public regions', () => {
+  it('has a map position for every public region', async () => {
+    const { PUBLIC_REGIONS, REGION_COORDS } = await import('./regionGroups')
+    expect(PUBLIC_REGIONS.filter((r) => !REGION_COORDS[r.id])).toEqual([])
+  })
+})
