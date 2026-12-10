@@ -11,7 +11,7 @@ By accessing or using our services, you agree to be bound by these Terms. If you
 ## 1. Introduction
 
 - **Company Name**: Allfree Group LLC, doing business as PocketHost ("PocketHost", "we", "us")
-- **Address**: PO Box 871, Reno, NV 89501, USA
+- **Address**: 255 North Sierra, Reno, NV 89501, USA
 - **Contact Information**: [ben@pockethost.io](mailto:ben@pockethost.io)
 
 ## 2. Eligibility
@@ -148,7 +148,7 @@ You may not assign or transfer your rights or obligations under these Terms with
 If you have any questions or concerns about these Terms, please contact us at:
 
 - **Email**: [ben@pockethost.io](mailto:ben@pockethost.io)
-- **Address**: PocketHost, PO Box 871, Reno, NV 89501, USA
+- **Address**: PocketHost, 255 North Sierra, Reno, NV 89501, USA
 
 ---
 

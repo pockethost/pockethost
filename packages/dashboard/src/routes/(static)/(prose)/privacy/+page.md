@@ -8,7 +8,7 @@ At PocketHost, we are committed to protecting your privacy and ensuring the secu
 
 ## 1. Introduction
 
-PocketHost provides hosting services for PocketBase applications. PocketHost is run by **Allfree Group LLC**, doing business as PocketHost, PO Box 871, Reno, Nevada, USA. By using our services, you agree to the collection and use of information in accordance with this policy.
+PocketHost provides hosting services for PocketBase applications. PocketHost is run by **Allfree Group LLC**, doing business as PocketHost, 255 North Sierra, Reno, Nevada 89501, USA. By using our services, you agree to the collection and use of information in accordance with this policy.
 
 This policy covers data about you as a PocketHost customer ("account data"), such as your email address, your login, the list of your instances, your plan and your support messages. PocketHost decides how account data is used and is responsible for it.
 
@@ -163,7 +163,7 @@ If you have any questions or concerns about this Privacy Policy, please contact 
 
 - **Email**: ben@pockethost.io
 - **Company**: Allfree Group LLC, doing business as PocketHost
-- **Address**: PO Box 871, Reno NV 89501.
+- **Address**: 255 North Sierra, Reno, NV 89501.
 
 PocketHost has not appointed a data protection officer, or a representative in the EU or the UK.
 

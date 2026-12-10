@@ -4,8 +4,8 @@
 
 **Version 1 · Last updated: December 8, 2026**
 
-This Data Processing Agreement ("**DPA**") is between **Allfree Group LLC**, doing business as PocketHost, PO Box
-871, Reno, Nevada, USA ("**PocketHost**", "**we**"), and the customer that accepts it while on a paid PocketHost plan
+This Data Processing Agreement ("**DPA**") is between **Allfree Group LLC**, doing business as PocketHost, 255 North
+Sierra, Reno, Nevada 89501, USA ("**PocketHost**", "**we**"), and the customer that accepts it while on a paid PocketHost plan
 ("**Customer**", "**you**"). It forms part of the PocketHost [Terms of Service](/terms) (the "**Terms**"). You accept it by
 clicking "Accept" in the PocketHost
 dashboard ([Settings → Data Processing](/account/dpa)) or by signing a copy, on paper or electronically. Any of these is a binding signature of this DPA and of the
@@ -241,7 +241,7 @@ forbids it, challenge requests it believes are unlawful, and disclose only the m
   PocketHost about. Role: controller (Module 2)
   or processor (Module 3), as recorded. Activities: operating its own application on PocketHost. Signed and dated by
   the acceptance recorded in the dashboard.
-- **Data importer:** Allfree Group LLC, doing business as PocketHost, PO Box 871, Reno, Nevada, USA. Contact: Ben
+- **Data importer:** Allfree Group LLC, doing business as PocketHost, 255 North Sierra, Reno, Nevada 89501, USA. Contact: Ben
   Allfree, Owner, ben@pockethost.io. Role: processor. Activities: hosting the Customer's PocketBase and PocketOne
   applications. Signed by PocketHost by offering this DPA for acceptance.
 
