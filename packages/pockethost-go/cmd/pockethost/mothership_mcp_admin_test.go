@@ -65,9 +65,23 @@ func TestMothershipMCPAdminToolLists(t *testing.T) {
 			t.Errorf("superuser doesn't see %s", want)
 		}
 	}
-	for _, n := range h.tools(h.jwt(h.a)) {
+	a := h.jwt(h.a)
+	for _, n := range h.tools(a) {
 		if strings.HasPrefix(n, "pockethost_admin_") {
 			t.Errorf("user sees %s", n)
+		}
+	}
+	// hidden because certain to fail: each admin tool refuses a user before any request
+	for _, c := range []struct {
+		tool string
+		args map[string]any
+	}{
+		{"pockethost_admin_list_instances", map[string]any{}},
+		{"pockethost_admin_find_user", map[string]any{"user": h.a.Id}},
+		{"pockethost_admin_reset_runtime", map[string]any{}},
+	} {
+		if _, text, failed := h.call(a, c.tool, c.args); !failed || !strings.Contains(text, "only superusers") {
+			t.Errorf("user called %s: %v %s", c.tool, failed, text)
 		}
 	}
 }

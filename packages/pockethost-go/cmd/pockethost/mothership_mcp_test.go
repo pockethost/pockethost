@@ -169,17 +169,75 @@ func TestMothershipMCPToolLists(t *testing.T) {
 			t.Errorf("user doesn't see %s: %v", want, user)
 		}
 	}
-	for _, n := range user {
-		if strings.HasPrefix(n, "pb_") {
-			t.Errorf("stock tool %s listed on the mothership", n)
+	// listed unless certain to be refused: record tools for everyone, superuser-only groups for superusers only
+	for _, want := range []string{"pb_list_records", "pb_get_record", "pb_create_record", "pb_update_record", "pb_delete_record"} {
+		if !has(user, want) {
+			t.Errorf("user doesn't see %s", want)
+		}
+	}
+	for _, hidden := range []string{"pb_run_sql", "pb_list_collections", "pb_get_settings"} {
+		if has(user, hidden) {
+			t.Errorf("user sees superuser-only %s", hidden)
 		}
 	}
 	su := h.tools(h.superuser())
-	if has(su, "pockethost_list_instances") || has(su, "pockethost_get_account") {
-		t.Errorf("superuser sees user tools: %v", su)
+	// the account and instance write routes refuse superusers; records reads don't
+	for _, hidden := range []string{"pockethost_get_account", "pockethost_create_instance", "pockethost_delete_instance",
+		"pockethost_set_power", "pockethost_get_trusted_ips"} {
+		if has(su, hidden) {
+			t.Errorf("superuser sees %s, which refuses superusers", hidden)
+		}
 	}
-	if !has(su, "pockethost_list_versions") {
-		t.Errorf("superuser doesn't see the versions tool: %v", su)
+	for _, want := range []string{"pockethost_list_instances", "pockethost_get_instance", "pockethost_list_versions",
+		"pb_create_record", "pb_update_record", "pb_run_sql", "pb_list_collections"} {
+		if !has(su, want) {
+			t.Errorf("superuser doesn't see %s", want)
+		}
+	}
+}
+
+// A superuser creates and edits records in a superuser-only collection (as _bulkmail_campaigns is) through the pb_*
+// tools, as in the admin UI; a user's same call is refused by the collection's rules.
+func TestMothershipMCPRecordToolsFollowRules(t *testing.T) {
+	h := newMCPHarness(t)
+	camp := core.NewBaseCollection("_test_campaigns") // nil rules: superusers only
+	camp.Fields.Add(&core.TextField{Name: "subject"}, &core.TextField{Name: "status"})
+	must(t, h.app.Save(camp))
+
+	su := h.superuser()
+	sc, text, failed := h.call(su, "pb_create_record", map[string]any{"collection": "_test_campaigns",
+		"data": map[string]any{"subject": "Hacker plan sunset", "status": "draft"}})
+	if failed {
+		t.Fatalf("superuser create: %s", text)
+	}
+	id, _ := sc["id"].(string)
+	if id == "" {
+		t.Fatalf("no id: %v %s", sc, text)
+	}
+	if _, text, failed := h.call(su, "pb_update_record", map[string]any{"collection": "_test_campaigns", "id": id,
+		"data": map[string]any{"subject": "Hacker plan sunset (v2)"}}); failed {
+		t.Fatalf("superuser update: %s", text)
+	}
+	rec, err := h.app.FindRecordById("_test_campaigns", id)
+	must(t, err)
+	if rec.GetString("subject") != "Hacker plan sunset (v2)" {
+		t.Errorf("subject = %q", rec.GetString("subject"))
+	}
+
+	a := h.jwt(h.a)
+	if _, text, failed := h.call(a, "pb_create_record", map[string]any{"collection": "_test_campaigns",
+		"data": map[string]any{"subject": "x"}}); !failed {
+		t.Errorf("user created a superuser-only record: %s", text)
+	}
+	if _, text, failed := h.call(a, "pb_get_record", map[string]any{"collection": "_test_campaigns", "id": id}); !failed {
+		t.Errorf("user read a superuser-only record: %s", text)
+	}
+	// a user reads their own instances through the stock tools, never another user's
+	if _, text, failed := h.call(a, "pb_get_record", map[string]any{"collection": "instances", "id": h.ids[0]}); failed {
+		t.Errorf("user can't read own instance: %s", text)
+	}
+	if _, text, failed := h.call(a, "pb_get_record", map[string]any{"collection": "instances", "id": h.ids[2]}); !failed {
+		t.Errorf("user read another user's instance: %s", text)
 	}
 }
 

@@ -13,10 +13,10 @@ import (
 )
 
 // The superusers' tools (pockethost_admin_*): what Ben does from the admin UI and ops scripts, over the records API
-// and the mothership's superuser routes. Each runs as the signed-in superuser; the routes require one, so Roles is
-// listing only here too. Left out on purpose: POST /api/mail (platform email goes through Ben's approval), the edges'
-// own calls, billing writes, deleting users, moving an instance to another edge (its data lives on the edge), and the
-// versions and disk-use refreshes (their crons keep them current).
+// and the mothership's superuser routes, shaped for agents. Each runs as the signed-in superuser and refuses anyone
+// else (superuserOnly), so Roles hides only calls that would fail. Anything else the admin UI does (deleting users,
+// billing rows, bulk mail campaigns) goes through the stock pb_* tools; POST /api/mail and the edges' own calls have
+// no tool.
 
 var superuserRole = []string{core.CollectionNameSuperusers}
 
@@ -97,7 +97,32 @@ func patchInstance(name, title, desc string, p props, required []string, body fu
 	}
 }
 
+// superuserOnly makes t refuse every caller but a superuser before any request is made: some admin tools read
+// through the records API, where another account's call would quietly get its own rows instead of an error.
+func superuserOnly(t mcp.Endpoint) mcp.Endpoint {
+	next, method, path, name := t.Request, t.Method, t.Path, t.Name
+	t.Roles = superuserRole
+	t.Request = func(c *mcp.Call) (*mcp.Request, error) {
+		if a := c.Auth(); a == nil || !a.IsSuperuser() {
+			return nil, fmt.Errorf("only superusers can use %s", name)
+		}
+		if next == nil { // a tool without arguments on a fixed path
+			return &mcp.Request{Method: method, Path: path}, nil
+		}
+		return next(c)
+	}
+	return t
+}
+
 func adminTools() []mcp.Endpoint {
+	list := adminToolList()
+	for i := range list {
+		list[i] = superuserOnly(list[i])
+	}
+	return list
+}
+
+func adminToolList() []mcp.Endpoint {
 	return []mcp.Endpoint{
 		{
 			Name: "pockethost_admin_find_user", Title: "Find a user", Roles: superuserRole,

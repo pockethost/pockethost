@@ -32,6 +32,9 @@ The agent only sees the tools its access allows.
 
 - **Instances:** list them, look one up, create, rename, power on and off, change the PocketBase version, set a [custom domain](/docs/custom-domain), [secrets](/docs/secrets), [webhooks](/docs/webhooks) and [dev mode](/docs/dev-mode), [duplicate](/docs/duplicate-instance) and [delete](/docs/delete).
 - **Account:** your plan, instance count and disk use, SSH keys, API tokens and [trusted IPs](/docs/trusted-ips).
+- **Records:** tools named `pb_*` reach your PocketHost account data through PocketBase's own records API. They have exactly the permissions your account has in the dashboard, nothing more.
+
+The agent lists every tool your access might allow. If a call isn't allowed for your account, PocketHost refuses it and the agent tells you.
 
 The agent never sees your secrets' values, only their names. Deleting an instance needs the instance's subdomain as confirmation, so the agent has to name the instance it means. Always check before you let it delete anything: a deleted instance's data is gone.
 

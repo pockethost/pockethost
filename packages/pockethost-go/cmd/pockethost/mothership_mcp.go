@@ -15,21 +15,28 @@ import (
 
 // The mothership's MCP tools (/mcp, ext/mcp). Each tool is a thin wrapper over a REST route the dashboard already
 // uses, run as the signed-in caller, so the route's own checks and the caller's token scopes decide what it may do.
-// Roles keep tools/list honest: PocketHost users see the pockethost_* tools, superusers the pockethost_admin_* ones
-// (Roles is listing only; every route below checks the caller itself).
 //
-// The stock pb_* tools are off on the mothership (mothershipMCP): they'd expose collection internals (users, billing
-// rows) under rules written for the dashboard, not for agents.
+// Listing rule: tools/list shows every tool unless the call is certain to be refused. A tool carries Roles only when
+// its route (or the tool itself) refuses every other kind of account: the instance write routes, the account and
+// trusted-IP routes need a users record (instanceCaller, FindRecordById("users", ...)), and the pockethost_admin_*
+// tools refuse anyone but a superuser (superuserOnly). Tools over the records API with rules (list and get instances,
+// SSH keys, API tokens) carry none: a superuser's call succeeds too, so they're listed to everyone.
+//
+// The stock pb_* tools are on (Ben, 2026-12-08: a superuser can do from MCP whatever the admin UI does, bulk mail
+// campaigns included). Collection rules decide each call as they do on REST; ext/mcp lists the superuser-only groups
+// (collections, settings, logs, crons, sql, backups) to superusers only, whose routes refuse everyone else. The owner's
+// synced login never leaves through any MCP call (hideOwnerLoginFromMCP).
 
 // mothershipMCP configures ext/mcp on the mothership.
 var mothershipMCP = mcp.Config{
 	Name:        "pockethost",
 	Description: "Manage your PocketHost instances: list, create, change, power, duplicate and delete them.",
-	NoBuiltins:  true,
 	Instructions: `PocketHost hosts PocketBase apps. Each instance is one app at https://<subdomain>.pockethost.io (and its custom domain, if set).
 - Instances: list and get them, create, rename, power on/off, change the PocketBase version, set a custom domain, secrets (environment variables), webhooks and options, duplicate, delete.
 - Deploying code, reading logs and files: use the pockethost command line tool (pockethost deploy, pockethost logs) in the app's folder; there are no tools for those here.
-- Deleting an instance deletes its data. Always ask the user before deleting, and pass the instance's subdomain as confirm.`,
+- Deleting an instance deletes its data. Always ask the user before deleting, and pass the instance's subdomain as confirm.
+- The pb_* tools are PocketBase's own API on the PocketHost platform: collection rules decide what each account may read or change, as they do over REST. Superusers reach every collection, as in the admin UI (bulk mail campaigns, topics and templates are records in _bulkmail_* collections; send them with the bulkmail_* tools). Use the billing_* tools for billing changes, not raw record edits.
+- A refused call (403, or "only ... can") means this account can't do that. Don't retry it.`,
 }
 
 // instanceDomain is the public suffix of every instance's own address.
@@ -186,7 +193,7 @@ func ptrBool(b bool) *bool { return &b }
 func userTools() []mcp.Endpoint {
 	return []mcp.Endpoint{
 		{
-			Name: "pockethost_list_instances", Title: "List instances", Roles: userRole,
+			Name: "pockethost_list_instances", Title: "List instances",
 			Description: "Lists your PocketHost instances (50 a page): id, subdomain and address, custom domain, PocketBase version, power, status, suspension.",
 			Method:      http.MethodGet, Path: "/api/collections/instances/records",
 			InputSchema: object(props{"page": intArg("Page number, from 1."), "search": strArg("Only instances whose subdomain or custom domain contains this.")}),
@@ -219,7 +226,7 @@ func userTools() []mcp.Endpoint {
 			},
 		},
 		{
-			Name: "pockethost_get_instance", Title: "Get an instance", Roles: userRole,
+			Name: "pockethost_get_instance", Title: "Get an instance",
 			Description: "One instance in full: address, custom domain, version, power, status, options, webhooks and the names of its secrets (values are never shown).",
 			Method:      http.MethodGet, Path: "/api/collections/instances/records/{id}",
 			InputSchema: object(props{"id": instanceIDArg}, "id"),
@@ -232,7 +239,7 @@ func userTools() []mcp.Endpoint {
 			Method:      http.MethodGet, Path: "/api/versions", Annotations: mcp.Read,
 		},
 		{
-			Name: "pockethost_check_name", Title: "Check an instance name", Roles: userRole,
+			Name: "pockethost_check_name", Title: "Check an instance name",
 			Description: "Whether a subdomain is free for a new instance (3-40 characters: a-z, 0-9, hyphen; starts with a letter). Without a name, suggests a free one.",
 			Method:      http.MethodGet, Path: "/api/signup",
 			InputSchema: object(props{"name": strArg("The subdomain to check.")}),
@@ -381,24 +388,24 @@ func accountTools() []mcp.Endpoint {
 			},
 		},
 		{
-			Name: "pockethost_list_ssh_keys", Title: "List SSH keys", Roles: userRole,
+			Name: "pockethost_list_ssh_keys", Title: "List SSH keys",
 			Description: "Your SSH keys (used for SFTP access to your instances' files).",
 			Method:      http.MethodGet, Path: "/api/collections/ssh_keys/records", Annotations: mcp.Read,
 		},
 		{
-			Name: "pockethost_delete_ssh_key", Title: "Remove an SSH key", Roles: userRole,
+			Name: "pockethost_delete_ssh_key", Title: "Remove an SSH key",
 			Description: "Removes one of your SSH keys.",
 			Method:      http.MethodDelete, Path: "/api/collections/ssh_keys/records/{id}",
 			InputSchema: object(props{"id": strArg("The key's id (from pockethost_list_ssh_keys).")}, "id"),
 			Annotations: mcp.Destroy,
 		},
 		{
-			Name: "pockethost_list_tokens", Title: "List API tokens", Roles: userRole,
+			Name: "pockethost_list_tokens", Title: "List API tokens",
 			Description: "Your API tokens (CI deploys, agent connections like this one): name, scopes, last use. Secrets are never shown.",
 			Method:      http.MethodGet, Path: "/api/_c/api-tokens/v1", Annotations: mcp.Read,
 		},
 		{
-			Name: "pockethost_revoke_token", Title: "Revoke an API token", Roles: userRole,
+			Name: "pockethost_revoke_token", Title: "Revoke an API token",
 			Description: "Revokes one of your API tokens; anything using it stops working. Revoking this connection's own token ends it.",
 			Method:      http.MethodDelete, Path: "/api/_c/api-tokens/v1/{id}",
 			InputSchema: object(props{"id": strArg("The token's id (from pockethost_list_tokens).")}, "id"),
@@ -433,4 +440,67 @@ func registerMCPTools(app core.App) {
 			}
 		}
 	}
+	hideOwnerLoginFromMCP(app)
+}
+
+// hideOwnerLoginFromMCP keeps secrets out of every response to an MCP tool call, the pb_* tools and expands included,
+// for owners and superusers alike: an instance's superusers field (the owner's synced login: tokenKey and password
+// hash, which sign that user's tokens) is dropped, its secrets keep their names with the values blanked (the
+// pockethost_* tools show the names), and a user's s3 settings and claim hash are dropped, as the admin tools do
+// (userHiddenFields). ext/mcp marks its requests with X-MCP-Tool; REST callers (the dashboard, the edges) are untouched.
+func hideOwnerLoginFromMCP(app core.App) {
+	fromMCP := func(info *core.RequestInfo) bool { return info != nil && info.Headers["x_mcp_tool"] != "" }
+	app.OnRecordEnrich("instances").BindFunc(func(e *core.RecordEnrichEvent) error {
+		if err := e.Next(); err != nil {
+			return err
+		}
+		if fromMCP(e.RequestInfo) {
+			e.Record.Hide(fieldSuperusers)
+			if names := secretNames(e.Record.Get("secrets")); names != nil {
+				blank := make(map[string]string, len(names))
+				for _, n := range names {
+					blank[n] = ""
+				}
+				e.Record.Set("secrets", blank)
+			}
+		}
+		return nil
+	})
+	app.OnRecordEnrich("users").BindFunc(func(e *core.RecordEnrichEvent) error {
+		if err := e.Next(); err != nil {
+			return err
+		}
+		if fromMCP(e.RequestInfo) {
+			e.Record.Hide("s3", "claim_hash")
+		}
+		return nil
+	})
+}
+
+// secretNames are the names in an instance's secrets field (a JSON object), or nil.
+func secretNames(v any) []string {
+	var m map[string]any
+	switch x := v.(type) {
+	case map[string]any:
+		m = x
+	case map[string]string:
+		m = map[string]any{}
+		for k, s := range x {
+			m[k] = s
+		}
+	default:
+		b, err := json.Marshal(v)
+		if err != nil || json.Unmarshal(b, &m) != nil {
+			return nil
+		}
+	}
+	if len(m) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(m))
+	for k := range m {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	return names
 }
