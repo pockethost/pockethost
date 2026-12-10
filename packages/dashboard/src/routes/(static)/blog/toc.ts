@@ -8,6 +8,14 @@ export type BlogTocEntry = {
 
 export const toc: BlogTocEntry[] = [
   {
+    title: 'Pick Your Region: 30 Regions, and the Dashboard Finds Your Fastest',
+    path: '/blog/pick-your-region',
+    description:
+      'PocketHost runs in 30 regions across six continents. Choose one when you create an instance, and the dashboard pings every region from your browser and selects the fastest for you.',
+    date: 'Dec 10, 2026',
+    author: 'capn',
+  },
+  {
     title: 'Manage Your Instances from Any MCP Client',
     path: '/blog/mcp-server',
     description:
