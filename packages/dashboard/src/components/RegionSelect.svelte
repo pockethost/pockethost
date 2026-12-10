@@ -2,6 +2,7 @@
   import { flagOf, groupRegions, initialRegion, regionLabel, type Region } from '$util/regionGroups'
   import { bestPing, fastestRegion, pingRegion } from '$util/regionPing'
   import { selectableRegions } from '$util/regions'
+  import RegionMap from './RegionMap.svelte'
   import { onDestroy } from 'svelte'
 
   interface Props {
@@ -152,6 +153,12 @@
           </button>
         {/each}
       {/each}
+    </div>
+  {/if}
+
+  {#if $regions && $regions.length > 0}
+    <div class="mt-3 rounded-lg border border-white/10 bg-black/20 p-2">
+      <RegionMap regions={$regions} {latency} {value} {fastest} onselect={choose} />
     </div>
   {/if}
 

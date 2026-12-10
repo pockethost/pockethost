@@ -42,3 +42,40 @@ export const distinctRegions = (rows: Region[]): Region[] => [...new Map(rows.ma
 /** The region to preselect: the default when it's offered, else the first offered, else the default. */
 export const initialRegion = (regions: Region[]) =>
   regions.some((r) => r.id === DEFAULT_REGION) ? DEFAULT_REGION : (regions[0]?.id ?? DEFAULT_REGION)
+
+/** Where each region's edges are, [lat, lon], for the map. Regions not listed don't get a marker. */
+export const REGION_COORDS: Record<string, [number, number]> = {
+  sfo: [37.77, -122.42],
+  sjc: [37.34, -121.89],
+  lax: [34.05, -118.24],
+  sea: [47.61, -122.33],
+  hnl: [21.31, -157.86],
+  dfw: [32.78, -96.8],
+  ord: [41.88, -87.63],
+  atl: [33.75, -84.39],
+  mia: [25.76, -80.19],
+  ewr: [40.74, -74.17],
+  yto: [43.65, -79.38],
+  mex: [19.43, -99.13],
+  sao: [-23.55, -46.63],
+  scl: [-33.45, -70.67],
+  lhr: [51.51, -0.13],
+  man: [53.48, -2.24],
+  ams: [52.37, 4.9],
+  cdg: [48.86, 2.35],
+  fra: [50.11, 8.68],
+  mad: [40.42, -3.7],
+  sto: [59.33, 18.07],
+  waw: [52.23, 21.01],
+  tlv: [32.08, 34.78],
+  jnb: [-26.2, 28.05],
+  bom: [19.08, 72.88],
+  del: [28.61, 77.21],
+  blr: [12.97, 77.59],
+  sgp: [1.35, 103.82],
+  icn: [37.57, 126.98],
+  nrt: [35.68, 139.65],
+  itm: [34.69, 135.5],
+  syd: [-33.87, 151.21],
+  mel: [-37.81, 144.96],
+}

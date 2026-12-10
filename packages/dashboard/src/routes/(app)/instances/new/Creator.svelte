@@ -81,7 +81,7 @@
   }
 </script>
 
-<Card>
+<Card width="md:w-full">
   <form class="wa-card-body" onsubmit={handleSubmit}>
     <CardHeader>Choose a name for your PocketBase instance.</CardHeader>
 
