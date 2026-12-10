@@ -1,6 +1,6 @@
 <script lang="ts">
   import { WORLD_DOTS } from '$src/lib/worldDots'
-  import { REGION_COORDS, regionLabel, type Region } from '$util/regionGroups'
+  import { flagOf, REGION_COORDS, regionLabel, type Region } from '$util/regionGroups'
 
   interface Props {
     regions: Region[]
@@ -54,10 +54,14 @@
     if (ms < 200) return 'fill-amber-300'
     return 'fill-red-400'
   }
-  const title = (r: Region) => {
-    const ms = latency[r.id]
-    return `${regionLabel(r)}${ms !== undefined ? `, ${ms} ms` : ''}${r.id === fastest ? ' (fastest)' : ''}`
+  const textTone = (id: string) => {
+    const ms = latency[id]
+    if (ms === undefined) return 'text-white/40'
+    if (ms < 80) return 'text-emerald-400'
+    if (ms < 200) return 'text-amber-300'
+    return 'text-red-400'
   }
+  const msText = (id: string) => (latency[id] !== undefined ? `${latency[id]} ms` : '–')
 </script>
 
 <!-- Clicks pick the nearest marker, so close neighbors (sfo and sjc, lhr and man) stay selectable. The region list
@@ -83,19 +87,19 @@
     {/if}
     <circle cx={m.x} cy={m.y} r={selected ? 1.5 : m.region.id === hover ? 1.5 : 1.1} class={tone(m.region.id)} />
   {/each}
-  {#if label}
-    <text
-      x={label.x + (label.x > width - 30 ? -3 : 3)}
-      y={label.y + 1.2}
-      text-anchor={label.x > width - 30 ? 'end' : 'start'}
-      class="fill-white"
-      font-size="3.6"
-      paint-order="stroke"
-      stroke="rgb(0 0 0 / 0.8)"
-      stroke-width="0.8">{title(label.region)}</text
-    >
-  {/if}
 </svg>
+
+<!-- Outside the map, so it never covers markers. Always one line tall, so the layout doesn't jump on hover. -->
+<div class="flex h-6 items-center gap-2 px-1 text-sm">
+  {#if label}
+    <span class="leading-none" aria-hidden="true">{flagOf(label.region.country)}</span>
+    <span class="min-w-0 truncate text-white/85">{regionLabel(label.region)}</span>
+    {#if label.region.id === fastest}
+      <span class="text-xs text-emerald-300">Fastest</span>
+    {/if}
+    <span class="ml-auto tabular-nums {textTone(label.region.id)}">{msText(label.region.id)}</span>
+  {/if}
+</div>
 
 <style>
   .pulse {

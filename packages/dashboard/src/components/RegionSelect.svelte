@@ -1,6 +1,6 @@
 <script lang="ts">
   import { flagOf, groupRegions, initialRegion, regionLabel, type Region } from '$util/regionGroups'
-  import { bestPing, fastestRegion, pingRegion } from '$util/regionPing'
+  import { createLatencyWindow, pingRegion, stickyFastest } from '$util/regionPing'
   import { selectableRegions } from '$util/regions'
   import RegionMap from './RegionMap.svelte'
   import { onDestroy } from 'svelte'
@@ -17,57 +17,62 @@
   let groups = $derived(groupRegions($regions ?? []))
   let selected = $derived(($regions ?? []).find((r) => r.id === value))
 
-  /** Round trip per region in ms; undefined = no answer (yet). */
+  /** Average round trip per region in ms over its last 10 pings; undefined = no answer (yet). */
   let latency = $state<Record<string, number | undefined>>({})
   let sweeping = $state(true)
   let fastest = $state<string | undefined>()
-  /** The customer chose a region, so the sweep doesn't override it. */
+  /** The customer chose a region, so the fastest region no longer replaces it. */
   let picked = $state(false)
   let open = $state(false)
   let root: HTMLDivElement | undefined = $state()
 
-  // Preselect sfo (or the first region) as soon as the list arrives, then ping every region once.
-  let swept = false
+  // Preselect sfo (or the first region) as soon as the list arrives, then keep pinging every region while this page is
+  // open.
+  let started = false
   $effect(() => {
     const list = $regions
-    if (!list || list.length === 0 || swept) return
-    swept = true
+    if (!list || list.length === 0 || started) return
+    started = true
     if (!list.some((r) => r.id === value)) value = initialRegion(list)
-    sweep(list)
+    monitor(list)
   })
 
   /** A few regions at a time, so pings don't queue behind each other and skew the numbers. */
-  const SWEEP_CONCURRENCY = 4
+  const CONCURRENCY = 4
+  /** Each region is pinged about this often. */
+  const ROUND_MS = 2000
+  /** Rounds before the averages are worth showing: one to open each connection, two to measure. */
+  const WARMUP_ROUNDS = 3
 
-  const sweep = async (list: Region[]) => {
-    await pingRegion(list[0]!.id) // warm up DNS and the TLS connection the probes share
-    const queue = [...list, ...list] // second pass retries regions whose pings all failed the first time
-    const seen = new Set<string>()
-    await Promise.all(
-      Array.from({ length: SWEEP_CONCURRENCY }, async () => {
-        for (let r = queue.shift(); r; r = queue.shift()) {
-          if (seen.has(r.id) && latency[r.id] !== undefined) continue
-          seen.add(r.id)
-          latency[r.id] = (await bestPing(r.id)) ?? latency[r.id]
-        }
-      })
-    )
-    sweeping = false
-    fastest = fastestRegion(latency)
-    if (!picked && fastest) value = fastest
+  const win = createLatencyWindow(10)
+  let alive = true
+  onDestroy(() => (alive = false))
+  const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+  const monitor = async (list: Region[]) => {
+    for (let round = 1; alive; round++) {
+      if (document.hidden) {
+        await sleep(500)
+        round--
+        continue
+      }
+      const start = performance.now()
+      const queue = [...list]
+      await Promise.all(
+        Array.from({ length: CONCURRENCY }, async () => {
+          for (let r = queue.shift(); r && alive; r = queue.shift()) {
+            latency[r.id] = win.add(r.id, await pingRegion(r.id))
+          }
+        })
+      )
+      if (round >= WARMUP_ROUNDS) {
+        sweeping = false
+        fastest = stickyFastest(latency, fastest)
+        if (!picked && fastest) value = fastest
+      }
+      await sleep(Math.max(0, ROUND_MS - (performance.now() - start)))
+    }
   }
-
-  // Live latency for the selected region, once a second, after the sweep.
-  let busy = false
-  const tick = setInterval(async () => {
-    if (sweeping || busy || !value || document.hidden) return
-    busy = true
-    const id = value
-    const ms = await pingRegion(id)
-    if (ms !== undefined) latency[id] = ms // keep the last reading through a dropped ping
-    busy = false
-  }, 1000)
-  onDestroy(() => clearInterval(tick))
 
   const choose = (id: string) => {
     picked = true
