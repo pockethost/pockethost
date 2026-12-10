@@ -98,7 +98,8 @@
       <wa-icon slot="icon" name="file-signature"></wa-icon>
       {current.legal_name} accepted version {current.version} on {formatDate(current.created)}, signed by
       {current.name}{current.title ? `, ${current.title}` : ''} ({current.email}), as {current.role}. Keep a copy by
-      printing or saving the <a href="/dpa" class="account-stat-link">Data Processing Agreement</a> page.
+      printing or saving the
+      <a href={`/dpa/v${current.version}`} class="account-stat-link">Data Processing Agreement</a> page.
     </wa-callout>
   {:else if !paid}
     <wa-callout variant="neutral" class="wa-callout-padded wa-callout-subtle-border max-w-form">
@@ -178,7 +179,10 @@
         ></wa-input>
       </div>
       <wa-checkbox checked={agreed} onchange={(e: Event) => (agreed = (e.currentTarget as HTMLInputElement).checked)}>
-        I have read the <a href="/dpa" target="_blank" class="account-stat-link">Data Processing Agreement</a> (version
+        I have read the <a href={`/dpa/v${DPA_VERSION}`} target="_blank" class="account-stat-link"
+          >Data Processing Agreement</a
+        >
+        (version
         {DPA_VERSION}) and accept it, including the EU Standard Contractual Clauses and UK Addendum it incorporates, on
         behalf of {legalName.trim() || 'the customer named above'}. I am authorized to bind it.
       </wa-checkbox>

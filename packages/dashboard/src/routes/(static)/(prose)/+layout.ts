@@ -14,6 +14,11 @@ const pages: Record<string, { title: string; description: string }> = {
     title: 'Privacy Policy',
     description: 'PocketHost privacy policy.',
   },
+  'dpa/v1': {
+    title: 'Data Processing Agreement, version 1',
+    description:
+      'Version 1 of the PocketHost Data Processing Agreement (GDPR), with the EU Standard Contractual Clauses.',
+  },
   dpa: {
     title: 'Data Processing Agreement',
     description: 'The PocketHost Data Processing Agreement (GDPR), with the EU Standard Contractual Clauses.',
@@ -29,8 +34,8 @@ const pages: Record<string, { title: string; description: string }> = {
 }
 
 export const load: LayoutLoad = async ({ url }) => {
-  const slug = url.pathname.split('/').filter(Boolean).pop() ?? ''
-  const meta = pages[slug]
+  const parts = url.pathname.split('/').filter(Boolean)
+  const meta = pages[parts.join('/')] ?? pages[parts.at(-1) ?? '']
 
   return {
     url: url.href,
