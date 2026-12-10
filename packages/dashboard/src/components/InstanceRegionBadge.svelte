@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { flagOf } from '$util/regionGroups'
   import { regionOfEdge } from '$util/regions'
 
   interface Props {
@@ -9,10 +10,6 @@
   }
 
   let { edge, compact = false }: Props = $props()
-
-  /** ISO 3166-1 alpha-2 code -> flag emoji (two regional indicator symbols) */
-  const flagOf = (country: string) =>
-    /^[A-Z]{2}$/.test(country) ? String.fromCodePoint(...[...country].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)) : '🌐'
 
   let region = $derived(regionOfEdge(edge))
   let label = $derived($region ? $region.name || $region.id : '')

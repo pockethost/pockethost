@@ -1,10 +1,14 @@
 <script lang="ts">
   import Card from '$components/cards/Card.svelte'
   import CardHeader from '$components/cards/CardHeader.svelte'
+  import RegionSelect from '$components/RegionSelect.svelte'
   import { client } from '$src/pocketbase-client'
   import { handleCreateNewInstance } from '$util/database'
   import { writable } from 'svelte/store'
   import { slide } from 'svelte/transition'
+  import { DEFAULT_REGION } from '$util/regionGroups'
+
+  let region = $state(DEFAULT_REGION)
 
   const instanceNameField = writable('')
   const instanceInfo = writable({
@@ -54,11 +58,10 @@
 
   generateSlug()
 
-  let formError: string = ''
-  let isSubmitting = false
+  let formError = $state('')
+  let isSubmitting = $state(false)
 
-  let isFormButtonDisabled: boolean = true
-  $: isFormButtonDisabled = $instanceInfo.name.length === 0 || !$instanceInfo.available
+  let isFormButtonDisabled = $derived($instanceInfo.name.length === 0 || !$instanceInfo.available)
 
   const handleInstanceNameRegeneration = () => {
     generateSlug()
@@ -70,7 +73,7 @@
     isSubmitting = true
     formError = ''
 
-    await handleCreateNewInstance($instanceNameField, (error) => {
+    await handleCreateNewInstance($instanceNameField, region, (error) => {
       formError = error
     }).finally(async () => {
       isSubmitting = false
@@ -111,6 +114,10 @@
       {:else}
         <span class="text-error"> https://{$instanceInfo.name}.pockethost.io ❌</span>
       {/if}
+    </div>
+
+    <div class="mb-5">
+      <RegionSelect bind:value={region} />
     </div>
 
     {#if formError}

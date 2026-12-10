@@ -15,7 +15,7 @@ export const handleFormError = (e: Error, setError?: FormErrorHandler) => {
   }
 }
 
-export const handleCreateNewInstance = async (instanceName: string, setError?: FormErrorHandler) => {
+export const handleCreateNewInstance = async (instanceName: string, region: string, setError?: FormErrorHandler) => {
   const { user, createInstance } = client()
   // Get the newly created user id
   const { id } = user() || {}
@@ -28,6 +28,7 @@ export const handleCreateNewInstance = async (instanceName: string, setError?: F
     // Create a new instance using the generated name
     const record = await createInstance({
       subdomain: instanceName,
+      region,
     })
 
     upsertGlobalInstance(record.instance)

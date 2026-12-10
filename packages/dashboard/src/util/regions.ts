@@ -1,14 +1,16 @@
 import { client } from '$src/pocketbase-client'
 import { derived, get, writable, type Readable } from 'svelte/store'
+import { distinctRegions, type Region } from './regionGroups'
 
-/** Where an edge is, as customers see it. `country` is ISO 3166-1 alpha-2 (for a flag); may be ''. */
-export type Region = { id: string; name: string; country: string }
+export type { Region } from './regionGroups'
 
 /**
  * Edge record id -> its region, from the mothership's `edge_regions` view (the only fleet data customers can read).
  * Views send no realtime events, so it's loaded once and refetched when an instance names an edge not in it.
  */
 const edgeRegions = writable<Record<string, Region>>({})
+
+const edgeRegionsLoaded = writable(false)
 
 const REFETCH_MIN_MS = 30_000
 let loaded = false
@@ -28,6 +30,7 @@ const load = () => {
     )
     .catch((e) => console.error('Failed to load edge regions', e))
     .finally(() => {
+      edgeRegionsLoaded.set(true)
       inFlight = undefined
     })
   return inFlight
@@ -42,4 +45,19 @@ export const regionOfEdge = (edgeId: string | undefined): Readable<Region | unde
     load() // a new edge, or an instance just moved to one we haven't seen
   }
   return derived(edgeRegions, ($edgeRegions) => (edgeId ? $edgeRegions[edgeId] : undefined))
+}
+
+/**
+ * Regions a new instance can be created in: every region with an edge, from the same `edge_regions` view. Edge health
+ * isn't visible to customers, so a region whose edges are all down still shows; the mothership refuses the create with
+ * a "temporarily unavailable" message in that case. Undefined until the first load finishes.
+ */
+export const selectableRegions = (): Readable<Region[] | undefined> => {
+  if (!loaded || Object.keys(get(edgeRegions)).length === 0) {
+    loaded = true
+    load() // also retries a load that ran before sign-in and came back empty
+  }
+  return derived([edgeRegions, edgeRegionsLoaded], ([$edgeRegions, $loaded]) =>
+    $loaded ? distinctRegions(Object.values($edgeRegions)) : undefined
+  )
 }
