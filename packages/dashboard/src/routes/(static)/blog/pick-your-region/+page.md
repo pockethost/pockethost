@@ -20,4 +20,4 @@ Your instance keeps its usual address in every region, `https://<name>.pockethos
 
 If you create instances through an agent, the [MCP server](/docs/mcp) takes a region code too, like `fra` for Frankfurt or `nrt` for Tokyo.
 
-The homepage has the same live map, so you can see your own numbers before you sign up. The full list is in the [Regions docs](/docs/regions). If the region you need isn't there, come tell us on [Discord](https://discord.gg/nVTxCMEcGT).
+The homepage has the map too. The full list is in the [Regions docs](/docs/regions). If the region you need isn't there, come tell us on [Discord](https://discord.gg/nVTxCMEcGT).

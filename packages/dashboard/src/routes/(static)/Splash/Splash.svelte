@@ -213,9 +213,7 @@
     <div class="home-head">
       <p class="home-eyebrow">Regions</p>
       <h2 class="home-title">{PUBLIC_REGIONS.length} regions, close to your users</h2>
-      <p class="home-lead">
-        Pick a region when you create an instance. Your browser is pinging every one of them right now.
-      </p>
+      <p class="home-lead">Pick a region when you create an instance. The dashboard finds the fastest one for you.</p>
     </div>
     <HomeRegions />
     <p class="home-more"><a href="/docs/regions">How regions work</a></p>

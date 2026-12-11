@@ -4,13 +4,14 @@
 
   interface Props {
     regions: Region[]
-    latency: Record<string, number | undefined>
-    value: string
-    fastest: string | undefined
-    onselect: (id: string) => void
+    /** Leave out for a plain map with no timings (the homepage). */
+    latency?: Record<string, number | undefined>
+    value?: string
+    fastest?: string | undefined
+    onselect?: (id: string) => void
   }
 
-  let { regions, latency, value, fastest, onselect }: Props = $props()
+  let { regions, latency, value = '', fastest, onselect }: Props = $props()
 
   const { step, top, width, height, d } = WORLD_DOTS
   const at = ([lat, lon]: [number, number]) => ({ x: (lon + 180) / step, y: (top - lat) / step })
@@ -40,7 +41,7 @@
   }
   const onclick = (e: MouseEvent) => {
     const id = nearest(e)
-    if (id) onselect(id)
+    if (id) onselect?.(id)
   }
   const onpointermove = (e: PointerEvent) => (hover = nearest(e))
 
@@ -48,6 +49,7 @@
   let label = $derived(markers.find((m) => m.region.id === (hover ?? value)))
 
   const tone = (id: string) => {
+    if (!latency) return 'fill-emerald-400'
     const ms = latency[id]
     if (ms === undefined) return 'fill-white/40'
     if (ms < 80) return 'fill-emerald-400'
@@ -55,13 +57,13 @@
     return 'fill-red-400'
   }
   const textTone = (id: string) => {
-    const ms = latency[id]
+    const ms = latency?.[id]
     if (ms === undefined) return 'text-white/40'
     if (ms < 80) return 'text-emerald-400'
     if (ms < 200) return 'text-amber-300'
     return 'text-red-400'
   }
-  const msText = (id: string) => (latency[id] !== undefined ? `${latency[id]} ms` : '–')
+  const msText = (id: string) => (latency?.[id] !== undefined ? `${latency[id]} ms` : '–')
 </script>
 
 <!-- Clicks pick the nearest marker, so close neighbors (sfo and sjc, lhr and man) stay selectable. The region list
@@ -76,7 +78,7 @@
   {onclick}
   {onpointermove}
   onpointerleave={() => (hover = undefined)}
-  style:cursor={hover ? 'pointer' : 'default'}
+  style:cursor={hover && onselect ? 'pointer' : 'default'}
 >
   <path {d} class="stroke-white/15" stroke-width="1" stroke-linecap="round" fill="none" />
   {#each markers as m (m.region.id)}
@@ -97,7 +99,9 @@
     {#if label.region.id === fastest}
       <span class="text-xs text-emerald-300">Fastest</span>
     {/if}
-    <span class="ml-auto tabular-nums {textTone(label.region.id)}">{msText(label.region.id)}</span>
+    {#if latency}
+      <span class="ml-auto tabular-nums {textTone(label.region.id)}">{msText(label.region.id)}</span>
+    {/if}
   {/if}
 </div>
 
