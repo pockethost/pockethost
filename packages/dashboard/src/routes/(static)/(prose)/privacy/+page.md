@@ -50,7 +50,7 @@ Data stored in your instances (your app's database, uploaded files, backups, log
 
 ### 3.1 Hosting Environment
 
-Each instance runs on a server in the region you choose for it: United States (San Francisco, Los Angeles), Netherlands (Amsterdam), Singapore, or Australia (Sydney, Melbourne). The San Francisco region is hosted by **DigitalOcean**. The other regions are hosted by **Vultr**. Web traffic to PocketHost and your instances passes through **Cloudflare**, which provides TLS, CDN caching, and DDoS protection. Requests to your instance may pass through another PocketHost region on the way, over an encrypted connection.
+Each instance runs on a server in the region you choose for it. PocketHost has regions in the United States, Mexico, Brazil, Chile, the United Kingdom, the Netherlands, Germany, France, Spain, Sweden, South Africa, India, Japan, South Korea, Singapore and Australia; the current list is on the [Regions page](/docs/regions). The San Francisco region is hosted by **DigitalOcean**. The other regions are hosted by **Vultr**. Web traffic to PocketHost and your instances passes through **Cloudflare**, which provides TLS, CDN caching, and DDoS protection. Requests to your instance may pass through another PocketHost region on the way, over an encrypted connection.
 
 Your account data, and your instances' settings and environment variables, are stored on PocketHost's control server, hosted by **Vultr** in New Jersey, USA.
 

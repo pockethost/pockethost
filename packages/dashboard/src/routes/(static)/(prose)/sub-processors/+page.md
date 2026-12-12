@@ -10,7 +10,7 @@ behalf. Each one is bound by written data protection terms, and PocketHost stays
 
 | Company | What it does for PocketHost | Where |
 |---|---|---|
-| The Constant Company, LLC (Vultr) | Servers for the Los Angeles, Amsterdam, Singapore, Sydney and Melbourne regions, and our control server | The region you choose, and the United States for our control server |
+| The Constant Company, LLC (Vultr) | Servers for every region except San Francisco, and our control server | The region you choose, any region a request passes through on the way to your instance, and the United States for our control server |
 | DigitalOcean, LLC | Servers and volume snapshots for the San Francisco region | United States |
 | Cloudflare, Inc. | DNS, TLS, network protection and routing of requests to your app | Global network |
 | IDrive Inc. (IDrive e2) | Storage for older backups, archives of inactive instances, backups of our control server, and file storage we set up for some instances | United States |

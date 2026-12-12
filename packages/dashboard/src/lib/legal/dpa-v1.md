@@ -267,9 +267,9 @@ As set out for Clause 13 in section 6.1.
 
 **D. Locations**
 
-The region the Customer chooses for each instance: United States (San Francisco, Los Angeles), Netherlands
-(Amsterdam), Singapore, Australia (Sydney, Melbourne). Control server, its backups, cold storage and archives: United
-States. See section 7.
+The region the Customer chooses for each instance. PocketHost has regions in the United States, Mexico, Brazil, Chile, the United Kingdom, the Netherlands, Germany, France, Spain, Sweden, South Africa, India, Japan, South Korea, Singapore and Australia; the current list is
+on the Regions page (pockethost.io/docs/regions). Requests may pass through any of these regions on the way to the
+instance. Control server, its backups, cold storage and archives: United States. See section 7.
 
 ## Annex II: Technical and organisational measures
 
@@ -332,7 +332,7 @@ These are the measures in place today. PocketHost does not claim any security ce
 
 | Sub-processor | What it does for PocketHost | Where Customer Data is processed |
 |---|---|---|
-| The Constant Company, LLC (Vultr), USA | Servers for the Los Angeles, Amsterdam, Singapore, Sydney and Melbourne regions, and PocketHost's control server | The region you choose, and the United States (New Jersey) for the control server |
+| The Constant Company, LLC (Vultr), USA | Servers for every region except San Francisco, and PocketHost's control server | The region you choose, any region a request passes through on the way to your instance (Annex I.D), and the United States (New Jersey) for the control server |
 | DigitalOcean, LLC, USA | Servers and volume snapshots for the San Francisco region | United States |
 | Cloudflare, Inc., USA | DNS, TLS, network protection and routing of requests to your app | Cloudflare's global network |
 | IDrive Inc. (IDrive e2), USA | Cold storage for older backups and archives of inactive instances, backups of the control server (instance settings and environment variables), and file storage PocketHost set up for some instances | United States (Oregon) |
