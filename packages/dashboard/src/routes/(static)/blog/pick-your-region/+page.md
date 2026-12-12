@@ -1,23 +1,13 @@
-PocketHost runs in 30 regions now, and you pick yours when you create an instance.
+You can pick a region when you create an instance now. There are 30 of them.
 
 ![The Region picker on the new-instance form, with Los Angeles selected as fastest and a world map of regions colored by latency](region-picker.png)
 
-For most of PocketHost's life, every instance lived in San Francisco. That was fine if you and your users were on the West Coast, and less fine from Sydney or Mumbai, where every request crossed an ocean and came back. Over the last few weeks we've been adding edges, and today there are 30 regions across North America, South America, Europe, Africa, Asia and Oceania. Until now you could only reach most of them through the API, so I put a picker on the new-instance form.
+For a long time every PocketHost instance ran in San Francisco. We've been adding edges over the last few weeks, and you could already reach them through the API, but the dashboard didn't give you a way to choose one. So I added a picker to the new-instance form.
 
-### It finds the fastest one for you
+It pings every region from your browser and picks the fastest one for you. My first try at this was pretty jumpy. It pinged each region a few times and took the best number, and one lucky ping could make a city look closer than it really is. So now it keeps pinging the whole time the form is open, averages the last 10 pings for each region, and only switches its pick when another region is clearly faster. There's a map under it too, green for close, yellow for farther and red for far away, and you can click a dot to pick that region.
 
-I didn't want you to have to guess which region is closest to you, because the closest city on a map isn't always the closest one on the network. So the picker pings every region from your browser, keeps a running average of the last 10 pings for each one, and selects the fastest. From my desk in Los Angeles, LA wins at about 70 ms and London comes in around 200.
+Keep in mind it measures from where you are, not where your users are. If you're in California and your customers are in Germany, you probably want Frankfurt.
 
-My first version pinged each region a few times and called it done, and it was jumpy. One slow ping could hand the win to the wrong city. Averaging fixed that, and now the numbers keep updating the whole time you're on the page. The fastest pick only changes when another region is clearly faster, so it doesn't flip back and forth between San Francisco and Silicon Valley.
+Your instance keeps the same `https://<name>.pockethost.io` address in every region, and custom domains work the same way. You can't move an existing instance to another region from the dashboard yet, so this is for new instances for now. If you create instances through the [MCP server](/docs/mcp), it takes a region code too, like `fra` or `nrt`.
 
-Below the picker there's a map with every region on it, colored by how far it is from you: green under 80 ms, yellow under 200, red above that. Hover a marker to see its latency, or click it to pick that region.
-
-### Pick for your users, not for you
-
-The picker measures from where you're sitting. If you're building in California for customers in Germany, pick Frankfurt, because your users are the ones making requests all day.
-
-Your instance keeps its usual address in every region, `https://<name>.pockethost.io`, and custom domains work the same way. The region shows next to each instance in the dashboard. Moving an existing instance to another region isn't in the dashboard yet, so this is for new instances.
-
-If you create instances through an agent, the [MCP server](/docs/mcp) takes a region code too, like `fra` for Frankfurt or `nrt` for Tokyo.
-
-The homepage has the map too. The full list is in the [Regions docs](/docs/regions). If the region you need isn't there, come tell us on [Discord](https://discord.gg/nVTxCMEcGT).
+The full list is in the [Regions docs](/docs/regions). If there's a region you want that isn't on it, let me know on [Discord](https://discord.gg/nVTxCMEcGT).
