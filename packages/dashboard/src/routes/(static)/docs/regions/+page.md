@@ -3,18 +3,15 @@ title: Regions
 description: Choose where your PocketBase instance runs, from 30 regions around the world
 ---
 
+<script>
+  import RegionOverview from '$components/RegionOverview.svelte'
+</script>
+
 # Regions
 
 Every instance runs in one region. You pick it when you [create the instance](/docs/create), and PocketHost has 30 to choose from:
 
-| Area          | Regions                                                                                                                 |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| North America | Atlanta, Chicago, Dallas, Honolulu, Los Angeles, Mexico City, Miami, New Jersey, San Francisco, Seattle, Silicon Valley |
-| South America | Santiago, São Paulo                                                                                                     |
-| Europe        | Amsterdam, Frankfurt, London, Madrid, Manchester, Paris, Stockholm                                                      |
-| Africa        | Johannesburg                                                                                                            |
-| Asia          | Bangalore, Delhi NCR, Mumbai, Osaka, Seoul, Singapore, Tokyo                                                            |
-| Oceania       | Melbourne, Sydney                                                                                                       |
+<RegionOverview />
 
 ## Picking a region
 

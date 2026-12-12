@@ -9,7 +9,7 @@
   import { cubicOut } from 'svelte/easing'
   import PricingPlans from '$src/components/PricingPlans.svelte'
   import { PUBLIC_REGIONS } from '$util/regionGroups'
-  import HomeRegions from './HomeRegions.svelte'
+  import RegionOverview from '$components/RegionOverview.svelte'
   import { toc as blogToc } from '../blog/toc'
 
   const docs = [
@@ -215,7 +215,9 @@
       <h2 class="home-title">{PUBLIC_REGIONS.length} regions, close to your users</h2>
       <p class="home-lead">Pick a region when you create an instance. The dashboard finds the fastest one for you.</p>
     </div>
-    <HomeRegions />
+    <div class="mx-auto mt-10 max-w-5xl">
+      <RegionOverview wide />
+    </div>
     <p class="home-more"><a href="/docs/regions">How regions work</a></p>
   </section>
 
