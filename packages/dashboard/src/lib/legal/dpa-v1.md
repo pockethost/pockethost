@@ -2,7 +2,7 @@
 
 # PocketHost Data Processing Agreement
 
-**Version 1 · Last updated: December 8, 2026**
+**Version 1 · Last updated: December 12, 2026**
 
 This Data Processing Agreement ("**DPA**") is between **Allfree Group LLC**, doing business as PocketHost, 255 North
 Sierra, Reno, Nevada 89501, USA ("**PocketHost**", "**we**"), and the customer that accepts it while on a paid PocketHost plan

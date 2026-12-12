@@ -2,7 +2,7 @@
 
 # Sub-processors
 
-**Last updated: December 8, 2026**
+**Last updated: December 12, 2026**
 
 PocketHost uses the companies below to run your instances. They may process data stored in your instances on our
 behalf. Each one is bound by written data protection terms, and PocketHost stays responsible for them under our

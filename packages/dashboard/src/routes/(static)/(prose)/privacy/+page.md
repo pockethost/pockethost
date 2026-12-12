@@ -2,7 +2,7 @@
 
 # Privacy Policy
 
-**Last Updated: December 8, 2026**
+**Last Updated: December 12, 2026**
 
 At PocketHost, we are committed to protecting your privacy and ensuring the security of your data. This Privacy Policy outlines how we collect, use, and safeguard your information when you use our services.
 
