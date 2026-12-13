@@ -27,7 +27,7 @@
   let open = $state(false)
   let root: HTMLDivElement | undefined = $state()
 
-  // Preselect sfo (or the first region) as soon as the list arrives, then keep pinging every region while this page is
+  // Preselect sjc (or the first region) as soon as the list arrives, then keep pinging every region while this page is
   // open.
   let started = false
   $effect(() => {

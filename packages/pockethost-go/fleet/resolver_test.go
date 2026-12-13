@@ -113,6 +113,33 @@ func TestStanding(t *testing.T) {
 	}
 }
 
+// A copy made in another region than its original's: its edge pulls the files from the original's edge.
+func TestStandingRemoteCopy(t *testing.T) {
+	m := fleettest.New(t, cfg, nil)
+	sfo := m.Save(t, "edges", "", map[string]any{"edge_id": "sfo"})
+	sjc := m.Save(t, "edges", "", map[string]any{"edge_id": "sjc-1"})
+	m.Save(t, "instances", "orig11111111111", map[string]any{"subdomain": "orig", "edge": sfo.Id})
+	m.Save(t, "instances", "copy11111111111", map[string]any{"subdomain": "copy", "edge": sjc.Id,
+		"duplicateOf": "orig11111111111", "duplicateStatus": fleet.DuplicateCopying, "duplicateToken": "tok"})
+	m.Save(t, "instances", "done11111111111", map[string]any{"subdomain": "done", "edge": sjc.Id,
+		"duplicateOf": "orig11111111111", "duplicateStatus": fleet.DuplicateReady, "duplicateToken": "tok2"})
+	r := &fleet.Resolver{App: m.App, Cfg: cfg}
+	st, err := r.Standing(context.Background(), "sjc-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Instances) != 1 || st.Instances[0].ID != "copy11111111111" {
+		t.Fatalf("only the copying copy, not its original: %+v", st.Instances)
+	}
+	p := st.Instances[0].Private
+	if p[fleet.PrivateDuplicateFrom] != sfo.Id || p[fleet.PrivateDuplicateToken] != "tok" || p[fleet.PrivateDuplicateProblem] != "" {
+		t.Fatalf("private: %+v", p)
+	}
+	if st, _ := r.Standing(context.Background(), "sfo"); len(st.Instances) != 0 {
+		t.Errorf("sfo copies nothing: %+v", st.Instances)
+	}
+}
+
 // End to end: an edge's lazy mirror (PocketOne's client) against the watch server with this resolver. Answers
 // arrive on the stream; owner blocks, renames and the standing set follow writes.
 func TestFleetThroughWatchServer(t *testing.T) {

@@ -16,10 +16,10 @@ import (
 	"time"
 )
 
-// Duplicate: the mothership makes a new instance with duplicateOf = the source's id and duplicateStatus = "copying",
-// on the source's edge. The edge that serves both copies the source's folder into the new instance's folder (both
-// held stopped meanwhile), then reports "ready" or "failed". Until then the copy is blocked (see mapInstance), so it
-// never starts on an empty folder.
+// Duplicate: the mothership makes a new instance with duplicateOf = the source's id and duplicateStatus = "copying".
+// On the source's edge, that edge copies the source's folder into the new instance's folder (both held stopped
+// meanwhile); in another region, the copy's edge pulls the folder from the source's edge (duplicate_remote.go). Then it
+// reports "ready" or "failed". Until then the copy is blocked (see mapInstance), so it never starts on an empty folder.
 
 const (
 	duplicateReady  = fleet.DuplicateReady
@@ -33,11 +33,16 @@ type Duplicator struct {
 	every   time.Duration
 	// finished holds the copies this edge has reported, until the mirror shows the new status (no second copy).
 	finished map[string]bool
+	// for copies whose original is on another edge
+	client    *http.Client
+	freeFn    func(dir string) (int64, bool)
+	exportURL func(from, id string) (string, error)
 }
 
 // NewDuplicator creates the duplicate job; manager returns the running Instances (nil until started).
 func (s *Source) NewDuplicator(manager func() Instances) *Duplicator {
-	return &Duplicator{s: s, manager: manager, every: 5 * time.Second, finished: map[string]bool{}}
+	return &Duplicator{s: s, manager: manager, every: 5 * time.Second, finished: map[string]bool{},
+		client: remoteClient(), freeFn: freeDisk, exportURL: s.exportURL}
 }
 
 // Run looks for pending copies every few seconds until ctx is done.
@@ -54,10 +59,12 @@ func (d *Duplicator) Run(ctx context.Context) {
 	}
 }
 
-type pendingCopy struct{ id, source, problem string }
+// pendingCopy is a copy to make: from a local original (source), or, when from is set, from an original on the edge
+// `from`, pulled with token.
+type pendingCopy struct{ id, source, problem, from, token string }
 
 // pending lists this edge's instances still waiting for their copy, oldest first: the copies in the standing set the
-// mothership sends (their originals come with them, so the runtime has both).
+// mothership sends (local originals come with them, so the runtime has both).
 func (d *Duplicator) pending() []pendingCopy {
 	var out []pendingCopy
 	copying := map[string]bool{}
@@ -68,7 +75,8 @@ func (d *Duplicator) pending() []pendingCopy {
 		}
 		copying[inst.ID] = true
 		if !d.finished[inst.ID] {
-			out = append(out, pendingCopy{id: inst.ID, source: src, problem: inst.Private[fleet.PrivateDuplicateProblem]})
+			out = append(out, pendingCopy{id: inst.ID, source: src, problem: inst.Private[fleet.PrivateDuplicateProblem],
+				from: inst.Private[fleet.PrivateDuplicateFrom], token: inst.Private[fleet.PrivateDuplicateToken]})
 		}
 	}
 	for id := range d.finished {
@@ -97,12 +105,18 @@ func (d *Duplicator) Sweep(ctx context.Context) {
 		if _, ok := m.InstanceDir(p.id); !ok {
 			continue // the runtime doesn't have the new instance yet: next sweep
 		}
-		if _, ok := m.InstanceDir(p.source); !ok {
+		remote := p.from != ""
+		if _, ok := m.InstanceDir(p.source); !ok && !remote {
 			continue
 		}
 		start := time.Now()
 		var copied int64
 		err := m.WithInstanceStopped(ctx, p.id, func(dst string) error {
+			if remote {
+				n, err := d.pull(ctx, p, dst)
+				copied = n
+				return err
+			}
 			return m.WithInstanceStopped(ctx, p.source, func(src string) error {
 				n, err := copyInstanceDir(src, dst)
 				copied = n
@@ -117,7 +131,7 @@ func (d *Duplicator) Sweep(ctx context.Context) {
 			d.finish(ctx, p.id, duplicateFailed, err.Error())
 			continue
 		}
-		d.s.log.Info("pockethost: duplicated", "instance", p.id, "source", p.source, "bytes", copied, "ms", time.Since(start).Milliseconds())
+		d.s.log.Info("pockethost: duplicated", "instance", p.id, "source", p.source, "from", p.from, "bytes", copied, "ms", time.Since(start).Milliseconds())
 		d.finish(ctx, p.id, duplicateReady, "")
 	}
 }

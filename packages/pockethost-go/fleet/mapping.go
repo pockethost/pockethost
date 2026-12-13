@@ -27,8 +27,10 @@ type instanceRec struct {
 	Webhooks   json.RawMessage `json:"webhooks"`
 	AutoVacuum *bool           `json:"autoVacuum"`
 	// DuplicateOf and DuplicateStatus: a copy of another instance, and whether its files are copied yet (duplicate.go).
+	// DuplicateToken: set on a copy made on another edge than its original's (duplicate_remote.go in edge).
 	DuplicateOf     string `json:"duplicateOf"`
 	DuplicateStatus string `json:"duplicateStatus"`
+	DuplicateToken  string `json:"duplicateToken"`
 	Updated         string `json:"updated"`
 
 	// What the instance gets from its owner, resolved by the mothership (cmd/pockethost/mothership_owners.go).
@@ -60,6 +62,10 @@ const (
 	// standing duplicates (see Resolver.Standing)
 	PrivateDuplicateOf      = "duplicate_of"
 	PrivateDuplicateProblem = "duplicate_problem"
+	// a copy whose original is on another edge: that edge ("<edges record id>" or "@sfo") and the token it asks the
+	// mothership about before it hands the files over
+	PrivateDuplicateFrom  = "duplicate_from"
+	PrivateDuplicateToken = "duplicate_token"
 )
 
 // Duplicate statuses (instances.duplicateStatus).

@@ -140,9 +140,19 @@ export const createPocketbaseClient = (config: PocketbaseClientConfig) => {
     UpdateInstancePayloadSchema
   )
 
-  /** Copies a powered-off instance into a new one on the latest PocketBase version (POST /api/instance/{id}/duplicate). */
-  const duplicateInstance = (id: InstanceId, subdomain: string): Promise<CreateInstanceResult> =>
-    client.send(`/api/instance/${encodeURIComponent(id)}/duplicate`, { method: 'POST', body: { subdomain } })
+  /**
+   * Copies a powered-off instance into a new one on the latest PocketBase version (POST /api/instance/{id}/duplicate),
+   * in the source's region or, when region names another, in that one.
+   */
+  const duplicateInstance = (id: InstanceId, subdomain: string, region?: string): Promise<CreateInstanceResult> =>
+    client.send(`/api/instance/${encodeURIComponent(id)}/duplicate`, {
+      method: 'POST',
+      body: region ? { subdomain, region } : { subdomain },
+    })
+
+  /** The source's region and, per region, whether it has room for a copy (GET /api/instance/{id}/duplicate). */
+  const getDuplicateOptions = (id: InstanceId): Promise<{ region: string; regions: Record<string, boolean> }> =>
+    client.send(`/api/instance/${encodeURIComponent(id)}/duplicate`, { method: 'GET' })
 
   const deleteInstance = mkRest<DeleteInstancePayload, DeleteInstanceResult>(
     RestCommands.Instance,
@@ -335,6 +345,7 @@ export const createPocketbaseClient = (config: PocketbaseClientConfig) => {
     resendVerificationEmail,
     updateInstance,
     duplicateInstance,
+    getDuplicateOptions,
     deleteInstance,
     getTrustedIps,
     updateTrustedIps,

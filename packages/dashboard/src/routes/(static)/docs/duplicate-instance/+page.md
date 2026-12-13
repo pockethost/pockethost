@@ -2,6 +2,7 @@
 title: Duplicate an Instance
 description: Copy an instance into a new one on the latest PocketBase version, to try an upgrade safely
 ---
+
 # Duplicate an Instance
 
 Duplicate makes a new instance with a copy of an existing one: its data, files (`pb_hooks`, `pb_migrations`, `pb_public`), secrets and settings. The copy always starts on the latest PocketBase version, so it's the easy way to try an upgrade without touching the instance you have.
@@ -14,6 +15,12 @@ The copy counts as one of your instances, like any other.
 2. Go to **Duplicate**, choose a name for the copy, and select **Duplicate Instance**.
 3. PocketHost copies the files. The copy can't be powered on until that's done, and its page shows when it's ready.
 4. Power the copy on. When it starts, PocketBase upgrades the copied data to the new version on its own. Check the copy's logs and its admin panel, and test your app against it.
+
+## Instances on sfo-2
+
+The sfo-2 server takes no new instances, so a copy of an instance there goes into another region. Duplicate shows a region picker for these instances: choose the region, then duplicate as above. PocketHost copies the files from sfo-2 to the new region, so a large instance takes a few minutes. If a region doesn't have enough disk space for the copy, the page says so; [contact support](/support) in that case.
+
+This is how an instance moves off sfo-2: duplicate it into a new region, test the copy, then rename the two as below.
 
 ## If the copy works
 

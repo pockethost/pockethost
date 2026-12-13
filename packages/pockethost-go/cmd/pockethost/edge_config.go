@@ -94,6 +94,7 @@ func edgeServeConfig(configPath, envPath string) error {
 		sc, _ := docker.Section.Get()
 		root = cfg.ResolvePath(sc.Root)
 	}
+	edgeStats.SetDiskRoot(root) // free disk in each heartbeat (a copy into another region checks it)
 	std := standard.New()
 	pp := &pocker.Provider{
 		// every instance gets PocketOne's standard extensions: tokens with OAuth sign-in, MCP, PocketPages, PITR,
@@ -206,7 +207,7 @@ func edgeServeConfig(configPath, envPath string) error {
 	}
 	ready := func() bool { i := current(); return i != nil && i.Ready() } // LB health is 503 until instances load
 	h.Wrappers = append(h.Wrappers, func(next http.Handler) http.Handler {
-		return source.Front(fw, ready, poweredBy, edge.NodeCompat(edgeStats.Middleware(deployBackend.DashboardLogs(files, source.IsRemote)(next))))
+		return source.Front(fw, ready, poweredBy, source.DuplicateExport(root, current)(edge.NodeCompat(edgeStats.Middleware(deployBackend.DashboardLogs(files, source.IsRemote)(next)))))
 	})
 	if ph.DisableWebhooks {
 		log.Info("pockethost: instance webhooks disabled")

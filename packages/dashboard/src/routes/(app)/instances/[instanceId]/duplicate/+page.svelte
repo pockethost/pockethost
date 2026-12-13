@@ -1,12 +1,29 @@
 <script lang="ts">
   import { goto } from '$app/navigation'
   import FeatureTab from '$components/FeatureTab.svelte'
+  import RegionSelect from '$components/RegionSelect.svelte'
   import { client } from '$src/pocketbase-client'
   import { upsertGlobalInstance, versions } from '$util/stores'
   import { isInstanceFullyOff } from '$util/instancePower'
+  import { edgeRegionMap, isOnDockerServer } from '$util/regions'
   import { instance } from '../store'
 
-  const { duplicateInstance } = client()
+  const { duplicateInstance, getDuplicateOptions } = client()
+
+  // an instance on sfo-2 (the Docker server) can only be copied into another region: that's how it moves
+  const regionMap = edgeRegionMap()
+  $: onDocker = isOnDockerServer($regionMap, $instance.edge) === true
+  let region = ''
+  /** Per region, whether it has room for a copy of this instance; undefined until loaded. */
+  let room: Record<string, boolean> | undefined
+  let roomFor = ''
+  $: if (onDocker && id && roomFor !== id) {
+    roomFor = id
+    getDuplicateOptions(id)
+      .then((o) => (room = o.regions))
+      .catch(() => (room = undefined))
+  }
+  $: noRoom = onDocker && !!region && room?.[region] === false
 
   $: ({ subdomain, id } = $instance)
   $: isFullyOff = isInstanceFullyOff($instance)
@@ -22,15 +39,16 @@
 
   const onDuplicate = async (e: Event) => {
     e.preventDefault()
-    if (!isFullyOff || isUnfinishedCopy || isBusy) return
+    if (!isFullyOff || isUnfinishedCopy || isBusy || noRoom || (onDocker && !region)) return
 
     errorMessage = ''
     const name = formSubdomain.trim().toLowerCase()
-    if (!confirm(`Make a copy of ${subdomain} named ${name}?`)) return
+    const where = onDocker ? ` in ${region}` : ''
+    if (!confirm(`Make a copy of ${subdomain} named ${name}${where}?`)) return
 
     isBusy = true
     try {
-      const { instance: copy } = await duplicateInstance(id, name)
+      const { instance: copy } = await duplicateInstance(id, name, onDocker ? region : undefined)
       upsertGlobalInstance(copy)
       await goto(`/instances/${copy.id}`)
     } catch (error) {
@@ -58,11 +76,29 @@
       The copy counts as one of your instances. If it works, rename the two to switch their names. If it doesn't, delete
       the copy and try again.
     </p>
+    {#if onDocker}
+      <p class="mt-2">
+        This instance is on our sfo-2 server, which takes no new instances. Choose a region for the copy: this is how it
+        moves.
+      </p>
+    {/if}
   </svelte:fragment>
 
   {#if isUnfinishedCopy}
     <p class="text-sm text-white/70">This instance is a copy that isn't ready, so it can't be duplicated.</p>
   {:else}
+    {#if onDocker}
+      <div class="field mb-4">
+        <span class="field-label">Region of the copy</span>
+        <RegionSelect bind:value={region} disabled={!isFullyOff || isBusy} />
+        {#if noRoom}
+          <p class="text-sm text-warning">
+            There isn't enough disk space in this region for a copy of this instance right now. Please
+            <a href="/support" class="text-primary hover:underline">contact support</a>.
+          </p>
+        {/if}
+      </div>
+    {/if}
     <form class="flex duplicate-instance-form-container-query gap-4" onsubmit={onDuplicate}>
       <div class="field flex-1">
         <label class="field-label" for="duplicate-subdomain">Name of the copy</label>
@@ -80,8 +116,11 @@
         ></wa-input>
       </div>
 
-      <wa-button type="submit" variant="brand" disabled={!isFullyOff || isBusy} loading={isBusy}
-        >Duplicate Instance</wa-button
+      <wa-button
+        type="submit"
+        variant="brand"
+        disabled={!isFullyOff || isBusy || noRoom || (onDocker && !region)}
+        loading={isBusy}>Duplicate Instance</wa-button
       >
     </form>
   {/if}

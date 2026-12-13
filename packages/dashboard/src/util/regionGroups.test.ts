@@ -24,10 +24,10 @@ describe('region grouping', () => {
     expect(distinctRegions([r('sfo', 'San Francisco', 'US'), r('sfo', 'San Francisco', 'US')])).toHaveLength(1)
   })
 
-  it('preselects sfo when offered, else the first region', () => {
-    expect(initialRegion([r('ams', 'Amsterdam', 'NL'), r('sfo', 'San Francisco', 'US')])).toBe('sfo')
+  it('preselects sjc when offered, else the first region', () => {
+    expect(initialRegion([r('ams', 'Amsterdam', 'NL'), r('sjc', 'San Jose', 'US')])).toBe('sjc')
     expect(initialRegion([r('ams', 'Amsterdam', 'NL')])).toBe('ams')
-    expect(initialRegion([])).toBe('sfo')
+    expect(initialRegion([])).toBe('sjc')
   })
 
   it('renders flags from country codes', () => {

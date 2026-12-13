@@ -252,7 +252,7 @@ func userTools() []mcp.Endpoint {
 			InputSchema: object(props{
 				"subdomain": strArg("The new instance's subdomain (see pockethost_check_name)."),
 				"version":   strArg("PocketBase version (see pockethost_list_versions); default: the latest."),
-				"region":    strArg("Region to run in, e.g. sfo (default)."),
+				"region":    strArg("Region to run in, e.g. sjc (default)."),
 			}, "subdomain"),
 			Annotations: mcp.Write,
 			Response:    newInstanceResult,
@@ -313,9 +313,10 @@ func userTools() []mcp.Endpoint {
 			}),
 		{
 			Name: "pockethost_duplicate_instance", Title: "Duplicate an instance", Roles: userRole,
-			Description: "Copies an instance (data, files, settings) to a new one with another subdomain. The source must be powered off. The copy starts copying at once; power it on when its duplicateStatus is ready.",
+			Description: "Copies an instance (data, files, settings) to a new one with another subdomain, on the newest PocketBase version, in the same region or another one. The source must be powered off. The copy starts copying at once; power it on when its duplicateStatus is ready.",
 			Method:      http.MethodPost, Path: "/api/instance/{id}/duplicate",
-			InputSchema: object(props{"id": instanceIDArg, "subdomain": strArg("The copy's subdomain.")}, "id", "subdomain"),
+			InputSchema: object(props{"id": instanceIDArg, "subdomain": strArg("The copy's subdomain."),
+				"region": strArg("The copy's region (a region slug, e.g. sjc). Default: the source's region. Instances in sfo must name another region.")}, "id", "subdomain"),
 			Annotations: mcp.Write,
 			Response:    newInstanceResult,
 		},

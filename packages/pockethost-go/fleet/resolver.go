@@ -212,7 +212,9 @@ func edgeRef(inst instanceRec) string { return ownerEdge(inst) }
 
 // Standing implements [resolvev1.Resolver]: this edge's unfinished copies (duplicateStatus copying) and, when on this
 // edge, their originals, so the edge copies the files without waiting for traffic. Each copy carries
-// Private[duplicate_of] and, when the original can't be copied here, Private[duplicate_problem].
+// Private[duplicate_of] and, when the original can't be copied here, Private[duplicate_problem]. A copy made on another
+// edge than its original's (it has a duplicateToken) carries Private[duplicate_from] and [duplicate_token] instead,
+// and its original stays off this edge's set: this edge pulls the files from that one.
 func (r *Resolver) Standing(_ context.Context, edgeID string) (resolvev1.Standing, error) {
 	myEdge := r.edgeRecord(edgeID)
 	refs := []string{}
@@ -272,16 +274,20 @@ func (r *Resolver) Standing(_ context.Context, edgeID string) (resolvev1.Standin
 				src = &s
 			}
 		}
+		local := src != nil && isMine(*src, myEdge, edgeID)
 		switch {
 		case src == nil:
 			extra[PrivateDuplicateProblem] = "the original instance no longer exists"
-		case !isMine(*src, myEdge, edgeID):
+		case !local && cp.DuplicateToken != "":
+			extra[PrivateDuplicateFrom] = ownerEdge(*src)
+			extra[PrivateDuplicateToken] = cp.DuplicateToken
+		case !local:
 			extra[PrivateDuplicateProblem] = "the original instance moved to another server"
 		}
 		if err := add(cp, extra); err != nil {
 			return out, err
 		}
-		if src != nil && extra[PrivateDuplicateProblem] == "" {
+		if local {
 			if err := add(*src, nil); err != nil {
 				return out, err
 			}
@@ -307,7 +313,8 @@ func (r *Resolver) Edges(context.Context) (resolvev1.EdgeList, error) {
 }
 
 // Touches implements [resolvev1.Resolver]: an instance claims its three names (before and after the write) and,
-// while it's an unfinished copy, its edge's standing set; an edge names its record when its edge_id changes.
+// while it's an unfinished copy, its edge's standing set; an edge names its
+// record when its edge_id changes.
 func (r *Resolver) Touches(_ context.Context, rec *core.Record) ([]string, error) {
 	orig := rec.Original()
 	switch rec.Collection().Name {

@@ -1,6 +1,6 @@
 import { client } from '$src/pocketbase-client'
 import { derived, get, writable, type Readable } from 'svelte/store'
-import { distinctRegions, type Region } from './regionGroups'
+import { distinctRegions, DOCKER_REGION, type Region } from './regionGroups'
 
 export type { Region } from './regionGroups'
 
@@ -48,9 +48,28 @@ export const regionOfEdge = (edgeId: string | undefined): Readable<Region | unde
 }
 
 /**
- * Regions a new instance can be created in: every region with an edge, from the same `edge_regions` view. Edge health
- * isn't visible to customers, so a region whose edges are all down still shows; the mothership refuses the create with
- * a "temporarily unavailable" message in that case. Undefined until the first load finishes.
+ * Edge record id -> region for every edge (loads the `edge_regions` view on first use). An instance with no edge
+ * predates edges and runs in sfo.
+ */
+export const edgeRegionMap = (): Readable<Record<string, Region>> => {
+  if (!loaded) {
+    loaded = true
+    load()
+  }
+  return edgeRegions
+}
+
+/** Whether an instance on edgeId runs on sfo-2 (an instance with no edge does). Undefined while regions load. */
+export const isOnDockerServer = (map: Record<string, Region>, edgeId: string | undefined): boolean | undefined => {
+  if (!edgeId) return true
+  const r = map[edgeId]
+  return r ? r.id === DOCKER_REGION : undefined
+}
+
+/**
+ * Regions a new instance or a copy can be made in: every region with an edge but sfo-2's, from the same `edge_regions`
+ * view. Edge health isn't visible to customers, so a region whose edges are all down still shows; the mothership
+ * refuses the create with a "temporarily unavailable" message in that case. Undefined until the first load finishes.
  */
 export const selectableRegions = (): Readable<Region[] | undefined> => {
   if (!loaded || Object.keys(get(edgeRegions)).length === 0) {
@@ -58,6 +77,6 @@ export const selectableRegions = (): Readable<Region[] | undefined> => {
     load() // also retries a load that ran before sign-in and came back empty
   }
   return derived([edgeRegions, edgeRegionsLoaded], ([$edgeRegions, $loaded]) =>
-    $loaded ? distinctRegions(Object.values($edgeRegions)) : undefined
+    $loaded ? distinctRegions(Object.values($edgeRegions)).filter((r) => r.id !== DOCKER_REGION) : undefined
   )
 }

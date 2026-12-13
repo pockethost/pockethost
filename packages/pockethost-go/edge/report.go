@@ -137,12 +137,17 @@ func (r *statusReporter) sendAll(ctx context.Context, all []statusv1.Status) {
 // Stats counts requests for the edge heartbeat, in the shape the mothership's edge view expects.
 type Stats struct {
 	mu        sync.Mutex
+	diskRoot  string
 	requests  int
 	errors    int
 	hosts     map[string]int
 	ips       map[string]int
 	countries map[string]int
 }
+
+// SetDiskRoot names the folder instances live in; each heartbeat then reports the free space there as disk_free
+// (bytes), which the mothership reads before it puts a copy from another region here.
+func (s *Stats) SetDiskRoot(dir string) { s.mu.Lock(); s.diskRoot = dir; s.mu.Unlock() }
 
 // NewStats returns empty stats.
 func NewStats() *Stats { s := &Stats{}; s.reset(); return s }
@@ -218,6 +223,11 @@ func (s *Stats) flush() map[string]any {
 	defer s.mu.Unlock()
 	snap := map[string]any{"requests": s.requests, "errors": s.errors,
 		"hosts": top(s.hosts, 10), "ips": top(s.ips, 10), "countries": top(s.countries, 10)}
+	if s.diskRoot != "" {
+		if free, ok := freeDisk(s.diskRoot); ok {
+			snap["disk_free"] = free
+		}
+	}
 	s.reset()
 	return snap
 }

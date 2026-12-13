@@ -1,7 +1,7 @@
 <script>
   import UserLoggedIn from '$components/guards/UserLoggedIn.svelte'
   import UserLoggedOut from '$components/guards/UserLoggedOut.svelte'
-  import LegacySunsetCallout from '$components/LegacySunsetCallout.svelte'
+  import RegionMoveCallout from '$components/RegionMoveCallout.svelte'
   import MoveBillingCallout from '$components/MoveBillingCallout.svelte'
   import { globalInstancesStore, userStore } from '$util/stores'
 
@@ -23,7 +23,7 @@
       </wa-callout>
     {/if}
     <MoveBillingCallout />
-    <LegacySunsetCallout />
+    <RegionMoveCallout />
     <slot />
   </UserLoggedIn>
   <UserLoggedOut>

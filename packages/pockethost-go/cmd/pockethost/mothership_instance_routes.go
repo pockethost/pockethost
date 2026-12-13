@@ -21,6 +21,7 @@ import (
 func registerInstanceRoutes(e *core.ServeEvent) {
 	e.Router.POST("/api/instance", handleInstanceCreate)
 	e.Router.PUT("/api/instance/{id}", handleInstanceUpdate)
+	e.Router.GET("/api/instance/{id}/duplicate", handleDuplicateOptions)
 	e.Router.POST("/api/instance/{id}/duplicate", handleInstanceDuplicate)
 	e.Router.DELETE("/api/instance/{id}", handleInstanceDelete)
 }
@@ -78,7 +79,8 @@ func checkNewInstanceName(app core.App, name string) error {
 // ---------------------------------------------------------------------------------------------------------------
 // create
 
-const defaultRegion = "sfo"
+// defaultRegion is where a create that names no region goes (the Bay Area's pocker region; sfo-2 takes nothing new).
+const defaultRegion = "sjc"
 
 var regionNameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{1,31}$`)
 
@@ -117,6 +119,9 @@ func handleInstanceCreate(re *core.RequestEvent) error {
 
 	// the customer picks the region; the mothership picks the edge inside it
 	unknown := apis.NewBadRequestError("Unknown region "+region+".", nil)
+	if region == dockerRegion {
+		return apis.NewBadRequestError("The "+region+" region takes no new instances. Choose another region.", nil)
+	}
 	if !regionNameRe.MatchString(region) {
 		return unknown
 	}
@@ -372,9 +377,10 @@ func setSyncLogin(app core.App, instanceID string, on bool) error {
 // ---------------------------------------------------------------------------------------------------------------
 // duplicate
 
-// handleInstanceDuplicate makes a powered-off copy on the source's edge, on the newest selectable version, with the
-// source's settings; the edge then copies the files (duplicateStatus copying -> ready or failed). The source must be
-// off, so the copy is consistent and its hooks never run in two places.
+// handleInstanceDuplicate makes a powered-off copy, on the newest selectable version, with the source's settings: on
+// the source's edge, or, when the body names another region, on that region's edge with room for it (see
+// mothership_duplicate_region.go). The copy's edge then copies the files (duplicateStatus copying -> ready or failed).
+// The source must be off, so the copy is consistent and its hooks never run in two places.
 func handleInstanceDuplicate(re *core.RequestEvent) error {
 	uid, err := instanceCaller(re, "") // makes a new instance: needs every instance, like create
 	if err != nil {
@@ -386,18 +392,24 @@ func handleInstanceDuplicate(re *core.RequestEvent) error {
 	}
 	var body struct {
 		Subdomain string `json:"subdomain"`
+		Region    string `json:"region"`
 	}
 	if err := re.BindBody(&body); err != nil {
 		return apis.NewBadRequestError("Invalid body.", err)
 	}
 	name := strings.ToLower(strings.TrimSpace(body.Subdomain))
+	srcEdge := sourceEdgeOf(re.App, src)
 
 	if msg := duplicateSourceError(src.GetBool("power"), src.GetString("status"), src.GetString("suspension"),
-		src.GetString("duplicateStatus"), src.GetString("edge")); msg != "" {
+		src.GetString("duplicateStatus"), srcEdge); msg != "" {
 		return apis.NewBadRequestError(msg, nil)
 	}
 	if name == "" {
 		return apis.NewBadRequestError("Choose a name for the copy.", nil)
+	}
+	edge, token, err := duplicatePlacement(re.App, src, srcEdge, body.Region, time.Now())
+	if err != nil {
+		return err
 	}
 	if err := checkNewInstanceName(re.App, name); err != nil {
 		return err
@@ -419,7 +431,7 @@ func handleInstanceDuplicate(re *core.RequestEvent) error {
 	rec.Set("power", false)
 	rec.Set("status", "idle")
 	rec.Set("version", vs[0])
-	rec.Set("edge", src.GetString("edge")) // the copy reads the source's files from that edge's disk
+	rec.Set("edge", edge) // the source's edge reads the files from its own disk; another region's pulls them
 	rec.Set("dev", src.GetBool("dev"))
 	rec.Set("autoVacuum", src.GetBool("autoVacuum"))
 	rec.Set("secrets", src.Get("secrets")) // carries PB_ENCRYPTION_KEY, which the copy needs for encrypted settings
@@ -428,6 +440,7 @@ func handleInstanceDuplicate(re *core.RequestEvent) error {
 	rec.Set("duplicateOf", src.Id)
 	rec.Set("duplicateStatus", "copying")
 	rec.Set("duplicateError", "")
+	rec.Set("duplicateToken", token)
 	_, syncLogin := instanceOwner(re.App, src.Id)
 	if err := re.App.RunInTransaction(func(tx core.App) error {
 		if err := tx.Save(rec); err != nil {
@@ -437,8 +450,34 @@ func handleInstanceDuplicate(re *core.RequestEvent) error {
 	}); err != nil {
 		return err
 	}
-	re.App.Logger().Info("instance: duplicated", "source", src.Id, "copy", rec.Id, "subdomain", name, "version", vs[0])
+	re.App.Logger().Info("instance: duplicated", "source", src.Id, "copy", rec.Id, "subdomain", name, "version", vs[0], "region", body.Region, "edge", edge)
 	return re.JSON(http.StatusOK, map[string]any{"instance": rec})
+}
+
+// handleDuplicateOptions is GET /api/instance/{id}/duplicate: the source's region (`region`) and, per other region,
+// whether it has room for a copy (`regions`: slug -> true/false). sfo takes no copies.
+func handleDuplicateOptions(re *core.RequestEvent) error {
+	uid, err := instanceCaller(re, re.Request.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	src, err := ownedInstance(re.App, uid, re.Request.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	targets, err := copyTargets(re.App, copyNeed(re.App, src.Id), time.Now())
+	if err != nil {
+		return err
+	}
+	srcRegion := regionOfInstance(re.App, src)
+	regions := map[string]bool{}
+	for region, e := range targets {
+		regions[region] = e != nil
+	}
+	if srcRegion != dockerRegion && srcRegion != "" {
+		regions[srcRegion] = true // a copy beside its original: same edge, same disk
+	}
+	return re.JSON(http.StatusOK, map[string]any{"region": srcRegion, "regions": regions})
 }
 
 // duplicateSourceError is why the source can't be duplicated now, or "".

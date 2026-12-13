@@ -2,7 +2,10 @@
 export type Region = { id: string; name: string; country: string }
 
 /** The region a new instance goes to unless the customer picks another. Matches the mothership's default. */
-export const DEFAULT_REGION = 'sfo'
+export const DEFAULT_REGION = 'sjc'
+
+/** Sfo-2's region (the Docker server): it takes no new instances; its instances move by Duplicate into another region. */
+export const DOCKER_REGION = 'sfo'
 
 export const CONTINENTS = ['North America', 'South America', 'Europe', 'Africa', 'Asia', 'Oceania', 'Other'] as const
 export type Continent = (typeof CONTINENTS)[number]
