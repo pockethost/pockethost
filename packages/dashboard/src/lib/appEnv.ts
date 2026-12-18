@@ -35,12 +35,18 @@ export const INSTANCE_HOST = (instance: InstanceFields) => {
   return instance.cname || INSTANCE_BARE_HOST(instance)
 }
 
-/** In the browser, follow the page protocol so HTTPS dashboard pages can reach instance workers. */
+/**
+ * The protocol for instance URLs: the configured one (https: unless PUBLIC_HTTP_PROTOCOL says otherwise), and https: on
+ * an https: page, which can't call plain http:. A dashboard served over plain http (the Vite dev server against the
+ * live backend) still uses https: for instances: http://<instance>.pockethost.io answers a 301, and browsers refuse a
+ * redirect on a CORS preflight, so the log stream (POST /logs) never opened.
+ */
+export const instanceProtocol = (pageProtocol: string | undefined, configured: string) => {
+  return pageProtocol === 'https:' ? 'https:' : configured
+}
+
 const instanceHttpProtocol = () => {
-  if (typeof window !== 'undefined') {
-    return window.location.protocol
-  }
-  return PUBLIC_HTTP_PROTOCOL
+  return instanceProtocol(typeof window !== 'undefined' ? window.location.protocol : undefined, PUBLIC_HTTP_PROTOCOL)
 }
 
 /**
