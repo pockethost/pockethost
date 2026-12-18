@@ -1,42 +1,26 @@
-Action required: **choose a region for each of your instances before February 6, 2027.**
+On February 6, 2027, PocketHost is sunsetting its original data center with DigitalOcean in San Francisco. We have deployed a new global network of 30 PocketHost regions, and everyone must do a one-time migration to a region of their choosing.
 
-PocketHost now runs in 30 regions around the world. Until now your instances didn't have a region. They all ran on one server in San Francisco. Now every instance gets its own region, and you choose which one.
+We built a migration tool to streamline this. For most of you, it will be a simple matter of clicking a few buttons. However, if you are on a legacy version of PocketBase, particularly 0.22 or lower, and you're using PocketBase hooks, it's likely that you will need to do some manual upgrades as part of the migration. We can help with that if you're on a paid account.
 
-### What a region gives you
+Along with moving to a global network, your PocketBase instance will now run on [PocketOne](/blog/pocketone), the 100% backward compatible, community-driven fork of PocketBase. It adds a lot of new features, including more efficient PocketBase isolates, which let your instance run faster than ever.
 
-Choosing a region is the upgrade. An instance in a region:
+This means that selecting your version of PocketBase, and older versions of PocketBase that are incompatible with the new global architecture, are no longer something you need to worry about. Your instance will stay upgraded with the latest bug fixes from both PocketOne and the upstream PocketBase project, without you needing to do anything.
 
-- runs the latest PocketBase, and stays up to date from then on
-- runs on [PocketOne](/blog/pocketone), our community fork of PocketBase, which is backward compatible with the PocketBase you're running today and adds a lot of new features
-- boots fast, on a new network where the edges talk to each other over a private WireGuard network
-- answers your users from wherever they are, while it runs in the region you chose
+The net difference in experience for most users is that your instance will run faster and closer to home. But if you have any trouble, feel free to reach out on [Discord](https://discord.gg/nVTxCMEcGT), and use the time between now and February 6 to thoroughly test the migration if you have a special case.
 
-We decided to keep every customer on the latest version of PocketBase, and regions are how we do that. The old server can't, so it's retiring.
+### How to choose your region
 
-### How to choose
-
-On your [dashboard](/dashboard), every instance that needs a region shows a yellow **Choose Region** button where its region would be. Click it and the dashboard takes you through it:
+On your [dashboard](/dashboard), every instance that needs a region shows a yellow **Choose Region** button. Click it and the migration tool takes you through it:
 
 1. Choose a region.
-2. We copy your instance into that region, on the latest PocketBase. Your instance is powered off while it copies, then back on.
+2. We copy your instance into that region. Your instance is powered off while it copies, then back on.
 3. Test the copy the way you use your app: sign in to its Admin, check your data and files, point your app at it.
-4. Complete the move. The copy takes over your instance's name and custom domain. Your old one is renamed `<name>-legacy` and kept, powered off, until you delete it.
+4. Complete the migration. The copy takes over your instance's name and custom domain. Your old one is renamed `<name>-legacy` and kept, powered off, until you delete it.
 
-Until you complete the move you can start over as often as you like, in the same region or another one. Your current instance keeps its name, domain and data until then.
-
-If an instance runs PocketBase 0.22 or older, choosing a region also moves it to the latest version, so custom `pb_hooks` and migrations written for 0.22 need updating. The [0.22 post](/blog/pocketbase-022-sunset) has the details, and I'm happy to help.
+Until you complete the migration you can start over as often as you like, in the same region or another one.
 
 ### February 6
 
-February 6 is the Pockening. On that day:
+February 6 is the Pockening. Any instance that still doesn't have a region that day will be migrated for you and then powered off until you power it back on and check that everything works. SFTP ([details](/blog/sftp-sunset)) and PocketBase 0.22 and older ([details](/blog/pocketbase-022-sunset)) retire the same day.
 
-- Every instance has a region. Any instance you haven't chosen one for gets a region chosen for you, and is then powered off. It stays off until you power it back on and check that everything works.
-- The old server retires.
-- SFTP retires ([details](/blog/sftp-sunset)).
-- PocketBase 0.22 and older retire ([details](/blog/pocketbase-022-sunset)).
-
-### I'll help
-
-I know this asks something of everybody, and I appreciate it. This sets up PocketBase, PocketOne and PocketHost for years to come. If you get stuck, reach out on [Discord](https://discord.gg/nVTxCMEcGT) and I'll help you choose and move.
-
-And don't forget [PocketCon](https://pocketcon.dev) on February 6, the same day. It's free and online, and I'm looking forward to seeing everybody there.
+And don't forget [PocketCon](https://pocketcon.dev) on February 6. It's free and online, and I'm looking forward to seeing everybody there.
