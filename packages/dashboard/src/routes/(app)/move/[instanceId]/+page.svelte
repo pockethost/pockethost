@@ -19,9 +19,9 @@
 
   /**
    * Choose a region for an instance on sfo-2 (the Docker server), step by step: name the copy, power the original off,
-   * copy it into the region, power both on, check both answer /api/health, test the copy by hand, then migrate
-   * (the original is powered off and renamed <name>-legacy; the copy takes the original's name and custom domain) and
-   * check it answers under that name. Progress is kept in the URL, so a reload picks up where it was: copy=<copy id>,
+   * copy it into the region, power both on, check both answer /api/health, test the copy by hand, then migrate (the
+   * original is powered off and renamed <name>-legacy; the copy takes the original's name and custom domain) and check
+   * it answers under that name. Progress is kept in the URL, so a reload picks up where it was: copy=<copy id>,
    * tested=1, as=<the original's name>, legacy=<its new name>, cname=<its custom domain>, live=1.
    */
 
@@ -48,6 +48,22 @@
   let legacyName = param('legacy')
   let movedCname = param('cname')
   let live = param('live') === '1'
+  /** The copy's name before it takes the original's. */
+  let copyTempName = param('tmp')
+  /** The parts of step 7 that have run in this visit (all of them once live). */
+  type Part = 'offOriginal' | 'offCopy' | 'renameOriginal' | 'renameCopy' | 'onCopy'
+  let parts: Partial<Record<Part, 'running' | 'done'>> = {}
+  const part = async (key: Part, f: () => Promise<unknown>) => {
+    parts = { ...parts, [key]: 'running' }
+    try {
+      await f()
+    } catch (e) {
+      const { [key]: _, ...rest } = parts
+      parts = rest
+      throw e
+    }
+    parts = { ...parts, [key]: 'done' }
+  }
   /** The original's name: once the copy goes live, the original's record has been renamed. */
   $: displayName = asName || original?.subdomain || ''
 
@@ -217,23 +233,30 @@
         asName = original!.subdomain
         legacyName = legacy
         movedCname = original!.cname ?? ''
-        await saveParams({ as: asName, legacy: legacyName, cname: movedCname })
+        copyTempName = copy!.subdomain
+        await saveParams({ as: asName, legacy: legacyName, cname: movedCname, tmp: copyTempName })
       }
-      await setPower(current(id), false)
-      await setPower(current(copyId), false)
-      await waitStopped(id)
-      await waitStopped(copyId)
-      const o = current(id)
-      if (o.subdomain !== legacyName || o.cname) {
+      await part('offOriginal', async () => {
+        await setPower(current(id), false)
+        await waitStopped(id)
+      })
+      await part('offCopy', async () => {
+        await setPower(current(copyId), false)
+        await waitStopped(copyId)
+      })
+      await part('renameOriginal', async () => {
+        const o = current(id)
+        if (o.subdomain === legacyName && !o.cname) return
         await updateInstance({ id: o.id, fields: { subdomain: legacyName, cname: '' } })
         patchGlobalInstance(o.id, { subdomain: legacyName, cname: '' })
-      }
-      const c = current(copyId)
-      if (c.subdomain !== asName || (c.cname ?? '') !== movedCname) {
+      })
+      await part('renameCopy', async () => {
+        const c = current(copyId)
+        if (c.subdomain === asName && (c.cname ?? '') === movedCname) return
         await updateInstance({ id: c.id, fields: { subdomain: asName, cname: movedCname } })
         patchGlobalInstance(c.id, { subdomain: asName, cname: movedCname })
-      }
-      await setPower(current(copyId), true)
+      })
+      await part('onCopy', () => setPower(current(copyId), true))
       live = true
       await saveParams({ live: '1' })
     })
@@ -288,6 +311,19 @@
   ]
   const healthLabel: Record<Health, string> = { checking: 'Checking…', ok: 'Running', failed: 'Not answering' }
 </script>
+
+{#snippet partLine(key: Part, label: string)}
+  <li class="flex items-center gap-2 text-sm">
+    {#if live || parts[key] === 'done'}
+      <wa-icon name="square-check" class="text-green-500"></wa-icon>
+    {:else if parts[key] === 'running'}
+      <wa-spinner></wa-spinner>
+    {:else}
+      <wa-icon name="square" variant="regular" class="text-white/40"></wa-icon>
+    {/if}
+    <span class={live || parts[key] === 'done' ? 'text-white' : 'text-white/70'}>{label}</span>
+  </li>
+{/snippet}
 
 {#snippet healthLine(i: InstanceFields | undefined, key: string, label: string)}
   {#if i}
@@ -462,13 +498,23 @@
                   </div>
                   <wa-button variant="brand" onclick={markTested}>I've tested it</wa-button>
                 {:else if n === 7 && copy}
-                  <p class="text-sm text-white/70">
-                    Powers off {displayName} and renames it {legacyName || legacyPreview || `${displayName}-legacy`}.
-                    {copy.subdomain} takes the name {displayName}{(asName ? movedCname : original.cname)
-                      ? ` and the custom domain ${asName ? movedCname : original.cname}`
-                      : ''}, so {displayName}.pockethost.io reaches the copy. The copy is off for a few seconds while
-                    it's renamed. Anything written to {displayName} since step 4 isn't in the copy.
-                  </p>
+                  {@const legacy = legacyName || legacyPreview || `${displayName}-legacy`}
+                  {@const tmp = copyTempName || copy.subdomain}
+                  {@const domain = asName ? movedCname : original.cname}
+                  <ul class="flex flex-col gap-2">
+                    {@render partLine('offOriginal', `Power off ${displayName}`)}
+                    {@render partLine('offCopy', `Power off ${tmp} for a few seconds`)}
+                    {@render partLine(
+                      'renameOriginal',
+                      `Rename ${displayName} to ${legacy}${domain ? ` and remove ${domain} from it` : ''}`
+                    )}
+                    {@render partLine(
+                      'renameCopy',
+                      `Rename ${tmp} to ${displayName}${domain ? ` and give it ${domain}` : ''}`
+                    )}
+                    {@render partLine('onCopy', `Power on ${displayName} in its new region`)}
+                  </ul>
+                  <p class="text-sm text-white/60">Anything written to {displayName} since step 4 isn't in the copy.</p>
                   <div class="rounded-lg border border-red-500/50 bg-red-500/10 p-3 flex flex-col gap-3">
                     <p class="text-sm text-red-300">
                       <strong>This step can't be undone.</strong> Test the copy first.
