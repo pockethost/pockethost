@@ -32,14 +32,56 @@
 
   let formSubdomain = ''
   let touched = false
-  $: if (!touched) formSubdomain = `${subdomain}-copy`
+
+  /** Why a name can't be used for a new instance ('' when it's free; the same check the new-instance form uses). */
+  const nameProblem = async (name: string) => {
+    try {
+      await client().client.send(`/api/signup?name=${encodeURIComponent(name)}`, {})
+      return ''
+    } catch (error) {
+      return (
+        client()
+          .parseError(error as Error)
+          .join(' ') || `${name} can't be used.`
+      )
+    }
+  }
+  const isFree = async (name: string) => (await nameProblem(name)) === ''
+
+  // suggest the first free name of <name>-copy, <name>-copy-2, <name>-copy-3...
+  let suggestedFor = ''
+  $: if (subdomain && suggestedFor !== subdomain) {
+    suggestedFor = subdomain
+    ;(async () => {
+      for (let n = 1; n <= 20; n++) {
+        const name = n === 1 ? `${subdomain}-copy` : `${subdomain}-copy-${n}`
+        if (await isFree(name)) {
+          if (!touched) formSubdomain = name
+          return
+        }
+      }
+    })()
+  }
+
+  /** Why the name in the field can't be used ('' when it's free); undefined while it's being checked. */
+  let nameError: string | undefined
+  let checkedName = ''
+  $: if (formSubdomain && checkedName !== formSubdomain) {
+    const name = formSubdomain
+    checkedName = name
+    nameError = undefined
+    nameProblem(name.trim().toLowerCase()).then((problem) => {
+      if (checkedName === name) nameError = problem
+    })
+  }
+  $: nameFree = nameError === ''
 
   let isBusy = false
   let errorMessage = ''
 
   const onDuplicate = async (e: Event) => {
     e.preventDefault()
-    if (!isFullyOff || isUnfinishedCopy || isBusy || noRoom || (onDocker && !region)) return
+    if (!isFullyOff || isUnfinishedCopy || isBusy || noRoom || !nameFree || (onDocker && !region)) return
 
     errorMessage = ''
     const name = formSubdomain.trim().toLowerCase()
@@ -104,7 +146,6 @@
         <label class="field-label" for="duplicate-subdomain">Name of the copy</label>
         <wa-input
           id="duplicate-subdomain"
-          title="Only letters, numbers and dashes are allowed"
           type="text"
           value={formSubdomain}
           oninput={(e: Event) => {
@@ -114,12 +155,15 @@
           class="w-full"
           disabled={!isFullyOff || isBusy}
         ></wa-input>
+        {#if formSubdomain && nameError}
+          <p class="text-sm text-warning">{nameError}</p>
+        {/if}
       </div>
 
       <wa-button
         type="submit"
         variant="brand"
-        disabled={!isFullyOff || isBusy || noRoom || (onDocker && !region)}
+        disabled={!isFullyOff || isBusy || noRoom || !nameFree || (onDocker && !region)}
         loading={isBusy}>Duplicate Instance</wa-button
       >
     </form>
