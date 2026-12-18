@@ -1,6 +1,6 @@
-Action required: **every instance still on our sfo-2 server needs to move to a region before February 6, 2027.** The dashboard walks you through it, one instance at a time.
+Action required: **every instance that doesn't have a region yet needs one before February 6, 2027.** The dashboard walks you through it, one instance at a time.
 
-PocketHost now runs in 30 regions around the world. For a long time every instance ran on one Docker server in San Francisco, sfo-2, and that's the server we're retiring. Everything is moving onto the new regional network.
+PocketHost now runs in 30 regions around the world. For a long time every instance ran on one Docker server in San Francisco, and that's the server we're retiring. Everything is moving onto the new regional network.
 
 ### Why
 
@@ -14,15 +14,15 @@ The old Docker server can't do any of that, so it's retiring.
 
 February 6 is the Pockening. On that day:
 
-- The sfo-2 Docker server retires.
+- The old Docker server retires.
 - SFTP retires ([details](/blog/sftp-sunset)).
 - PocketBase 0.22 and older retire ([details](/blog/pocketbase-022-sunset)).
 
-Any instance still on sfo-2 that day gets migrated to a region for you, and then powered off. It stays off until you power it back on and check that everything works.
+Any instance without a region that day gets migrated to a region for you, and then powered off. It stays off until you power it back on and check that everything works.
 
 ### How to choose a region
 
-On your [dashboard](/dashboard), every instance still on sfo-2 shows a yellow **Choose Region** button where its region would be. Click it and the dashboard takes you through these steps:
+On your [dashboard](/dashboard), every instance without a region shows a yellow **Choose Region** button where its region would be. Click it and the dashboard takes you through these steps:
 
 1. Choose a region and a name for the copy.
 2. Power off the original.
