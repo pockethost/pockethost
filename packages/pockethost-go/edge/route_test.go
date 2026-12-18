@@ -200,6 +200,9 @@ func TestFrontPeerCheckAndHealth(t *testing.T) {
 		t.Fatalf("a docker edge sets no X-Powered-By of its own: %v", got)
 	}
 	w := do("/", "173.245.48.10")
+	if !strings.Contains(w.Header().Get("Access-Control-Expose-Headers"), HeaderOriginRegion) {
+		t.Fatalf("origin headers not exposed to browsers: %q", w.Header().Get("Access-Control-Expose-Headers"))
+	}
 	if w.Code != 200 || w.Header().Get(HeaderEdgeName) != "sgp-1" || w.Header().Get(HeaderOriginName) != "sfo" {
 		t.Fatalf("allowed peer: %d %v", w.Code, w.Header())
 	}

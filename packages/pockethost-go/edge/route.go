@@ -37,6 +37,9 @@ const (
 	HeaderOriginRegion = "X-PocketHost-Origin-Region"
 )
 
+// exposeEdgeHeaders lets a browser page on another origin (the dashboard checking where an instance runs) read them.
+var exposeEdgeHeaders = strings.Join([]string{HeaderEdgeName, HeaderEdgeRegion, HeaderOriginName, HeaderOriginRegion}, ", ")
+
 // PoweredBy is the X-Powered-By on responses a Pocker edge fulfills (Node edges send "PocketHost"). An edge on another
 // runtime sets none: the instance's own server names itself (the PocketOne binary says "PocketOne", upstream
 // PocketBase says nothing). A forwarded response keeps the owner's value (or none), so the header names who fulfilled
@@ -180,6 +183,7 @@ func (s *Source) Front(fw *firewall.Firewall, ready func() bool, poweredBy strin
 			h := w.Header()
 			h.Set(HeaderEdgeName, me[0])
 			h.Set(HeaderEdgeRegion, me[1])
+			h.Add("Access-Control-Expose-Headers", exposeEdgeHeaders)
 			if ok {
 				h.Set(HeaderOriginName, origin[0])
 				h.Set(HeaderOriginRegion, origin[1])

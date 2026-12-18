@@ -6,6 +6,7 @@
   import { client } from '$src/pocketbase-client'
   import { isInstanceFullyOff } from '$util/instancePower'
   import { freeCopyName, freeSuffixedName, nameProblem } from '$util/instanceName'
+  import { flagOf, type Region } from '$util/regionGroups'
   import { edgeRegionMap, isOnDockerServer, selectableRegions } from '$util/regions'
   import {
     globalInstancesStore,
@@ -142,10 +143,28 @@
   // Step 5: both answer /api/health (keys: instance id; 'live' for the copy under its new name in step 8)
   type Health = 'checking' | 'ok' | 'failed'
   let health: Record<string, Health> = {}
-  $: healthDone = onDone && !!original && !!copy && health[original.id] === 'ok' && health[copy.id] === 'ok'
+  /** Per health check: the region the edge says runs the instance (X-PocketHost-Origin-Region; '' when not sent). */
+  let originRegion: Record<string, string> = {}
+  /** Whether a check's answer came from the region the instance is placed in. */
+  const inRegion = (
+    i: InstanceFields | undefined,
+    key: string,
+    map: Record<string, Region>,
+    origins: Record<string, string>
+  ) => {
+    const want = i?.edge ? map[i.edge] : undefined
+    return !!want && origins[key] === want.id
+  }
+  $: healthDone =
+    onDone &&
+    !!original &&
+    !!copy &&
+    health[original.id] === 'ok' &&
+    health[copy.id] === 'ok' &&
+    inRegion(copy, copy.id, $regionMap, originRegion)
 
   // Step 8: the copy answers under the original's name
-  $: liveDone = health.live === 'ok'
+  $: liveDone = health.live === 'ok' && inRegion(copy, 'live', $regionMap, originRegion)
 
   // Steps 6 and 7 are the manual test and making the copy live; once step 7 has started (as= is set), the earlier steps
   // count as done even though the original is now off.
@@ -325,6 +344,7 @@
       try {
         const res = await fetch(healthUrl(i), { cache: 'no-store', signal: AbortSignal.timeout(15_000) })
         if (res.ok) {
+          originRegion = { ...originRegion, [key]: res.headers.get('X-PocketHost-Origin-Region') ?? '' }
           health = { ...health, [key]: 'ok' }
           return
         }
@@ -346,9 +366,15 @@
     liveStarted = true
     void check(copy, 'live')
   }
+  /** The copy answered, but not (or not provably) from its region. */
+  $: wrongRegion =
+    !!copy &&
+    ((step === 5 && health[copy.id] === 'ok' && !inRegion(copy, copy.id, $regionMap, originRegion)) ||
+      (step === 8 && health.live === 'ok' && !inRegion(copy, 'live', $regionMap, originRegion)))
   const recheck = () => {
-    if (step === 8 && copy && health.live === 'failed') return void check(copy, 'live')
+    if (step === 8 && copy && (health.live === 'failed' || wrongRegion)) return void check(copy, 'live')
     for (const i of [original, copy]) if (i && health[i.id] === 'failed') void check(i)
+    if (step === 5 && copy && wrongRegion) void check(copy)
   }
 
   const steps = [
@@ -361,6 +387,16 @@
     'Complete migration',
     'Check the copy under its new name',
   ]
+  /** The region line's text; map and origins are passed so the template re-renders when they change. */
+  const regionText = (i: InstanceFields, key: string, map: Record<string, Region>, origins: Record<string, string>) => {
+    const want = i.edge ? map[i.edge] : undefined
+    const got = origins[key]
+    if (!want) return { ok: false, text: 'Region unknown' }
+    const label = `${flagOf(want.country)} ${want.name || want.id}`
+    if (got === want.id) return { ok: true, text: `Running in ${label}` }
+    if (!got) return { ok: false, text: `Expected ${label}; the edge didn't say where it runs` }
+    return { ok: false, text: `Expected ${label}, but it answered from ${got}` }
+  }
   const healthLabel: Record<Health, string> = { checking: 'Checking…', ok: 'Running', failed: 'Not answering' }
 </script>
 
@@ -375,6 +411,25 @@
     {/if}
     <span class={live || parts[key] === 'done' ? 'text-white' : 'text-white/70'}>{label}</span>
   </li>
+{/snippet}
+
+{#snippet regionLine(i: InstanceFields | undefined, key: string)}
+  {#if i}
+    {@const r = regionText(i, key, $regionMap, originRegion)}
+    <p class="text-sm flex items-center gap-2">
+      {#if health[key] !== 'ok'}
+        <wa-spinner></wa-spinner>
+        <span class="text-white/50">Checking where it runs…</span>
+      {:else}
+        {#if r.ok}
+          <wa-icon name="circle-check" class="text-green-500"></wa-icon>
+        {:else}
+          <wa-icon name="triangle-exclamation" class="text-warning"></wa-icon>
+        {/if}
+        <span class={r.ok ? 'text-white/70' : 'text-warning'}>{i.subdomain}: {r.text}</span>
+      {/if}
+    </p>
+  {/if}
 {/snippet}
 
 {#snippet healthLine(i: InstanceFields | undefined, key: string, label: string)}
@@ -447,13 +502,17 @@
                 {#if copy && health[copy.id]}
                   {@render healthLine(original, original.id, `${asName || original.subdomain} (original)`)}
                   {@render healthLine(copy, copy.id, `${copy.subdomain} (copy)`)}
+                  {@render regionLine(copy, copy.id)}
                 {:else}
                   <p class="text-sm text-white/60">Both answered /api/health.</p>
                 {/if}
               </div>
             {/if}
             {#if n === 8 && n < step}
-              <div class="mt-2 ml-9">{@render healthLine(copy, 'live', `${asName} (in its new region)`)}</div>
+              <div class="mt-2 ml-9 flex flex-col gap-1">
+                {@render healthLine(copy, 'live', `${asName} (in its new region)`)}
+                {@render regionLine(copy, 'live')}
+              </div>
             {/if}
             {#if n === 7 && n < step}
               <p class="text-sm text-white/60 mt-2 ml-9">
@@ -535,6 +594,7 @@
                 {:else if n === 5}
                   {@render healthLine(original, original.id, `${original.subdomain} (original)`)}
                   {@render healthLine(copy, copy?.id ?? '', `${copy?.subdomain} (copy)`)}
+                  {@render regionLine(copy, copy?.id ?? '')}
                 {:else if n === 6 && copy}
                   <p class="text-sm text-white/70">
                     Test {copy.subdomain} the way you use {original.subdomain}: sign in to its Admin, check your data
@@ -592,8 +652,15 @@
                   </div>
                 {:else if n === 8}
                   {@render healthLine(copy, 'live', `${asName} (in its new region)`)}
+                  {@render regionLine(copy, 'live')}
                 {/if}
-                {#if (n === 5 || n === 8) && Object.values(health).includes('failed')}
+                {#if (n === 5 || n === 8) && wrongRegion}
+                  <p class="text-sm text-white/70">
+                    If this doesn't clear when you check again,
+                    <a href="/support" class="text-primary hover:underline">contact support</a>.
+                  </p>
+                  <wa-button variant="neutral" onclick={recheck}>Check again</wa-button>
+                {:else if (n === 5 || n === 8) && Object.values(health).includes('failed')}
                   <p class="text-sm text-white/70">
                     Check its Logs tab, then try again. If it still doesn't answer,
                     <a href="/support" class="text-primary hover:underline">contact support</a>.
