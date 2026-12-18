@@ -25,7 +25,7 @@
    * tested=1, as=<the original's name>, legacy=<its new name>, cname=<its custom domain>, live=1.
    */
 
-  const { duplicateInstance, getDuplicateOptions, updateInstance } = client()
+  const { deleteInstance, duplicateInstance, getDuplicateOptions, updateInstance } = client()
   const regionMap = edgeRegionMap()
   const regions = selectableRegions()
 
@@ -223,6 +223,35 @@
     freeSuffixedName(original.subdomain, 'legacy').then((n) => (legacyPreview = n))
   }
 
+  /** Until the migration is completed, the customer can throw the copy away and go again (another region, fresh data). */
+  const startOver = () =>
+    run(async () => {
+      const c = current(copyId)
+      if (
+        c &&
+        !confirm(`Delete ${c.subdomain} and start again? Its data is deleted. ${original!.subdomain} isn't changed.`)
+      )
+        return
+      if (c) {
+        await setPower(c, false)
+        await waitStopped(c.id)
+        await deleteInstance({ id: c.id })
+        globalInstancesStore.update(({ [c.id]: _, ...rest }) => rest)
+      }
+      copyId = ''
+      tested = false
+      chosen = false
+      touched = false
+      suggestedFor = ''
+      health = {}
+      bothStarted = false
+      typedName = ''
+      const url = new URL(get(page).url)
+      url.searchParams.delete('copy')
+      url.searchParams.delete('tested')
+      await goto(url, { replaceState: true, noScroll: true, keepFocus: true })
+    })
+
   // Safe to run again after a failure part way: each part checks what's already done.
   const makeLive = () =>
     run(async () => {
@@ -306,7 +335,7 @@
     'Power both on',
     'Check that both are running',
     'Test the copy',
-    'Migrate',
+    'Complete migration',
     'Check the copy under its new name',
   ]
   const healthLabel: Record<Health, string> = { checking: 'Checking…', ok: 'Running', failed: 'Not answering' }
@@ -353,8 +382,8 @@
     <h1 class="text-2xl font-semibold mt-4">Choose a region for {displayName}</h1>
     <p class="text-sm text-white/70 mt-2">
       {displayName} is on our sfo-2 server, which takes no new instances. These steps copy it into the region you choose,
-      on the latest PocketBase, and switch it over once you've tested the copy. The original is kept, powered off, until you
-      delete it.
+      on the latest PocketBase, and switch it over once you've tested the copy. Until you complete the migration you can start
+      over as often as you like, in the same region or another. The original is kept, powered off, until you delete it.
     </p>
 
     {#if !onDocker && !copyId}
@@ -466,7 +495,7 @@
                   {:else if copyFailed}
                     <p class="text-sm text-warning">The copy failed: {copy?.duplicateError}</p>
                     <p class="text-sm text-white/70">
-                      {original.subdomain} wasn't changed. Delete {copy?.subdomain} from its Delete tab and start again, or
+                      {original.subdomain} wasn't changed. Start over to try again, or
                       <a href="/support" class="text-primary hover:underline">contact support</a>.
                     </p>
                   {:else}
@@ -535,7 +564,7 @@
                       variant="danger"
                       loading={busy}
                       disabled={busy || (!asName && typedName.trim().toLowerCase() !== original.subdomain)}
-                      onclick={makeLive}>{asName ? 'Try again' : 'Migrate now'}</wa-button
+                      onclick={makeLive}>{asName ? 'Try again' : 'Complete Migration'}</wa-button
                     >
                   </div>
                 {:else if n === 8}
@@ -550,6 +579,16 @@
                 {/if}
                 {#if error}
                   <p class="text-sm text-warning">{error}</p>
+                {/if}
+                {#if copyId && !asName && n >= 3 && (n > 3 || copyFailed)}
+                  <button
+                    type="button"
+                    class="self-start text-sm text-white/50 hover:text-white underline cursor-pointer"
+                    disabled={busy}
+                    onclick={startOver}
+                  >
+                    Start over: delete {copy?.subdomain ?? 'the copy'} and choose a region again
+                  </button>
                 {/if}
               </div>
             {/if}
