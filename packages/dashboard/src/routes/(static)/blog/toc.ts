@@ -8,6 +8,14 @@ export type BlogTocEntry = {
 
 export const toc: BlogTocEntry[] = [
   {
+    title: 'Action Required: Choose Your Region',
+    path: '/blog/choose-your-region',
+    description:
+      'Every instance still on our sfo-2 server needs to move to one of our 30 regions before February 6, 2027. The dashboard walks you through it. Instances left on sfo-2 are migrated for you that day and powered off until you check them.',
+    date: 'Dec 18, 2026',
+    author: 'capn',
+  },
+  {
     title: 'Pick a Region for New Instances',
     path: '/blog/pick-your-region',
     description:
