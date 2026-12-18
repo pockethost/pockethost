@@ -29,10 +29,26 @@
   const regionMap = edgeRegionMap()
   const regions = selectableRegions()
 
-  const param = (k: string) => get(page).url.searchParams.get(k) ?? ''
+  // Progress is kept in the URL and in this browser (per original), so leaving the page and coming back resumes it.
+  const storageKey = `ph-move:${get(page).params.instanceId}`
+  const saved = (): Record<string, string> => {
+    try {
+      return JSON.parse(localStorage.getItem(storageKey) ?? '{}')
+    } catch {
+      return {}
+    }
+  }
+  const param = (k: string) => get(page).url.searchParams.get(k) ?? saved()[k] ?? ''
   const saveParams = async (p: Record<string, string>) => {
+    localStorage.setItem(storageKey, JSON.stringify({ ...saved(), ...p }))
     const url = new URL(get(page).url)
     for (const [k, v] of Object.entries(p)) url.searchParams.set(k, v)
+    await goto(url, { replaceState: true, noScroll: true, keepFocus: true })
+  }
+  const clearParams = async () => {
+    localStorage.removeItem(storageKey)
+    const url = new URL(get(page).url)
+    url.search = ''
     await goto(url, { replaceState: true, noScroll: true, keepFocus: true })
   }
   const current = (instanceId: string) => get(globalInstancesStore)[instanceId as InstanceId] as InstanceFields
@@ -41,6 +57,16 @@
   $: original = $globalInstancesStore[id] as InstanceFields | undefined
   let copyId = param('copy') as InstanceId | ''
   $: copy = copyId ? ($globalInstancesStore[copyId] as InstanceFields | undefined) : undefined
+  // Another browser, or cleared storage: pick up the newest copy of this original (before the migration is completed).
+  $: if (!copyId && !asName && $globalInstancesStoreReady) {
+    const found = Object.values($globalInstancesStore)
+      .filter((i) => i.duplicateOf === id && i.duplicateStatus)
+      .sort((a, b) => b.created.localeCompare(a.created))[0]
+    if (found) {
+      copyId = found.id
+      void saveParams({ copy: found.id })
+    }
+  }
   $: onDocker = !!original && isOnDockerServer($regionMap, original.edge) === true
 
   let tested = param('tested') === '1'
@@ -246,10 +272,7 @@
       health = {}
       bothStarted = false
       typedName = ''
-      const url = new URL(get(page).url)
-      url.searchParams.delete('copy')
-      url.searchParams.delete('tested')
-      await goto(url, { replaceState: true, noScroll: true, keepFocus: true })
+      await clearParams()
     })
 
   // Safe to run again after a failure part way: each part checks what's already done.
