@@ -19,7 +19,7 @@
 
   /**
    * Choose a region for an instance on sfo-2 (the Docker server), step by step: name the copy, power the original off,
-   * copy it into the region, power both on, check both answer /api/health, test the copy by hand, then make it live
+   * copy it into the region, power both on, check both answer /api/health, test the copy by hand, then migrate
    * (the original is powered off and renamed <name>-legacy; the copy takes the original's name and custom domain) and
    * check it answers under that name. Progress is kept in the URL, so a reload picks up where it was: copy=<copy id>,
    * tested=1, as=<the original's name>, legacy=<its new name>, cname=<its custom domain>, live=1.
@@ -196,6 +196,9 @@
     await saveParams({ tested: '1' })
   }
 
+  /** Step 7 runs only once the customer types the original's name. */
+  let typedName = ''
+
   /** The name the original gets in step 7, shown before it runs. */
   let legacyPreview = ''
   let previewFor = ''
@@ -210,12 +213,7 @@
       if (!asName) {
         const legacy = legacyPreview || (await freeSuffixedName(original!.subdomain, 'legacy'))
         if (!legacy) throw new Error(`No free name for ${original!.subdomain}-legacy. Please contact support.`)
-        if (
-          !confirm(
-            `Power off ${original!.subdomain} and rename it ${legacy}, then give ${copy!.subdomain} the name ${original!.subdomain}${original!.cname ? ` and the domain ${original!.cname}` : ''}?`
-          )
-        )
-          return
+        if (typedName.trim().toLowerCase() !== original!.subdomain) return
         asName = original!.subdomain
         legacyName = legacy
         movedCname = original!.cname ?? ''
@@ -285,7 +283,7 @@
     'Power both on',
     'Check that both are running',
     'Test the copy',
-    'Make the copy live',
+    'Migrate',
     'Check the copy under its new name',
   ]
   const healthLabel: Record<Health, string> = { checking: 'Checking…', ok: 'Running', failed: 'Not answering' }
@@ -403,7 +401,7 @@
                       <p class="text-sm text-warning">{nameError}</p>
                     {/if}
                     <p class="text-xs text-white/50">
-                      This name is temporary: in step 7 the copy takes the name {original.subdomain}.
+                      This name is temporary: when you migrate, the copy takes the name {original.subdomain}.
                     </p>
                     <wa-button type="submit" variant="brand" disabled={!region || noRoom || nameError !== ''}
                       >Next</wa-button
@@ -471,9 +469,29 @@
                       : ''}, so {displayName}.pockethost.io reaches the copy. The copy is off for a few seconds while
                     it's renamed. Anything written to {displayName} since step 4 isn't in the copy.
                   </p>
-                  <wa-button variant="brand" loading={busy} disabled={busy} onclick={makeLive}
-                    >{asName ? 'Try again' : 'Make the copy live'}</wa-button
-                  >
+                  <div class="rounded-lg border border-red-500/50 bg-red-500/10 p-3 flex flex-col gap-3">
+                    <p class="text-sm text-red-300">
+                      <strong>This step can't be undone.</strong> Test the copy first.
+                    </p>
+                    {#if !asName}
+                      <label class="text-sm text-white/70" for="move-confirm"
+                        >Type <strong class="text-white">{original.subdomain}</strong> to confirm</label
+                      >
+                      <wa-input
+                        id="move-confirm"
+                        type="text"
+                        autocomplete="off"
+                        value={typedName}
+                        oninput={(e: Event) => (typedName = (e.currentTarget as HTMLInputElement).value)}
+                      ></wa-input>
+                    {/if}
+                    <wa-button
+                      variant="danger"
+                      loading={busy}
+                      disabled={busy || (!asName && typedName.trim().toLowerCase() !== original.subdomain)}
+                      onclick={makeLive}>{asName ? 'Try again' : 'Migrate now'}</wa-button
+                    >
+                  </div>
                 {:else if n === 8}
                   {@render healthLine(copy, 'live', `${asName} (in its new region)`)}
                 {/if}
