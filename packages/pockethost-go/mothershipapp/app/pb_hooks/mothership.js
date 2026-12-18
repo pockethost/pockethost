@@ -938,9 +938,9 @@ const lsHubMovedFrom = (note) => {
 	return note.startsWith(prefix) ? note.slice(prefix.length).split(` `)[0] ?? `` : ``;
 };
 /**
-* The Lemon Squeezy subscriptions the user's Billing items replace, each with when its Stripe subscription started:
-* the id is in the Stripe subscription's metadata, kept in the item's `data` (a PayPal move), or in the item's note
-* (a Migration Hub move).
+* The Lemon Squeezy subscriptions the user's Billing items replace, each with when its Stripe subscription started: the
+* id is in the Stripe subscription's metadata, kept in the item's `data` (a PayPal move), or in the item's note (a
+* Migration Hub move).
 */
 const loadLsReplacements = (app, userId) => {
 	const out = {};

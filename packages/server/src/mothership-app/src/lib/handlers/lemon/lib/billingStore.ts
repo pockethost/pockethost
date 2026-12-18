@@ -127,9 +127,9 @@ export const lsHubMovedFrom = (note: string): string => {
 }
 
 /**
- * The Lemon Squeezy subscriptions the user's Billing items replace, each with when its Stripe subscription started:
- * the id is in the Stripe subscription's metadata, kept in the item's `data` (a PayPal move), or in the item's note
- * (a Migration Hub move).
+ * The Lemon Squeezy subscriptions the user's Billing items replace, each with when its Stripe subscription started: the
+ * id is in the Stripe subscription's metadata, kept in the item's `data` (a PayPal move), or in the item's note (a
+ * Migration Hub move).
  */
 export const loadLsReplacements = (app: core.App, userId: string): Record<string, string> => {
   const out: Record<string, string> = {}
