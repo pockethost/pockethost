@@ -23,7 +23,7 @@
   $: cut = expanded || others.length <= NAMED_MAX + 1 ? others.length : NAMED_MAX
   $: listed = others.slice(0, cut)
   $: moreCount = others.length - cut
-  const duplicateHref = (id: string) => `/instances/${id}/duplicate`
+  const duplicateHref = (id: string) => `/move/${id}`
   const linkClass = 'text-primary hover:underline'
 </script>
 
@@ -32,7 +32,7 @@
     <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
     <strong>Move your instances off our sfo-2 server.</strong>
     {#if current && others.length === 0}
-      Power this instance off, then <a href={duplicateHref(current.id)} class={linkClass}>duplicate it</a> into a new region.
+      <a href={duplicateHref(current.id)} class={linkClass}>Choose a region</a> for this instance.
     {:else}
       {#if current}<a href={duplicateHref(current.id)} class={linkClass}>This instance</a>{listed.length > 0
           ? ', '
@@ -44,7 +44,7 @@
           class="{linkClass} cursor-pointer"
           on:click={() => (expanded = true)}>{moreCount} more</button
         >{/if}
-      {affected.length > 1 ? 'are' : 'is'} still there. Power each one off, then duplicate it into a new region.
+      {affected.length > 1 ? 'are' : 'is'} still there. Choose a region for each one: we copy it there.
     {/if}
     The copy runs the latest PocketBase. Test it, then rename the two so the copy takes the old name. The original stays as
     it is until you delete it.

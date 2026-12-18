@@ -6,6 +6,7 @@
   import { upsertGlobalInstance, versions } from '$util/stores'
   import { isInstanceFullyOff } from '$util/instancePower'
   import { edgeRegionMap, isOnDockerServer } from '$util/regions'
+  import { freeCopyName, nameProblem } from '$util/instanceName'
   import { instance } from '../store'
 
   const { duplicateInstance, getDuplicateOptions } = client()
@@ -33,34 +34,13 @@
   let formSubdomain = ''
   let touched = false
 
-  /** Why a name can't be used for a new instance ('' when it's free; the same check the new-instance form uses). */
-  const nameProblem = async (name: string) => {
-    try {
-      await client().client.send(`/api/signup?name=${encodeURIComponent(name)}`, {})
-      return ''
-    } catch (error) {
-      return (
-        client()
-          .parseError(error as Error)
-          .join(' ') || `${name} can't be used.`
-      )
-    }
-  }
-  const isFree = async (name: string) => (await nameProblem(name)) === ''
-
   // suggest the first free name of <name>-copy, <name>-copy-2, <name>-copy-3...
   let suggestedFor = ''
   $: if (subdomain && suggestedFor !== subdomain) {
     suggestedFor = subdomain
-    ;(async () => {
-      for (let n = 1; n <= 20; n++) {
-        const name = n === 1 ? `${subdomain}-copy` : `${subdomain}-copy-${n}`
-        if (await isFree(name)) {
-          if (!touched) formSubdomain = name
-          return
-        }
-      }
-    })()
+    freeCopyName(subdomain).then((name) => {
+      if (name && !touched) formSubdomain = name
+    })
   }
 
   /** Why the name in the field can't be used ('' when it's free); undefined while it's being checked. */

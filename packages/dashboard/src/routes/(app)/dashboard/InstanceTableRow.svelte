@@ -8,6 +8,7 @@
   import { isInstanceShuttingDown, reportPowerChangeError } from '$util/instancePower'
   import InstanceFavoriteButton from '$components/InstanceFavoriteButton.svelte'
   import Toggle from '../instances/[instanceId]/Toggle.svelte'
+  import { edgeRegionMap, isOnDockerServer } from '$util/regions'
   import type { InstanceFields } from '@pockethost/server/common'
 
   export let instance: InstanceFields
@@ -15,6 +16,10 @@
   export let onToggleFavorite: () => void = () => {}
 
   $: isShuttingDown = isInstanceShuttingDown(instance)
+
+  // on sfo-2 (the Docker server): the instance has no region yet
+  const regionMap = edgeRegionMap()
+  $: onDocker = isOnDockerServer($regionMap, instance.edge) === true
 
   const { updateInstance } = client()
 
@@ -66,7 +71,20 @@
     <InstanceRuntimeBadge {instance} />
   </td>
   <td class="instance-table-version">v{instance.version}</td>
-  <td class="instance-table-region"><InstanceRegionBadge edge={instance.edge} /></td>
+  <td class="instance-table-region">
+    {#if onDocker}
+      <a
+        href="/move/{instance.id}"
+        onclick={(e) => e.stopPropagation()}
+        class="shrink-0 inline-flex items-center h-6 px-2 rounded-full text-xs font-semibold leading-none text-warning border border-warning/40 bg-warning/10 hover:bg-warning/20"
+        title="This instance is on our sfo-2 server. Copy it into a region."
+      >
+        Choose Region
+      </a>
+    {:else}
+      <InstanceRegionBadge edge={instance.edge} />
+    {/if}
+  </td>
   <td class="instance-table-admin">
     <a
       href={INSTANCE_ADMIN_URL(instance)}
