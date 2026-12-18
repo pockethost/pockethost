@@ -3,6 +3,7 @@
   import { page } from '$app/stores'
   import RegionSelect from '$components/RegionSelect.svelte'
   import { INSTANCE_BARE_HOST, PUBLIC_HTTP_PROTOCOL } from '$lib/appEnv'
+  import { migratedTo } from '$lib/regionMove'
   import { client } from '$src/pocketbase-client'
   import { isInstanceFullyOff } from '$util/instancePower'
   import { freeCopyName, freeSuffixedName, nameProblem } from '$util/instanceName'
@@ -58,6 +59,18 @@
   $: original = $globalInstancesStore[id] as InstanceFields | undefined
   let copyId = param('copy') as InstanceId | ''
   $: copy = copyId ? ($globalInstancesStore[copyId] as InstanceFields | undefined) : undefined
+  // Already migrated (in another browser, or by renaming by hand): its copy has the original's name; show it as done
+  // rather than resume the copy.
+  $: if (!asName && original && $globalInstancesStoreReady) {
+    const took = migratedTo($globalInstancesStore, original)
+    if (took) {
+      copyId = took.id
+      asName = took.subdomain
+      legacyName = original.subdomain
+      tested = true
+      live = true
+    }
+  }
   // Another browser, or cleared storage: pick up the newest copy of this original (before the migration is completed).
   $: if (!copyId && !asName && $globalInstancesStoreReady) {
     const found = Object.values($globalInstancesStore)

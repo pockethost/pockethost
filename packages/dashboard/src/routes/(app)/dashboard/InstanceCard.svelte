@@ -2,12 +2,13 @@
   import { goto } from '$app/navigation'
   import { INSTANCE_ADMIN_URL, INSTANCE_URL } from '$lib/appEnv'
   import { client } from '$src/pocketbase-client'
-  import { patchGlobalInstance } from '$util/stores'
+  import { globalInstancesStore, patchGlobalInstance } from '$util/stores'
   import InstanceFavoriteButton from '$components/InstanceFavoriteButton.svelte'
   import Toggle from '../instances/[instanceId]/Toggle.svelte'
   import InstanceRuntimeBadge from '$components/InstanceRuntimeBadge.svelte'
   import InstanceRegionBadge from '$components/InstanceRegionBadge.svelte'
   import { isInstanceShuttingDown, reportPowerChangeError } from '$util/instancePower'
+  import { migratedTo } from '$lib/regionMove'
   import { edgeRegionMap, isOnDockerServer } from '$util/regions'
   import type { InstanceFields } from '@pockethost/server/common'
 
@@ -19,7 +20,8 @@
 
   // on sfo-2 (the Docker server): the instance has no region yet
   const regionMap = edgeRegionMap()
-  $: onDocker = isOnDockerServer($regionMap, instance.edge) === true
+  // (an original whose copy has taken over has nowhere to go: it waits, powered off, until it's deleted)
+  $: onDocker = isOnDockerServer($regionMap, instance.edge) === true && !migratedTo($globalInstancesStore, instance)
 
   const { updateInstance } = client()
 
