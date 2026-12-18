@@ -11,7 +11,7 @@ export const toc: BlogTocEntry[] = [
     title: 'Action Required: Choose Your Region',
     path: '/blog/choose-your-region',
     description:
-      "Every instance that doesn't have a region yet needs one of our 30 regions before February 6, 2027. The dashboard walks you through it. Instances still without a region that day are migrated for you and powered off until you check them.",
+      'PocketHost now runs in 30 regions, and every instance needs one. Choose a region for each of your instances before February 6, 2027: in a region it runs the latest PocketBase and stays up to date.',
     date: 'Dec 18, 2026',
     author: 'capn',
   },
