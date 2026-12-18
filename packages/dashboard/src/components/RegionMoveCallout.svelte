@@ -46,8 +46,8 @@
         >{/if}
       {affected.length > 1 ? 'are' : 'is'} still there. Choose a region for each one: we copy it there.
     {/if}
-    The copy runs the latest PocketBase. Test it, then rename the two so the copy takes the old name. The original stays as
-    it is until you delete it.
+    The copy runs the latest PocketBase. After you test it, it takes over the name and custom domain, and the original is
+    kept, powered off, until you delete it.
     {#if anyLegacy(affected)}
       PocketHost is retiring PocketBase 0.22 and older on {LEGACY_SUNSET_DATE}.
       <a href={LEGACY_SUNSET_BLOG} class={linkClass}>Details</a>

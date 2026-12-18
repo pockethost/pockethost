@@ -5,7 +5,7 @@
   import { INSTANCE_BARE_HOST, PUBLIC_HTTP_PROTOCOL } from '$lib/appEnv'
   import { client } from '$src/pocketbase-client'
   import { isInstanceFullyOff } from '$util/instancePower'
-  import { freeCopyName, nameProblem } from '$util/instanceName'
+  import { freeCopyName, freeSuffixedName, nameProblem } from '$util/instanceName'
   import { edgeRegionMap, isOnDockerServer, selectableRegions } from '$util/regions'
   import {
     globalInstancesStore,
@@ -15,22 +15,41 @@
   } from '$util/stores'
   import type { InstanceFields, InstanceId } from '@pockethost/server/common'
   import { onDestroy } from 'svelte'
+  import { get } from 'svelte/store'
 
   /**
    * Choose a region for an instance on sfo-2 (the Docker server), step by step: name the copy, power the original off,
-   * copy it into the region, power both on, check both answer /api/health, then open the copy. The copy's id is kept in
-   * the URL (?copy=), so a reload picks up where it was.
+   * copy it into the region, power both on, check both answer /api/health, test the copy by hand, then make it live
+   * (the original is powered off and renamed <name>-legacy; the copy takes the original's name and custom domain) and
+   * check it answers under that name. Progress is kept in the URL, so a reload picks up where it was: copy=<copy id>,
+   * tested=1, as=<the original's name>, legacy=<its new name>, cname=<its custom domain>, live=1.
    */
 
   const { duplicateInstance, getDuplicateOptions, updateInstance } = client()
   const regionMap = edgeRegionMap()
   const regions = selectableRegions()
 
+  const param = (k: string) => get(page).url.searchParams.get(k) ?? ''
+  const saveParams = async (p: Record<string, string>) => {
+    const url = new URL(get(page).url)
+    for (const [k, v] of Object.entries(p)) url.searchParams.set(k, v)
+    await goto(url, { replaceState: true, noScroll: true, keepFocus: true })
+  }
+  const current = (instanceId: string) => get(globalInstancesStore)[instanceId as InstanceId] as InstanceFields
+
   $: id = $page.params.instanceId as InstanceId
   $: original = $globalInstancesStore[id] as InstanceFields | undefined
-  let copyId = ($page.url.searchParams.get('copy') ?? '') as InstanceId | ''
+  let copyId = param('copy') as InstanceId | ''
   $: copy = copyId ? ($globalInstancesStore[copyId] as InstanceFields | undefined) : undefined
   $: onDocker = !!original && isOnDockerServer($regionMap, original.edge) === true
+
+  let tested = param('tested') === '1'
+  let asName = param('as')
+  let legacyName = param('legacy')
+  let movedCname = param('cname')
+  let live = param('live') === '1'
+  /** The original's name: once the copy goes live, the original's record has been renamed. */
+  $: displayName = asName || original?.subdomain || ''
 
   // Step 1: region and name
   let region = ''
@@ -47,7 +66,7 @@
   let name = ''
   let touched = false
   let suggestedFor = ''
-  $: if (original && suggestedFor !== original.subdomain) {
+  $: if (original && !copyId && suggestedFor !== original.subdomain) {
     suggestedFor = original.subdomain
     freeCopyName(original.subdomain).then((n) => {
       if (n && !touched) name = n
@@ -78,12 +97,35 @@
   // Step 4: power both on
   $: onDone = copyDone && !!original?.power && !!copy?.power
 
-  // Step 5: health
+  // Step 5: both answer /api/health (keys: instance id; 'live' for the copy under its new name in step 8)
   type Health = 'checking' | 'ok' | 'failed'
   let health: Record<string, Health> = {}
   $: healthDone = onDone && !!original && !!copy && health[original.id] === 'ok' && health[copy.id] === 'ok'
 
-  $: step = !nameDone ? 1 : !offDone ? 2 : !copyDone ? 3 : !onDone ? 4 : !healthDone ? 5 : 6
+  // Step 8: the copy answers under the original's name
+  $: liveDone = health.live === 'ok'
+
+  // Steps 6 and 7 are the manual test and making the copy live; once step 7 has started (as= is set), the earlier steps
+  // count as done even though the original is now off.
+  $: step = !asName
+    ? !nameDone
+      ? 1
+      : !offDone
+        ? 2
+        : !copyDone
+          ? 3
+          : !onDone
+            ? 4
+            : !healthDone
+              ? 5
+              : !tested
+                ? 6
+                : 7
+    : !live
+      ? 7
+      : !liveDone
+        ? 8
+        : 9
 
   let busy = false
   let error = ''
@@ -113,6 +155,19 @@
     }
   }
 
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+  /** Renaming and moving a custom domain need the instance off and stopped. */
+  const waitStopped = async (instanceId: string) => {
+    const until = Date.now() + 120_000
+    while (Date.now() < until) {
+      const i = current(instanceId)
+      if (i && !i.power && `${i.status}`.toLowerCase() === 'idle') return
+      await sleep(1000)
+    }
+    throw new Error(`${current(instanceId)?.subdomain ?? 'An instance'} didn't stop within two minutes. Try again.`)
+  }
+
   const choose = (e: Event) => {
     e.preventDefault()
     if (!region || noRoom || nameError !== '') return
@@ -127,9 +182,7 @@
       const { instance: created } = await duplicateInstance(original!.id, name, region)
       upsertGlobalInstance(created)
       copyId = created.id
-      const url = new URL($page.url)
-      url.searchParams.set('copy', created.id)
-      await goto(url, { replaceState: true, noScroll: true, keepFocus: true })
+      await saveParams({ copy: created.id })
     })
 
   const powerOn = () =>
@@ -138,34 +191,90 @@
       await setPower(copy!, true)
     })
 
+  const markTested = async () => {
+    tested = true
+    await saveParams({ tested: '1' })
+  }
+
+  /** The name the original gets in step 7, shown before it runs. */
+  let legacyPreview = ''
+  let previewFor = ''
+  $: if (step === 7 && !asName && original && previewFor !== original.subdomain) {
+    previewFor = original.subdomain
+    freeSuffixedName(original.subdomain, 'legacy').then((n) => (legacyPreview = n))
+  }
+
+  // Safe to run again after a failure part way: each part checks what's already done.
+  const makeLive = () =>
+    run(async () => {
+      if (!asName) {
+        const legacy = legacyPreview || (await freeSuffixedName(original!.subdomain, 'legacy'))
+        if (!legacy) throw new Error(`No free name for ${original!.subdomain}-legacy. Please contact support.`)
+        if (
+          !confirm(
+            `Power off ${original!.subdomain} and rename it ${legacy}, then give ${copy!.subdomain} the name ${original!.subdomain}${original!.cname ? ` and the domain ${original!.cname}` : ''}?`
+          )
+        )
+          return
+        asName = original!.subdomain
+        legacyName = legacy
+        movedCname = original!.cname ?? ''
+        await saveParams({ as: asName, legacy: legacyName, cname: movedCname })
+      }
+      await setPower(current(id), false)
+      await setPower(current(copyId), false)
+      await waitStopped(id)
+      await waitStopped(copyId)
+      const o = current(id)
+      if (o.subdomain !== legacyName || o.cname) {
+        await updateInstance({ id: o.id, fields: { subdomain: legacyName, cname: '' } })
+        patchGlobalInstance(o.id, { subdomain: legacyName, cname: '' })
+      }
+      const c = current(copyId)
+      if (c.subdomain !== asName || (c.cname ?? '') !== movedCname) {
+        await updateInstance({ id: c.id, fields: { subdomain: asName, cname: movedCname } })
+        patchGlobalInstance(c.id, { subdomain: asName, cname: movedCname })
+      }
+      await setPower(current(copyId), true)
+      live = true
+      await saveParams({ live: '1' })
+    })
+
   // An instance starts on its first request, so each check retries for up to two minutes.
   let destroyed = false
   onDestroy(() => (destroyed = true))
   const healthUrl = (i: InstanceFields) => `${PUBLIC_HTTP_PROTOCOL}//${INSTANCE_BARE_HOST(i)}/api/health`
-  const check = async (i: InstanceFields) => {
-    health = { ...health, [i.id]: 'checking' }
+  const instanceUrl = (i: InstanceFields) => `${PUBLIC_HTTP_PROTOCOL}//${INSTANCE_BARE_HOST(i)}`
+  const check = async (i: InstanceFields, key: string = i.id) => {
+    health = { ...health, [key]: 'checking' }
     const until = Date.now() + 120_000
     while (!destroyed && Date.now() < until) {
       try {
         const res = await fetch(healthUrl(i), { cache: 'no-store', signal: AbortSignal.timeout(15_000) })
         if (res.ok) {
-          health = { ...health, [i.id]: 'ok' }
+          health = { ...health, [key]: 'ok' }
           return
         }
       } catch {
         // not up yet
       }
-      await new Promise((r) => setTimeout(r, 3000))
+      await sleep(3000)
     }
-    health = { ...health, [i.id]: 'failed' }
+    health = { ...health, [key]: 'failed' }
   }
-  let checkStarted = false
-  $: if (step === 5 && !checkStarted && original && copy) {
-    checkStarted = true
+  let bothStarted = false
+  $: if (step === 5 && !bothStarted && original && copy) {
+    bothStarted = true
     void check(original)
     void check(copy)
   }
+  let liveStarted = false
+  $: if (step === 8 && !liveStarted && copy && copy.subdomain === asName) {
+    liveStarted = true
+    void check(copy, 'live')
+  }
   const recheck = () => {
+    if (step === 8 && copy && health.live === 'failed') return void check(copy, 'live')
     for (const i of [original, copy]) if (i && health[i.id] === 'failed') void check(i)
   }
 
@@ -174,10 +283,32 @@
     'Power off the original',
     'Copy it into the new region',
     'Power both on',
-    'Check that both answer',
+    'Check that both are running',
+    'Test the copy',
+    'Make the copy live',
+    'Check the copy under its new name',
   ]
-  const healthLabel: Record<Health, string> = { checking: 'Checking…', ok: 'Healthy', failed: 'Not answering' }
+  const healthLabel: Record<Health, string> = { checking: 'Checking…', ok: 'Running', failed: 'Not answering' }
 </script>
+
+{#snippet healthLine(i: InstanceFields | undefined, key: string, label: string)}
+  {#if i}
+    <p class="text-sm flex items-center gap-2">
+      {#if health[key] === 'ok'}
+        <wa-icon name="circle-check" class="text-green-500"></wa-icon>
+      {:else if health[key] === 'failed'}
+        <wa-icon name="triangle-exclamation" class="text-warning"></wa-icon>
+      {:else}
+        <wa-spinner></wa-spinner>
+      {/if}
+      <span class="text-white/70">{label}</span>
+      <span
+        class={health[key] === 'ok' ? 'text-green-500' : health[key] === 'failed' ? 'text-warning' : 'text-white/50'}
+        >{healthLabel[health[key] ?? 'checking']}</span
+      >
+    </p>
+  {/if}
+{/snippet}
 
 <div class="max-w-2xl mx-auto pb-16">
   <a href="/dashboard" class="text-sm text-white/50 hover:text-white">← Dashboard</a>
@@ -185,10 +316,11 @@
   {#if !original}
     <p class="mt-6 text-white/70">{$globalInstancesStoreReady ? "This instance wasn't found." : 'Loading…'}</p>
   {:else}
-    <h1 class="text-2xl font-semibold mt-4">Choose a region for {original.subdomain}</h1>
+    <h1 class="text-2xl font-semibold mt-4">Choose a region for {displayName}</h1>
     <p class="text-sm text-white/70 mt-2">
-      {original.subdomain} is on our sfo-2 server, which takes no new instances. These steps copy it into the region you choose,
-      on the latest PocketBase. The original stays as it is until you delete it.
+      {displayName} is on our sfo-2 server, which takes no new instances. These steps copy it into the region you choose,
+      on the latest PocketBase, and switch it over once you've tested the copy. The original is kept, powered off, until you
+      delete it.
     </p>
 
     {#if !onDocker && !copyId}
@@ -219,9 +351,15 @@
 
             {#if n === 1 && n < step}
               <p class="text-sm text-white/60 mt-2 ml-9">
-                {copy?.subdomain ?? name} in {copy
+                {asName ? `${legacyName} → ${asName}` : (copy?.subdomain ?? name)} in {copy
                   ? (copy.edge && $regionMap[copy.edge]?.name) || 'its new region'
                   : ($regions ?? []).find((r) => r.id === region)?.name || region}
+              </p>
+            {/if}
+            {#if n === 7 && n < step}
+              <p class="text-sm text-white/60 mt-2 ml-9">
+                {asName} is the copy now{movedCname ? `, with ${movedCname}` : ''}. The original is {legacyName},
+                powered off.
               </p>
             {/if}
 
@@ -251,6 +389,9 @@
                     {#if name && nameError}
                       <p class="text-sm text-warning">{nameError}</p>
                     {/if}
+                    <p class="text-xs text-white/50">
+                      This name is temporary: in step 7 the copy takes the name {original.subdomain}.
+                    </p>
                     <wa-button type="submit" variant="brand" disabled={!region || noRoom || nameError !== ''}
                       >Next</wa-button
                     >
@@ -293,27 +434,42 @@
                   </p>
                   <wa-button variant="brand" loading={busy} disabled={busy} onclick={powerOn}>Power both on</wa-button>
                 {:else if n === 5}
-                  {#each [original, copy] as i (i?.id)}
-                    {#if i}
-                      <p class="text-sm">
-                        <span class="text-white/70">{i.subdomain}</span>
-                        <span
-                          class={health[i.id] === 'ok'
-                            ? 'text-green-500'
-                            : health[i.id] === 'failed'
-                              ? 'text-warning'
-                              : 'text-white/50'}>{healthLabel[health[i.id] ?? 'checking']}</span
-                        >
-                      </p>
-                    {/if}
-                  {/each}
-                  {#if Object.values(health).includes('failed')}
-                    <p class="text-sm text-white/70">
-                      Check its Logs tab, then try again. If it still doesn't answer,
-                      <a href="/support" class="text-primary hover:underline">contact support</a>.
-                    </p>
-                    <wa-button variant="neutral" onclick={recheck}>Check again</wa-button>
-                  {/if}
+                  {@render healthLine(original, original.id, `${original.subdomain} (original)`)}
+                  {@render healthLine(copy, copy?.id ?? '', `${copy?.subdomain} (copy)`)}
+                {:else if n === 6 && copy}
+                  <p class="text-sm text-white/70">
+                    Test {copy.subdomain} the way you use {original.subdomain}: sign in to its Admin, check your data
+                    and files, and point your app at it. {original.subdomain} keeps running, unchanged. Come back here when
+                    you're done.
+                  </p>
+                  <div class="flex flex-wrap gap-2">
+                    <wa-button variant="neutral" href={instanceUrl(copy)} target="_blank"
+                      >Open {copy.subdomain}</wa-button
+                    >
+                    <wa-button variant="neutral" href="{instanceUrl(copy)}/_/" target="_blank">Open its Admin</wa-button
+                    >
+                  </div>
+                  <wa-button variant="brand" onclick={markTested}>I've tested it</wa-button>
+                {:else if n === 7 && copy}
+                  <p class="text-sm text-white/70">
+                    Powers off {displayName} and renames it {legacyName || legacyPreview || `${displayName}-legacy`}.
+                    {copy.subdomain} takes the name {displayName}{(asName ? movedCname : original.cname)
+                      ? ` and the custom domain ${asName ? movedCname : original.cname}`
+                      : ''}, so {displayName}.pockethost.io reaches the copy. The copy is off for a few seconds while
+                    it's renamed. Anything written to {displayName} since step 4 isn't in the copy.
+                  </p>
+                  <wa-button variant="brand" loading={busy} disabled={busy} onclick={makeLive}
+                    >{asName ? 'Try again' : 'Make the copy live'}</wa-button
+                  >
+                {:else if n === 8}
+                  {@render healthLine(copy, 'live', `${asName} (in its new region)`)}
+                {/if}
+                {#if (n === 5 || n === 8) && Object.values(health).includes('failed')}
+                  <p class="text-sm text-white/70">
+                    Check its Logs tab, then try again. If it still doesn't answer,
+                    <a href="/support" class="text-primary hover:underline">contact support</a>.
+                  </p>
+                  <wa-button variant="neutral" onclick={recheck}>Check again</wa-button>
                 {/if}
                 {#if error}
                   <p class="text-sm text-warning">{error}</p>
@@ -324,12 +480,13 @@
         {/each}
       </ol>
 
-      {#if step === 6 && copy}
+      {#if step === 9 && copy}
         <div class="mt-6 flex flex-col gap-3">
           <p class="text-sm text-white/70">
-            Both instances are running. {copy.subdomain} is the copy in its new region.
+            {asName} now runs in its new region. The original is {legacyName}, powered off: delete it when you no longer
+            need it.
           </p>
-          <wa-button variant="brand" href="/instances/{copy.id}">Go to {copy.subdomain}</wa-button>
+          <wa-button variant="brand" href="/instances/{copy.id}">Go to {asName}</wa-button>
         </div>
       {/if}
     {/if}
