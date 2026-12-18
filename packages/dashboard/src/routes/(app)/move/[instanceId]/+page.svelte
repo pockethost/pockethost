@@ -356,6 +356,19 @@
                   : ($regions ?? []).find((r) => r.id === region)?.name || region}
               </p>
             {/if}
+            {#if n === 5 && n < step}
+              <div class="mt-2 ml-9 flex flex-col gap-1">
+                {#if copy && health[copy.id]}
+                  {@render healthLine(original, original.id, `${asName || original.subdomain} (original)`)}
+                  {@render healthLine(copy, copy.id, `${copy.subdomain} (copy)`)}
+                {:else}
+                  <p class="text-sm text-white/60">Both answered /api/health.</p>
+                {/if}
+              </div>
+            {/if}
+            {#if n === 8 && n < step}
+              <div class="mt-2 ml-9">{@render healthLine(copy, 'live', `${asName} (in its new region)`)}</div>
+            {/if}
             {#if n === 7 && n < step}
               <p class="text-sm text-white/60 mt-2 ml-9">
                 {asName} is the copy now{movedCname ? `, with ${movedCname}` : ''}. The original is {legacyName},
