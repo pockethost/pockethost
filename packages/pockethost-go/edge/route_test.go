@@ -214,6 +214,16 @@ func TestFrontPeerCheckAndHealth(t *testing.T) {
 	if uw.Header().Get(HeaderEdgeName) != "sgp-1" || uw.Header().Get(HeaderOriginName) != "" || uw.Header().Get(HeaderOriginRegion) != "" {
 		t.Fatalf("unknown host: %v", uw.Header())
 	}
+	// a request another edge forwarded here: no labels of our own (the entry edge sets them), but still exposed, since
+	// the entry edge keeps this edge's Access-Control-Expose-Headers in place of its own
+	fr := httptest.NewRequest("GET", "http://away.pockethost.io/", nil)
+	fr.RemoteAddr = "173.245.48.10:1234"
+	fr.Header.Set(ForwardedByHeader, "ams-1")
+	fw2 := httptest.NewRecorder()
+	h.ServeHTTP(fw2, fr)
+	if fw2.Header().Get(HeaderEdgeName) != "" || !strings.Contains(fw2.Header().Get("Access-Control-Expose-Headers"), HeaderOriginRegion) {
+		t.Fatalf("forwarded request: %v", fw2.Header())
+	}
 }
 
 // PocketHost's firewall defaults over the `firewall` section: loopback allowed and trusted, the Node header names.

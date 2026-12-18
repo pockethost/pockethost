@@ -178,12 +178,16 @@ func (s *Source) Front(fw *firewall.Firewall, ready func() bool, poweredBy strin
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
+		if r.URL.Path != DaemonHealthPath && r.URL.Path != pocker.HealthPath {
+			// Every edge exposes them, the owner of a forwarded request too: the entry edge keeps the owner's
+			// Access-Control-Expose-Headers in place of its own.
+			w.Header().Add("Access-Control-Expose-Headers", exposeEdgeHeaders)
+		}
 		if r.URL.Path != DaemonHealthPath && r.URL.Path != pocker.HealthPath && r.Header.Get(ForwardedByHeader) == "" {
 			me, origin, ok := s.edgeLabels(r.Context(), r.Host)
 			h := w.Header()
 			h.Set(HeaderEdgeName, me[0])
 			h.Set(HeaderEdgeRegion, me[1])
-			h.Add("Access-Control-Expose-Headers", exposeEdgeHeaders)
 			if ok {
 				h.Set(HeaderOriginName, origin[0])
 				h.Set(HeaderOriginRegion, origin[1])
