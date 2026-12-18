@@ -100,8 +100,7 @@
     </p>
     {#if onDocker}
       <p class="mt-2">
-        This instance is on our sfo-2 server, which takes no new instances. Choose a region for the copy: this is how it
-        moves.
+        This instance doesn't have a region yet. Choose a region for the copy: this is how it moves into one.
       </p>
     {/if}
   </svelte:fragment>

@@ -16,11 +16,11 @@ The copy counts as one of your instances, like any other.
 3. PocketHost copies the files. The copy can't be powered on until that's done, and its page shows when it's ready.
 4. Power the copy on. When it starts, PocketBase upgrades the copied data to the new version on its own. Check the copy's logs and its admin panel, and test your app against it.
 
-## Instances on sfo-2
+## Instances without a region
 
-The sfo-2 server takes no new instances, so a copy of an instance there goes into another region. Duplicate shows a region picker for these instances: choose the region, then duplicate as above. PocketHost copies the files from sfo-2 to the new region, so a large instance takes a few minutes. If a region doesn't have enough disk space for the copy, the page says so; [contact support](/support) in that case.
+Older instances don't have a region yet, so a copy of one goes into a region you choose. Duplicate shows a region picker for these instances: choose the region, then duplicate as above. PocketHost copies the files to the new region, so a large instance takes a few minutes. If a region doesn't have enough disk space for the copy, the page says so; [contact support](/support) in that case.
 
-This is how an instance moves off sfo-2: duplicate it into a new region, test the copy, then rename the two as below.
+This is how an instance gets a region: duplicate it into one, test the copy, then rename the two as below.
 
 ## If the copy works
 

@@ -30,7 +30,7 @@
 {#if affected.length > 0}
   <wa-callout variant="warning" class="wa-callout-padded wa-callout-subtle-border mb-4" data-testid="region-move">
     <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-    <strong>Move your instances off our sfo-2 server.</strong>
+    <strong>Choose a region for your instances.</strong>
     {#if current && others.length === 0}
       <a href={duplicateHref(current.id)} class={linkClass}>Choose a region</a> for this instance.
     {:else}
@@ -44,7 +44,7 @@
           class="{linkClass} cursor-pointer"
           on:click={() => (expanded = true)}>{moreCount} more</button
         >{/if}
-      {affected.length > 1 ? 'are' : 'is'} still there. Choose a region for each one: we copy it there.
+      {affected.length > 1 ? "don't" : "doesn't"} have a region yet. We copy each one into the region you pick.
     {/if}
     The copy runs the latest PocketBase. After you test it, it takes over the name and custom domain, and the original is
     kept, powered off, until you delete it.

@@ -472,9 +472,9 @@
   {:else}
     <h1 class="text-2xl font-semibold mt-4">Choose a region for {displayName}</h1>
     <p class="text-sm text-white/70 mt-2">
-      {displayName} is on our sfo-2 server, which takes no new instances. These steps copy it into the region you choose,
-      on the latest PocketBase, and switch it over once you've tested the copy. Until you complete the migration you can start
-      over as often as you like, in the same region or another. The original is kept, powered off, until you delete it.
+      {displayName} doesn't have a region yet. These steps copy it into the region you choose, on the latest PocketBase, and
+      switch it over once you've tested the copy. Until you complete the migration you can start over as often as you like,
+      in the same region or another. The original is kept, powered off, until you delete it.
     </p>
 
     {#if !onDocker && !copyId}
@@ -601,7 +601,7 @@
                   {/if}
                 {:else if n === 4}
                   <p class="text-sm text-white/70">
-                    Turns {original.subdomain} back on (unchanged, still on sfo-2) and {copy?.subdomain} (in its new region).
+                    Turns {original.subdomain} back on (unchanged, where it was) and {copy?.subdomain} (in its new region).
                   </p>
                   <wa-button variant="brand" loading={busy} disabled={busy} onclick={powerOn}>Power both on</wa-button>
                 {:else if n === 5}

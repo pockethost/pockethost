@@ -100,7 +100,7 @@
             href="/move/{instance.id}"
             onclick={(e) => e.stopPropagation()}
             class="shrink-0 inline-flex items-center h-6 px-2 rounded-full text-xs font-semibold leading-none text-warning border border-warning/40 bg-warning/10 hover:bg-warning/20"
-            title="This instance is on our sfo-2 server. Copy it into a region."
+            title="This instance doesn't have a region yet. Copy it into one."
           >
             Choose Region
           </a>
