@@ -18,11 +18,11 @@ We decided to keep every customer on the latest version of PocketBase, and regio
 On your [dashboard](/dashboard), every instance that needs a region shows a yellow **Choose Region** button where its region would be. Click it and the dashboard takes you through it:
 
 1. Choose a region.
-2. We copy your instance into that region, on the latest PocketBase.
+2. We copy your instance into that region, on the latest PocketBase. Your instance is powered off while it copies, then back on.
 3. Test the copy the way you use your app: sign in to its Admin, check your data and files, point your app at it.
 4. Complete the move. The copy takes over your instance's name and custom domain. Your old one is renamed `<name>-legacy` and kept, powered off, until you delete it.
 
-Until you complete the move you can start over as often as you like, in the same region or another one. Nothing changes on your current instance until then.
+Until you complete the move you can start over as often as you like, in the same region or another one. Your current instance keeps its name, domain and data until then.
 
 If an instance runs PocketBase 0.22 or older, choosing a region also moves it to the latest version, so custom `pb_hooks` and migrations written for 0.22 need updating. The [0.22 post](/blog/pocketbase-022-sunset) has the details, and I'm happy to help.
 
