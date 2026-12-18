@@ -130,7 +130,7 @@ func lsMovableFor(app core.App, userID string, now time.Time) ([]lsMovable, erro
 }
 
 // lsReplacements maps each Lemon Squeezy subscription id that one of the user's Billing items replaces to when that
-// item started.
+// item started: named in the Stripe subscription's metadata (a PayPal move) or in the item's note (a Hub move).
 func lsReplacements(app core.App, userID string) (map[string]time.Time, error) {
 	users, err := app.FindCachedCollectionByNameOrId("users")
 	if err != nil {
@@ -143,7 +143,11 @@ func lsReplacements(app core.App, userID string) (map[string]time.Time, error) {
 	}
 	out := map[string]time.Time{}
 	for _, r := range recs {
-		if id := billingItemMetadata(r)[lsMoveKey]; id != "" {
+		id := billingItemMetadata(r)[lsMoveKey]
+		if id == "" {
+			id = lsHubMovedFrom(r.GetString("note")) // moved by Lemon Squeezy's Migration Hub
+		}
+		if id != "" {
 			out[id] = r.GetDateTime("created").Time()
 		}
 	}

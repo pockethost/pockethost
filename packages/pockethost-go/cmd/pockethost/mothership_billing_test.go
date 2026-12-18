@@ -111,7 +111,7 @@ func billingApp(t *testing.T) (core.App, *core.Record) {
 	old.Fields.Add(&core.NumberField{Name: "quantity"}, &core.DateField{Name: "ends_at"}, &core.DateField{Name: "renews_at"},
 		&core.JSONField{Name: "provider_data"})
 	v1 := core.NewBaseCollection("_billing_items")
-	for _, f := range []string{"owner_collection", "owner", "processor", "kind", "sku", "status", "external_id"} {
+	for _, f := range []string{"owner_collection", "owner", "processor", "kind", "sku", "status", "external_id", "note"} {
 		v1.Fields.Add(&core.TextField{Name: f})
 	}
 	v1.Fields.Add(&core.NumberField{Name: "quantity"}, &core.DateField{Name: "ends_at"}, &core.JSONField{Name: "data"},

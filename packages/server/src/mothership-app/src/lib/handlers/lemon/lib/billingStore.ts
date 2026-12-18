@@ -118,8 +118,18 @@ export const loadBillingV1Items = (app: core.App, userId: string): BillingItem[]
     })
 
 /**
- * The Lemon Squeezy subscriptions the user's Billing items replace (moved from PayPal to Stripe), each with when its
- * Stripe subscription started: the id is in the Stripe subscription's metadata, kept in the item's `data`.
+ * The Lemon Squeezy subscription a Billing item's note says it replaces (`ls_subscription_id=<id> ...`, written when
+ * Lemon Squeezy's Migration Hub moved it; lsHubMovedFrom in mothership_ls_hub.go), or ``.
+ */
+export const lsHubMovedFrom = (note: string): string => {
+  const prefix = `${LS_MOVE_KEY}=`
+  return note.startsWith(prefix) ? (note.slice(prefix.length).split(` `)[0] ?? ``) : ``
+}
+
+/**
+ * The Lemon Squeezy subscriptions the user's Billing items replace, each with when its Stripe subscription started:
+ * the id is in the Stripe subscription's metadata, kept in the item's `data` (a PayPal move), or in the item's note
+ * (a Migration Hub move).
  */
 export const loadLsReplacements = (app: core.App, userId: string): Record<string, string> => {
   const out: Record<string, string> = {}
@@ -138,6 +148,7 @@ export const loadLsReplacements = (app: core.App, userId: string): Record<string
     try {
       id = `${JSON.parse(rec.getString(`data`) || `null`)?.metadata?.[LS_MOVE_KEY] ?? ``}`
     } catch {}
+    if (!id) id = lsHubMovedFrom(rec.getString(`note`))
     const at = isoOrUndefined(rec.getString(`created`))
     if (id && at) out[id] = at
   }
