@@ -161,7 +161,6 @@ export const LOYALTY_TEMPLATES = {
   welcomeLifetime: 'bonus_welcome_lifetime',
   firstEarned: 'bonus_first_earned',
   earned: 'bonus_earned',
-  progress: 'bonus_progress',
 } as const
 
 const emailVars = (r: LoyaltyResult): LoyaltyEmailVars => {
@@ -176,22 +175,19 @@ const emailVars = (r: LoyaltyResult): LoyaltyEmailVars => {
 }
 
 /**
- * The email after a paid renewal (Ben, 2026-11-14): fanfare when this chain month earned a bonus (the first one gets
- * its own), progress when it didn't, nothing at 5 or for annual/lifetime. One per chain month (`ref`), however many
+ * The email after a paid renewal: only when this chain month earned a bonus (the first one gets its own); no monthly
+ * progress email (Ben, 2026-12-18), nothing at 5 or for annual/lifetime. One per chain month (`ref`), however many
  * subscriptions renew.
  */
 export const loyaltyRenewalEmail = (r: LoyaltyResult): LoyaltyEmail | null => {
   if (r.basis !== 'renewals' || !r.chainStart || r.renewals < 1) return null
   const ref = `chain:${r.chainStart}:${r.renewals}`
-  const earnedNow = bonusForRenewals(r.renewals) > bonusForRenewals(r.renewals - 1)
-  if (earnedNow)
-    return {
-      template: r.bonus === 1 ? LOYALTY_TEMPLATES.firstEarned : LOYALTY_TEMPLATES.earned,
-      ref,
-      vars: emailVars(r),
-    }
-  if (r.bonus >= LOYALTY_MAX_BONUS) return null
-  return { template: LOYALTY_TEMPLATES.progress, ref, vars: emailVars(r) }
+  if (bonusForRenewals(r.renewals) <= bonusForRenewals(r.renewals - 1)) return null
+  return {
+    template: r.bonus === 1 ? LOYALTY_TEMPLATES.firstEarned : LOYALTY_TEMPLATES.earned,
+    ref,
+    vars: emailVars(r),
+  }
 }
 
 /**

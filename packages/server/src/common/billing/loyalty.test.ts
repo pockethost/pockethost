@@ -176,11 +176,8 @@ describe('renewal email', () => {
       vars: { current: `2` },
     })
   })
-  it('progress when it did not', () => {
-    expect(loyaltyRenewalEmail(at(`2026-09-14T12:00:00Z`))).toMatchObject({
-      template: `bonus_progress`,
-      vars: { current: `1`, next: `On your Jan 14, 2027 renewal` },
-    })
+  it('nothing when it did not', () => {
+    expect(loyaltyRenewalEmail(at(`2026-09-14T12:00:00Z`))).toBeNull()
   })
   it('fanfare at reaching 5, then nothing', () => {
     expect(loyaltyRenewalEmail(at(`2025-10-14T12:00:00Z`))).toMatchObject({
@@ -193,10 +190,11 @@ describe('renewal email', () => {
     expect(loyaltyRenewalEmail(loyaltyBonus([annual(`y`, `2025-11-14T12:00:00Z`)], NOW))).toBeNull()
   })
   it('one per chain month, whichever subscription renews', () => {
-    const one = loyaltyRenewalEmail(at(`2026-09-14T12:00:00Z`))
+    const one = loyaltyRenewalEmail(at(`2026-07-14T12:00:00Z`))
     const two = loyaltyRenewalEmail(
-      loyaltyBonus([monthly(`a`, `2026-09-14T12:00:00Z`), monthly(`b`, `2026-10-30T00:00:00Z`)], NOW)
+      loyaltyBonus([monthly(`a`, `2026-07-14T12:00:00Z`), monthly(`b`, `2026-10-30T00:00:00Z`)], NOW)
     )
+    expect(one).not.toBeNull()
     expect(two?.ref).toBe(one?.ref)
   })
 })
