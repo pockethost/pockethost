@@ -21,7 +21,7 @@ There are no age restrictions for using our services. However, by using PocketHo
 ## 3. Account Registration and Security
 
 - **Account Creation**: To use our services, you must create an account by providing a valid email address.
-- **Account Email**: Your account email must be able to receive email from us about your account, such as billing, service changes and security notices. Unsubscribing stops announcements and newsletters only. If email to your address bounces permanently or is reported as spam, we suspend your account and its instances until you contact us to restore it.
+- **Account Email**: Your account email must be able to receive email from us about your account, such as billing, service changes and security notices. Unsubscribing stops announcements and newsletters only. If email to your address bounces permanently or is reported as spam, we temporarily pause your instances until you contact support@pockethost.io for re-activation.
 - **Account Security**: You are responsible for maintaining the confidentiality of your account credentials and for all activities that occur under your account.
 - **Unauthorized Access**: If we detect unauthorized access to your account, we may suspend it to protect your security.
 
