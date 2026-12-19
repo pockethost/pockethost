@@ -2,7 +2,6 @@
   import { goto } from '$app/navigation'
   import { INSTANCE_ADMIN_URL, INSTANCE_URL, PUBLIC_APEX_DOMAIN } from '$lib/appEnv'
   import { client } from '$src/pocketbase-client'
-  import InstanceRuntimeBadge from '$components/InstanceRuntimeBadge.svelte'
   import InstanceRegionBadge from '$components/InstanceRegionBadge.svelte'
   import { globalInstancesStore, patchGlobalInstance } from '$util/stores'
   import { isInstanceShuttingDown, reportPowerChangeError } from '$util/instancePower'
@@ -68,9 +67,6 @@
         <wa-icon name="arrow-up-right-from-square"></wa-icon>
       </a>
     </div>
-  </td>
-  <td class="instance-table-status">
-    <InstanceRuntimeBadge {instance} />
   </td>
   <td class="instance-table-region">
     {#if onDocker}
@@ -155,10 +151,6 @@
   .instance-table-sub {
     font-size: 0.75rem;
     color: rgb(255 255 255 / 0.35);
-  }
-
-  .instance-table-status {
-    white-space: nowrap;
   }
 
   .instance-table-region {

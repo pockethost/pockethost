@@ -164,7 +164,6 @@
       <thead>
         <tr>
           <th>Name</th>
-          <th>Status</th>
           <th>Region</th>
           <th></th>
           <th>Power</th>
