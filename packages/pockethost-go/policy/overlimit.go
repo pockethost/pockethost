@@ -20,6 +20,7 @@ type Instance struct {
 	ID, Subdomain string
 	Power         bool
 	Archived      bool // instances.suspension starts with "Archived:"; archived instances don't count
+	Moving        bool // on sfo-2's docker edge with a copy of it in a pocker region: counts as the copy, not twice
 	Updated       time.Time
 }
 
@@ -38,7 +39,7 @@ type Account struct {
 func (a Account) PoweredOn() []Instance {
 	var out []Instance
 	for _, i := range a.Instances {
-		if i.Power && !i.Archived {
+		if i.Power && !i.Archived && !i.Moving {
 			out = append(out, i)
 		}
 	}
@@ -184,10 +185,13 @@ func LoadAccounts(app core.App) ([]Account, error) {
 		Power      bool   `db:"power"`
 		Suspension string `db:"suspension"`
 		Updated    string `db:"updated"`
+		Docker     bool   `db:"docker"`
+		Dup        string `db:"dup"`
 	}
 	// owned instances only: each joined to its instance_owners row
 	if err := app.DB().NewQuery(`SELECT i.id AS id, o.user AS uid, COALESCE(i.subdomain, '') AS subdomain, COALESCE(i.power, 0) AS power,
-		COALESCE(i.suspension, '') AS suspension, COALESCE(i.updated, '') AS updated
+		COALESCE(i.suspension, '') AS suspension, COALESCE(i.updated, '') AS updated,
+		(COALESCE(i.edge, '') = '' OR i.edge IN (SELECT id FROM edges WHERE runtime = 'docker')) AS docker, COALESCE(i.duplicateOf, '') AS dup
 		FROM instances i JOIN instance_owners o ON o.instance = i.id WHERE o.user != ''`).All(&insts); err != nil {
 		return nil, fmt.Errorf("instances: %w", err)
 	}
@@ -202,10 +206,18 @@ func LoadAccounts(app core.App) ([]Account, error) {
 	for _, p := range payers {
 		paid[p.User] = true
 	}
+	// a region move: a docker original with a non-archived copy off the docker edge, both owned by the same account
+	copied := map[string]bool{}
+	for _, i := range insts {
+		if i.Dup != "" && !i.Docker && !strings.HasPrefix(i.Suspension, "Archived:") {
+			copied[i.UID+"/"+i.Dup] = true
+		}
+	}
 	owned := map[string][]Instance{}
 	for _, i := range insts {
 		owned[i.UID] = append(owned[i.UID], Instance{ID: i.ID, Subdomain: i.Subdomain, Power: i.Power,
-			Archived: strings.HasPrefix(i.Suspension, "Archived:"), Updated: parseDate(i.Updated)})
+			Archived: strings.HasPrefix(i.Suspension, "Archived:"), Moving: i.Docker && copied[i.UID+"/"+i.ID],
+			Updated: parseDate(i.Updated)})
 	}
 	out := make([]Account, 0, len(users))
 	for _, u := range users {

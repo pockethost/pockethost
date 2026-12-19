@@ -94,6 +94,48 @@ func TestSecretsPatch(t *testing.T) {
 	}
 }
 
+func TestRegionMoveCountsOnce(t *testing.T) {
+	one := allowance{Paid: 1}
+	orig := limitInstance{ID: "o", Docker: true}
+	owned := []limitInstance{orig}
+	markMoves(owned)
+	if !isFirstMoveCopy("o", owned) {
+		t.Fatal("first copy of a docker original should skip the create limit")
+	}
+	if createLimitError(owned, one) == "" {
+		t.Fatal("a new instance at 1 of 1 must still be refused")
+	}
+	// the copy exists: the pair counts once, both may run, and a second copy or new instance is refused
+	owned = []limitInstance{{ID: "o", Docker: true, Power: true}, {ID: "c", DuplicateOf: "o"}}
+	markMoves(owned)
+	if !owned[0].Moving {
+		t.Fatal("original not marked moving")
+	}
+	if isFirstMoveCopy("o", owned) {
+		t.Error("second copy skipped the create limit")
+	}
+	if got := createLimitError(owned, one); got == "" {
+		t.Error("pair counted as zero on create")
+	}
+	if got := powerOnLimitError("c", owned, one); got != "" {
+		t.Errorf("copy can't power on beside its original: %s", got)
+	}
+	// a copy on the docker edge itself, or an archived one, doesn't make a move
+	for _, c := range []limitInstance{{ID: "c", DuplicateOf: "o", Docker: true}, {ID: "c", DuplicateOf: "o", Archived: true}} {
+		owned = []limitInstance{{ID: "o", Docker: true}, c}
+		markMoves(owned)
+		if owned[0].Moving {
+			t.Errorf("moving with copy %+v", c)
+		}
+	}
+	// a pocker original is never a move
+	owned = []limitInstance{{ID: "p"}}
+	markMoves(owned)
+	if isFirstMoveCopy("p", owned) {
+		t.Error("pocker original skipped the create limit")
+	}
+}
+
 func TestInstanceLimits(t *testing.T) {
 	on := func(id string) limitInstance { return limitInstance{ID: id, Power: true} }
 	off := func(id string) limitInstance { return limitInstance{ID: id} }

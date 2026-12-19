@@ -128,3 +128,12 @@ func TestAllowanceAddsBonusOnlyWhenPaid(t *testing.T) {
 		}
 	}
 }
+
+func TestRegionMoveNotOver(t *testing.T) {
+	orig := in("o", true, "2026-11-01")
+	orig.Moving = true
+	a := Account{User: "u", Allowance: 1, Instances: []Instance{orig, in("c", true, "2026-11-02")}}
+	if got := decide(t, a); len(got) != 0 {
+		t.Errorf("a moving pair at 1 of 1 decided %v", got)
+	}
+}

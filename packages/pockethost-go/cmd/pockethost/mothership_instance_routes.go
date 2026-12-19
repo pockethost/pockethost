@@ -403,7 +403,7 @@ func handleInstanceDuplicate(re *core.RequestEvent) error {
 	if err := checkNewInstanceName(re.App, name); err != nil {
 		return err
 	}
-	if err := checkCanCreateInstance(re.App, uid); err != nil {
+	if err := checkCanCreateCopy(re.App, uid, src.Id); err != nil {
 		return err
 	}
 	vs := selectableVersions(re.App)
@@ -531,12 +531,46 @@ func handleInstanceDelete(re *core.RequestEvent) error {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// plan limits (same rules and words as packages/server/src/common/instanceLimits.ts, which the dashboard shows)
+// plan limits (same rules and words as packages/server/src/common/instanceLimits.ts, which the dashboard shows).
+// One addition here: a region move. An instance on sfo-2's docker edge with a copy in a pocker region counts once, as
+// the copy, so an owner at their limit can move (Ben, 2026-12-19). It ends by itself on Feb 6, when what is left on
+// sfo-2 is archived. The Node and Go over-limit sweeps are dry runs; the Go one has the same rule.
 
 type limitInstance struct {
-	ID       string
-	Power    bool
-	Archived bool
+	ID          string
+	Power       bool
+	Archived    bool
+	Docker      bool   // on sfo-2's docker edge (or not placed, which sourceEdgeOf reads as sfo-2)
+	DuplicateOf string // instances.duplicateOf: the original this is a copy of
+	Moving      bool   // set by markMoves: a docker original whose copy is in a pocker region; doesn't count
+}
+
+// markMoves sets Moving on each docker original that has a non-archived copy, owned by the same account, off the
+// docker edge.
+func markMoves(owned []limitInstance) {
+	copied := map[string]bool{}
+	for _, i := range owned {
+		if i.DuplicateOf != "" && !i.Docker && !i.Archived {
+			copied[i.DuplicateOf] = true
+		}
+	}
+	for k := range owned {
+		owned[k].Moving = owned[k].Docker && copied[owned[k].ID]
+	}
+}
+
+// counts is whether an instance counts toward the plan.
+func (i limitInstance) counts() bool { return !i.Archived && !i.Moving }
+
+// isFirstMoveCopy is whether duplicating src (one of owned) into a region is the move of a docker original that has
+// no copy in a region yet: that copy takes the original's place, so the create limit doesn't apply.
+func isFirstMoveCopy(srcID string, owned []limitInstance) bool {
+	for _, i := range owned {
+		if i.ID == srcID {
+			return i.Docker && !i.Moving && !i.Archived
+		}
+	}
+	return false
 }
 
 type allowance struct{ Paid, Bonus int }
@@ -571,7 +605,7 @@ func allowanceOf(user *core.Record) allowance {
 func createLimitError(owned []limitInstance, a allowance) string {
 	n := 0
 	for _, i := range owned {
-		if !i.Archived {
+		if i.counts() {
 			n++
 		}
 	}
@@ -588,7 +622,7 @@ func createLimitError(owned []limitInstance, a allowance) string {
 func powerOnLimitError(instanceID string, owned []limitInstance, a allowance) string {
 	on := 0
 	for _, i := range owned {
-		if i.Power && !i.Archived && i.ID != instanceID {
+		if i.Power && i.counts() && i.ID != instanceID {
 			on++
 		}
 	}
@@ -615,18 +649,44 @@ func limitsOf(app core.App, uid string) ([]limitInstance, allowance, error) {
 	if err != nil {
 		return nil, allowance{}, err
 	}
+	docker := dockerEdgeIDs(app)
 	owned := make([]limitInstance, len(recs))
 	for i, r := range recs {
-		owned[i] = limitInstance{ID: r.Id, Power: r.GetBool("power"), Archived: strings.HasPrefix(r.GetString("suspension"), archivedSuspensionPrefix)}
+		edge := r.GetString("edge")
+		owned[i] = limitInstance{ID: r.Id, Power: r.GetBool("power"), Archived: strings.HasPrefix(r.GetString("suspension"), archivedSuspensionPrefix),
+			Docker: edge == "" || docker[edge], DuplicateOf: r.GetString("duplicateOf")}
 	}
+	markMoves(owned)
 	return owned, allowanceOf(user), nil
+}
+
+// dockerEdgeIDs is the ids of the edges that run docker (sfo-2).
+func dockerEdgeIDs(app core.App) map[string]bool {
+	out := map[string]bool{}
+	recs, err := app.FindAllRecords("edges", dbx.HashExp{"runtime": "docker"})
+	if err != nil {
+		return out
+	}
+	for _, r := range recs {
+		out[r.Id] = true
+	}
+	return out
 }
 
 // checkCanCreateInstance is a 402 when the user already owns every instance their plan includes.
 func checkCanCreateInstance(app core.App, uid string) error {
+	return checkCanCreateCopy(app, uid, "")
+}
+
+// checkCanCreateCopy is checkCanCreateInstance for a copy of srcID ("" for a new instance). The first copy of a
+// docker original into a region needs only a plan, not a free instance: the original stops counting once it exists.
+func checkCanCreateCopy(app core.App, uid, srcID string) error {
 	owned, a, err := limitsOf(app, uid)
 	if err != nil {
 		return err
+	}
+	if srcID != "" && isFirstMoveCopy(srcID, owned) {
+		owned = nil
 	}
 	if msg := createLimitError(owned, a); msg != "" {
 		return apis.NewApiError(http.StatusPaymentRequired, msg, nil)
