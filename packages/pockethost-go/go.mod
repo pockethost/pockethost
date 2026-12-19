@@ -5,36 +5,36 @@ go 1.27
 require (
 	ganigeorgiev.com/pocketbase/dbx v1.14.0
 	ganigeorgiev.com/pocketbase/ozzo-validation/v4 v4.4.1
-	ganigeorgiev.com/pocketbase/pocketbase v0.43.1
+	ganigeorgiev.com/pocketbase/pocketbase v0.43.3
 	github.com/Masterminds/semver/v3 v3.5.0
 	github.com/spf13/cobra v1.10.2
-	golang.org/x/crypto v0.60.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/crypto v0.62.0
+	golang.org/x/sys v0.51.0
 	modernc.org/sqlite v1.64.0
-	pocketone.dev/examples/pocketone v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/api-tokens v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/billing v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/bulkmail v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/bundle v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/cache v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/config v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/contracts v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/deploy v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/docker v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/edge v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/extkit v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/firewall v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/jsvm v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/mcp v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/mothership v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/multisite v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/pocker v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/servertiming v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/ses v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/standard v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/stats v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/stripe v0.0.0-20261219080945-8179bdead2e0
-	pocketone.dev/ext/upgrade v0.0.0-20261219080945-8179bdead2e0
+	pocketone.dev/examples/pocketone v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/api-tokens v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/billing v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/bulkmail v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/bundle v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/cache v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/config v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/contracts v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/deploy v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/docker v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/edge v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/extkit v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/firewall v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/jsvm v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/mcp v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/mothership v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/multisite v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/pocker v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/servertiming v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/ses v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/standard v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/stats v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/stripe v0.0.0-20261219130053-add41d5d8495
+	pocketone.dev/ext/upgrade v0.0.0-20261219130053-add41d5d8495
 )
 
 require (
@@ -110,13 +110,13 @@ require (
 	go.uber.org/multierr v1.11.0 // indirect
 	go.uber.org/zap v1.28.0 // indirect
 	go.uber.org/zap/exp v0.3.0 // indirect
-	golang.org/x/image v0.48.0 // indirect
+	golang.org/x/image v0.49.0 // indirect
 	golang.org/x/mod v0.43.0 // indirect
-	golang.org/x/net v0.63.0 // indirect
+	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/term v0.48.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/term v0.49.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
@@ -124,29 +124,29 @@ require (
 	modernc.org/libquickjs v0.13.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
-	pocketone.dev/ext/access v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/autotls v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/backups v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/desktop v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/kv v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/llm v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/llm-chat v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/llm-search v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/llms-txt v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/mailtrap v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/pages v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/pitr v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/remotes v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/robots-txt v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/s3-fallback v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/s3redirect v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/sandbox v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/settings v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/sitemap-xml v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/templates v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/uicache v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/vacuum v0.0.0-20261219080945-8179bdead2e0 // indirect
-	pocketone.dev/ext/wasm v0.0.0-20261219080945-8179bdead2e0 // indirect
+	pocketone.dev/ext/access v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/autotls v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/backups v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/desktop v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/kv v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/llm v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/llm-chat v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/llm-search v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/llms-txt v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/mailtrap v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/pages v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/pitr v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/remotes v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/robots-txt v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/s3-fallback v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/s3redirect v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/sandbox v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/settings v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/sitemap-xml v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/templates v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/uicache v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/vacuum v0.0.0-20261219130053-add41d5d8495 // indirect
+	pocketone.dev/ext/wasm v0.0.0-20261219130053-add41d5d8495 // indirect
 )
 
-replace ganigeorgiev.com/pocketbase/pocketbase => pocketone.dev v0.0.1-alpha.15.0.20261219080945-8179bdead2e0
+replace ganigeorgiev.com/pocketbase/pocketbase => pocketone.dev v0.0.1-alpha.15.0.20261219130053-add41d5d8495
