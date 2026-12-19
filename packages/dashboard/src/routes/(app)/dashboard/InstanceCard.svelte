@@ -59,68 +59,64 @@
   onclick={openInstance}
   onkeydown={onKeydown}
 >
-  <div class="w-full flex flex-row items-center justify-between gap-4 p-4 min-h-[5.5rem]">
-    <div class="flex flex-col items-start gap-2 flex-1 min-w-0 relative">
-      <div class="flex items-center gap-1.5 w-full min-w-0">
-        <div onclick={(e) => e.stopPropagation()}>
-          <InstanceFavoriteButton {isFavorite} onToggle={onToggleFavorite} />
-        </div>
-        <span class="text-xl text-start font-semibold truncate min-w-0">
-          {instance.cname ? instance.cname : instance.subdomain}
-        </span>
-        <a
-          href={INSTANCE_URL(instance)}
-          target="_blank"
-          rel="noopener noreferrer"
-          onclick={(e) => e.stopPropagation()}
-          class="shrink-0 mr-auto text-xs text-white/35 hover:text-white/70"
-          title="Open the site in a new tab"
-          aria-label="Open the site in a new tab"
-        >
-          <wa-icon name="arrow-up-right-from-square"></wa-icon>
-        </a>
+  <div class="w-full flex flex-col items-start gap-2 p-4 min-h-[5.5rem]">
+    <div class="flex items-center gap-1.5 w-full min-w-0">
+      <div onclick={(e) => e.stopPropagation()}>
+        <InstanceFavoriteButton {isFavorite} onToggle={onToggleFavorite} />
       </div>
-
-      <div class="flex flex-nowrap items-center gap-1 min-w-0">
-        <a
-          href={INSTANCE_ADMIN_URL(instance)}
-          target="_blank"
-          onclick={openAdmin}
-          class="shrink-0 pr-2 py-0.5 rounded-full text-xs hover:underline font-medium flex gap-2 items-center"
-          title="Open Admin"
-        >
-          <img src="/images/pocketbase-logo.svg" alt="PocketBase Logo" class="w-4 h-4" /> Admin
-        </a>
-        <p
-          class="shrink-0 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-500/20 text-gray-400 border border-gray-500/30"
-        >
-          <span><InstanceVersion edge={instance.edge} version={instance.version} /></span>
-        </p>
-        {#if onDocker}
-          <a
-            href="/move/{instance.id}"
-            onclick={(e) => e.stopPropagation()}
-            class="shrink-0 inline-flex items-center h-6 px-2 rounded-full text-xs font-semibold leading-none text-warning border border-warning/40 bg-warning/10 hover:bg-warning/20"
-            title="This instance doesn't have a region yet. Copy it into one."
-          >
-            Choose Region
-          </a>
-        {:else}
-          <InstanceRegionBadge edge={instance.edge} />
-        {/if}
-      </div>
-      <div class="flex items-center min-h-5">
-        <InstanceRuntimeBadge {instance} />
+      <span class="text-xl text-start font-semibold truncate min-w-0">
+        {instance.cname ? instance.cname : instance.subdomain}
+      </span>
+      <a
+        href={INSTANCE_URL(instance)}
+        target="_blank"
+        rel="noopener noreferrer"
+        onclick={(e) => e.stopPropagation()}
+        class="shrink-0 mr-auto text-xs text-white/35 hover:text-white/70"
+        title="Open the site in a new tab"
+        aria-label="Open the site in a new tab"
+      >
+        <wa-icon name="arrow-up-right-from-square"></wa-icon>
+      </a>
+      <div class="shrink-0 ml-2" onclick={(e) => e.stopPropagation()}>
+        <Toggle
+          checked={instance.power}
+          loading={isShuttingDown}
+          disabled={isShuttingDown}
+          onChange={handlePowerChange}
+        />
       </div>
     </div>
-
-    <div class="flex flex-shrink-0 self-center min-w-[10.5rem] justify-end" onclick={(e) => e.stopPropagation()}>
-      <Toggle
-        checked={instance.power}
-        loading={isShuttingDown}
-        disabled={isShuttingDown}
-        onChange={handlePowerChange}
-      />
+    <div class="flex flex-wrap items-center gap-1 w-full min-w-0">
+      <a
+        href={INSTANCE_ADMIN_URL(instance)}
+        target="_blank"
+        onclick={openAdmin}
+        class="shrink-0 pr-2 py-0.5 rounded-full text-xs hover:underline font-medium flex gap-2 items-center"
+        title="Open Admin"
+      >
+        <img src="/images/pocketbase-logo.svg" alt="PocketBase Logo" class="w-4 h-4" /> Admin
+      </a>
+      <p
+        class="shrink-0 inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-gray-500/20 text-gray-400 border border-gray-500/30"
+      >
+        <span><InstanceVersion edge={instance.edge} version={instance.version} /></span>
+      </p>
+      {#if onDocker}
+        <a
+          href="/move/{instance.id}"
+          onclick={(e) => e.stopPropagation()}
+          class="shrink-0 inline-flex items-center h-6 px-2 rounded-full text-xs font-semibold leading-none text-warning border border-warning/40 bg-warning/10 hover:bg-warning/20"
+          title="This instance doesn't have a region yet. Copy it into one."
+        >
+          Choose Region
+        </a>
+      {:else}
+        <InstanceRegionBadge edge={instance.edge} />
+      {/if}
+    </div>
+    <div class="flex items-center min-h-5">
+      <InstanceRuntimeBadge {instance} />
     </div>
   </div>
 </div>
