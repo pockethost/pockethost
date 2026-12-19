@@ -104,8 +104,14 @@
     }
     parts = { ...parts, [key]: 'done' }
   }
+  /**
+   * The original's name when the copy was tested (orig=). Step 7 works from it, so renaming the original by hand while
+   * step 7 is on screen doesn't change what it says or does.
+   */
+  let origName = param('orig')
+  $: if (tested && !origName && original) origName = original.subdomain
   /** The original's name: once the copy goes live, the original's record has been renamed. */
-  $: displayName = asName || original?.subdomain || ''
+  $: displayName = asName || (tested && origName) || original?.subdomain || ''
 
   // Step 1: region and name
   let region = ''
@@ -179,22 +185,23 @@
   // Step 8: the copy answers under the original's name
   $: liveDone = health.live === 'ok' && inRegion(copy, 'live', $regionMap, originRegion)
 
-  // Steps 6 and 7 are the manual test and making the copy live; once step 7 has started (as= is set), the earlier steps
-  // count as done even though the original is now off.
+  // Steps 6 and 7 are the manual test and making the copy live. Steps 1 to 5 are read from the instances' live state only
+  // until the copy is tested: after that (tested= or as= is set) they stay done, so powering off or renaming an
+  // instance by hand while step 7 is on screen doesn't send the customer back to an earlier step.
   $: step = !asName
-    ? !nameDone
-      ? 1
-      : !offDone
-        ? 2
-        : !copyDone
-          ? 3
-          : !onDone
-            ? 4
-            : !healthDone
-              ? 5
-              : !tested
-                ? 6
-                : 7
+    ? tested
+      ? 7
+      : !nameDone
+        ? 1
+        : !offDone
+          ? 2
+          : !copyDone
+            ? 3
+            : !onDone
+              ? 4
+              : !healthDone
+                ? 5
+                : 6
     : !live
       ? 7
       : !liveDone
@@ -267,7 +274,8 @@
 
   const markTested = async () => {
     tested = true
-    await saveParams({ tested: '1' })
+    origName = original!.subdomain
+    await saveParams({ tested: '1', orig: origName })
   }
 
   /** Step 7 runs only once the customer types the original's name. */
@@ -276,9 +284,9 @@
   /** The name the original gets in step 7, shown before it runs. */
   let legacyPreview = ''
   let previewFor = ''
-  $: if (step === 7 && !asName && original && previewFor !== original.subdomain) {
-    previewFor = original.subdomain
-    freeSuffixedName(original.subdomain, 'legacy').then((n) => (legacyPreview = n))
+  $: if (step === 7 && !asName && origName && previewFor !== origName) {
+    previewFor = origName
+    freeSuffixedName(origName, 'legacy').then((n) => (legacyPreview = n))
   }
 
   /** Until the migration is completed, the customer can throw the copy away and go again (another region, fresh data). */
@@ -298,6 +306,7 @@
       }
       copyId = ''
       tested = false
+      origName = ''
       chosen = false
       touched = false
       suggestedFor = ''
@@ -311,10 +320,10 @@
   const makeLive = () =>
     run(async () => {
       if (!asName) {
-        const legacy = legacyPreview || (await freeSuffixedName(original!.subdomain, 'legacy'))
-        if (!legacy) throw new Error(`No free name for ${original!.subdomain}-legacy. Please contact support.`)
-        if (typedName.trim().toLowerCase() !== original!.subdomain) return
-        asName = original!.subdomain
+        const legacy = legacyPreview || (await freeSuffixedName(origName, 'legacy'))
+        if (!legacy) throw new Error(`No free name for ${origName}-legacy. Please contact support.`)
+        if (typedName.trim().toLowerCase() !== origName) return
+        asName = origName
         legacyName = legacy
         movedCname = original!.cname ?? ''
         copyTempName = copy!.subdomain
@@ -650,7 +659,7 @@
                     </p>
                     {#if !asName}
                       <label class="text-sm text-white/70" for="move-confirm"
-                        >Type <strong class="text-white">{original.subdomain}</strong> to confirm</label
+                        >Type <strong class="text-white">{displayName}</strong> to confirm</label
                       >
                       <wa-input
                         id="move-confirm"
@@ -663,7 +672,7 @@
                     <wa-button
                       variant="danger"
                       loading={busy}
-                      disabled={busy || (!asName && typedName.trim().toLowerCase() !== original.subdomain)}
+                      disabled={busy || (!asName && typedName.trim().toLowerCase() !== displayName)}
                       onclick={makeLive}>{asName ? 'Try again' : 'Complete Migration'}</wa-button
                     >
                   </div>
