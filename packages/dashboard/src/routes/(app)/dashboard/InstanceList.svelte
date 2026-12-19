@@ -165,7 +165,6 @@
         <tr>
           <th>Name</th>
           <th>Status</th>
-          <th>Version</th>
           <th>Region</th>
           <th></th>
           <th>Power</th>
