@@ -31,6 +31,27 @@ To make the copy take over:
 
 A copy doesn't take over the original's [custom domain](/docs/custom-domain). Move the domain to the copy yourself if you use one.
 
+## Signed-in users after the move
+
+The copy keeps your users signed in. Their auth tokens, including ones from Google and other OAuth2 logins, work on the copy as they did on the original.
+
+A token that had already stopped working on the original is different. That's a token that expired, belongs to a user who changed their password, or belongs to a deleted user. Before PocketBase 0.42, PocketBase ignored such a token and answered the request as if nobody was signed in. From 0.42 on, it answers every request that carries one with a `401` error, even requests for public records. The PocketBase JavaScript SDK keeps sending the token it has stored until your app clears it, so those users see errors everywhere until they sign in again.
+
+If your app only signs users in and never checks their saved session, add this check when it starts:
+
+```js
+if (pb.authStore.token) {
+  try {
+    // use the name of the collection your users sign in to
+    await pb.collection('users').authRefresh()
+  } catch (err) {
+    if (err.status === 401) pb.authStore.clear()
+  }
+}
+```
+
+A refresh that works also extends the session. A `401` means the saved token is no good, so the app clears it and the user signs in again. Add this before you rename the copy to the original's name.
+
 ## If the copy doesn't work
 
 Delete the copy, fix what failed (often a hook written for an older PocketBase), and duplicate again. You can repeat this as often as you like. The original is never changed.
