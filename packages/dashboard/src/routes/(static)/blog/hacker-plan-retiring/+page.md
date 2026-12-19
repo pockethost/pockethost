@@ -8,7 +8,7 @@ Sign in to see it on your [dashboard](/dashboard). Payment goes through Stripe, 
 
 ### What happens on February 6
 
-If your account is still on the Hacker plan on February 6, its instances stop serving requests. You can still sign in and subscribe afterwards at the regular [prices](/pricing). [BEN: how long Hacker instance data is kept after February 6.]
+If your account is still on the Hacker plan on February 6, its instances stop serving requests. You can still sign in and subscribe afterwards at the regular [prices](/pricing). We keep their data for 180 days after February 6, and you can ask for it back in that time.
 
 ### Your region and PocketBase version
 
