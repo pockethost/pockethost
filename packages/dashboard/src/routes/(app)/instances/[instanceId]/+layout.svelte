@@ -103,7 +103,6 @@
           icon: 'broom',
           isActive: sectionActive('auto-vacuum'),
         },
-        { href: `${base}/ftp`, label: 'SFTP', icon: 'folder-open', isActive: sectionActive('ftp') },
       ],
     },
     {
