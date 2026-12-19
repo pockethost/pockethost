@@ -63,6 +63,25 @@ func TestDuplicateRules(t *testing.T) {
 	}
 }
 
+func TestInstanceFullyOff(t *testing.T) {
+	for _, status := range []string{"idle", "failed", "", "Failed"} {
+		if !instanceFullyOff(false, status) {
+			t.Errorf("off and %q: not fully off", status)
+		}
+		if duplicateSourceError(false, status, "", "", "e1") != "" {
+			t.Errorf("off and %q: duplicate refused", status)
+		}
+	}
+	for _, status := range []string{"starting", "running", "porting", "vacuuming"} {
+		if instanceFullyOff(false, status) {
+			t.Errorf("off and %q: fully off", status)
+		}
+	}
+	if instanceFullyOff(true, "idle") || instanceFullyOff(true, "failed") {
+		t.Error("powered on counts as fully off")
+	}
+}
+
 func TestSecretsPatch(t *testing.T) {
 	v := "2"
 	got := applySecretsPatch(map[string]string{"A": "1", "B": "x"}, map[string]*string{"B": nil, "C": &v})

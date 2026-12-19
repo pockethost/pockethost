@@ -474,7 +474,7 @@ func duplicateSourceError(power bool, status, suspension, duplicateStatus, edge 
 	switch {
 	case suspension != "":
 		return "This instance is suspended, so it can't be duplicated."
-	case power || strings.ToLower(status) != "idle":
+	case !instanceFullyOff(power, status):
 		return "Power this instance off first, so the copy is consistent."
 	case duplicateStatus == "copying":
 		return "This instance is still being copied. Try again when it's ready."
@@ -503,6 +503,15 @@ func duplicatePowerOnError(duplicateStatus, duplicateError string) string {
 // ---------------------------------------------------------------------------------------------------------------
 // delete
 
+// activeInstanceStatuses are the statuses where an instance's process is still up. Idle, failed and unknown mean
+// nothing is running. Same set as the dashboard's ACTIVE_STATUSES (packages/dashboard/src/util/instancePower.ts).
+var activeInstanceStatuses = map[string]bool{"starting": true, "running": true, "porting": true, "vacuuming": true}
+
+// instanceFullyOff reports whether an instance is powered off and has stopped, so Delete and Duplicate may go ahead.
+func instanceFullyOff(power bool, status string) bool {
+	return !power && !activeInstanceStatuses[strings.ToLower(status)]
+}
+
 func handleInstanceDelete(re *core.RequestEvent) error {
 	uid, err := instanceCaller(re, re.Request.PathValue("id"))
 	if err != nil {
@@ -512,7 +521,7 @@ func handleInstanceDelete(re *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
-	if rec.GetBool("power") || strings.ToLower(rec.GetString("status")) != "idle" {
+	if !instanceFullyOff(rec.GetBool("power"), rec.GetString("status")) {
 		return apis.NewBadRequestError("Power this instance off first.", nil)
 	}
 	if err := re.App.Delete(rec); err != nil {

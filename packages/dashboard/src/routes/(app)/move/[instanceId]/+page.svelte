@@ -236,7 +236,7 @@
     const until = Date.now() + 120_000
     while (Date.now() < until) {
       const i = current(instanceId)
-      if (i && !i.power && `${i.status}`.toLowerCase() === 'idle') return
+      if (i && isInstanceFullyOff(i)) return
       await sleep(1000)
     }
     throw new Error(`${current(instanceId)?.subdomain ?? 'An instance'} didn't stop within two minutes. Try again.`)
