@@ -151,9 +151,9 @@ export const startMoveBilling = async (item: string) => {
 export type HackerOffer = { eligible: boolean; endsAt: string; reason?: string }
 
 /**
- * The Hacker thank-you offer: PocketHost retires the free Hacker plan on February 6, 2027, and until the end of February 6, 2027
- * an account still on it can buy one lifetime instance for $99 (6 instances with the loyalty bonus). The mothership
- * decides who qualifies; the dashboard only asks.
+ * The Hacker thank-you offer: PocketHost retires the free Hacker plan on February 6, 2027, and until the end of
+ * February 6, 2027 an account still on it can buy one lifetime instance for $99 (6 instances with the loyalty bonus).
+ * The mothership decides who qualifies; the dashboard only asks.
  */
 export const hackerOffer = async (): Promise<HackerOffer> =>
   client().client.send<HackerOffer>(`/api/billing/hacker-offer`, { method: 'GET' })

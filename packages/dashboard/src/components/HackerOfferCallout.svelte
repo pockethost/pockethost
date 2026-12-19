@@ -4,9 +4,9 @@
 
   /**
    * Account-level notice for accounts still on the free Hacker plan, which retires February 6, 2027. Until the end of
-   * that day, accounts that qualify (the mothership decides) also see the $99 lifetime offer. Never the SiteBanner, which
-   * is reserved for PocketCon. Nothing shows until the offer is switched on (its coupon set on the mothership), so the
-   * dashboard can ship before the announcement; after February 6 every Hacker account sees the retirement line.
+   * that day, accounts that qualify (the mothership decides) also see the $99 lifetime offer. Never the SiteBanner,
+   * which is reserved for PocketCon. Nothing shows until the offer is switched on (its coupon set on the mothership),
+   * so the dashboard can ship before the announcement; after February 6 every Hacker account sees the retirement line.
    */
 
   let hacker = false
