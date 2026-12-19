@@ -15,8 +15,8 @@ import (
 // account's instances answer with (resolveOwner); support lifts it by clearing users.suspension.
 
 const (
-	suspendedBounced    = "PocketHost suspended this account because email to its address bounced. Contact ben@pockethost.io to restore it."
-	suspendedComplained = "PocketHost suspended this account because email to its address was reported as spam. Contact ben@pockethost.io to restore it."
+	suspendedBounced    = "Unable to reach you by email - bounce"
+	suspendedComplained = "Unable to reach you by email - spam complaint"
 )
 
 // bindMailSuspension suspends accounts on bulk mail's feedback (permanent bounces and complaints; soft bounces never
