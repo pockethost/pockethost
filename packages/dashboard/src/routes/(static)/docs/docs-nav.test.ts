@@ -8,8 +8,8 @@ const pageSlugs = readdirSync(docsDir, { withFileTypes: true })
   .filter((d) => d.isDirectory() && existsSync(join(docsDir, d.name, '+page.md')))
   .map((d) => d.name)
 const navSlugs = docsNavFlat.map((d) => d.slug)
-// pages kept out of the nav on purpose: ftp (SFTP) is linked only from the dashboard's SFTP screens until SFTP retires
-// on Feb 6, 2027; delete the page and this entry then
+// pages kept out of the nav on purpose: ftp (SFTP) is reached only by direct link (blog posts, the 3.0 page) until
+// SFTP retires on Feb 6, 2027; delete the page and this entry then
 const unlisted = ['ftp']
 
 describe('docs nav', () => {
