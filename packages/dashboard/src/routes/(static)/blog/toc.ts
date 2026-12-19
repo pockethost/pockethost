@@ -11,7 +11,7 @@ export const toc: BlogTocEntry[] = [
     title: 'The Free Hacker Plan Retires February 6',
     path: '/blog/hacker-plan-retiring',
     description:
-      'PocketHost is retiring the free Hacker plan on February 6, 2027. Until then, Hacker accounts can buy a lifetime plan for $99: their instance for as long as PocketHost runs, plus 5 bonus instances.',
+      'PocketHost is retiring the free Hacker plan on February 6, 2027. As a thank you, Hacker accounts can get a $99 lifetime price until then: your instance forever, plus 5 bonus instances.',
     date: 'Dec 22, 2026',
     author: 'capn',
   },
