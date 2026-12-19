@@ -37,7 +37,7 @@ On PocketHost, instances [hibernate](/docs/how-it-works) when they're idle. Whil
 Here's why it works this way, and why everybody comes out ahead:
 
 - **Idle instances cost nothing to keep around.** An instance that isn't handling a request isn't using memory or CPU. That's what keeps the price per instance low, and it's why every instance you pay for can run.
-- **Your schedule survives anything that happens to your instance.** Restarts, version changes, deploys, and crashes don't touch it, because it isn't stored in your instance. If PocketHost itself restarts while a run is due, that run happens as soon as PocketHost is back.
+- **Your schedule survives anything that happens to your instance.** Restarts, deploys, and crashes don't touch it, because it isn't stored in your instance. If PocketHost itself restarts while a run is due, that run happens as soon as PocketHost is back.
 - **Every job is an ordinary route.** You can run it by hand from your browser or with `curl`, test it locally, and see exactly what it returns. The same route works anywhere PocketBase runs. On your own server, any scheduler can call it.
 - **You can see what happened.** The dashboard shows when each webhook last ran and what your route returned. Failures also go to your instance's [logs](/docs/logs).
 - **Long jobs can finish.** Each webhook call can run for up to 30 minutes. Your instance stays awake until your route responds.

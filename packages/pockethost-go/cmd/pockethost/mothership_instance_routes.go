@@ -90,17 +90,14 @@ func handleInstanceCreate(re *core.RequestEvent) error {
 		return err
 	}
 	var body struct {
-		Subdomain string  `json:"subdomain"`
-		Version   *string `json:"version"`
-		Region    string  `json:"region"`
+		Subdomain string `json:"subdomain"`
+		Region    string `json:"region"`
 	}
 	if err := re.BindBody(&body); err != nil {
 		return apis.NewBadRequestError("Invalid body.", err)
 	}
-	version := ""
-	if body.Version != nil {
-		version = *body.Version
-	} else if vs := selectableVersions(re.App); len(vs) > 0 {
+	version := "" // owners don't choose a version: the region's edges run their own PocketBase
+	if vs := selectableVersions(re.App); len(vs) > 0 {
 		version = vs[0]
 	}
 	region := strings.TrimSpace(body.Region)
@@ -209,7 +206,7 @@ func pickEdgeForRegion(edges []placementEdge, counts map[string]int64, region st
 type instanceUpdateFields struct {
 	Subdomain    *string            `json:"subdomain"`
 	Power        *bool              `json:"power"`
-	Version      *string            `json:"version"`
+	Version      *string            `json:"version"` // refused: owners can't change the version
 	Secrets      map[string]string  `json:"secrets"`
 	SecretsPatch map[string]*string `json:"secretsPatch"`
 	Webhooks     json.RawMessage    `json:"webhooks"`
@@ -231,6 +228,9 @@ func handleInstanceUpdate(re *core.RequestEvent) error {
 		return apis.NewBadRequestError("Invalid body.", err)
 	}
 	f := body.Fields
+	if f.Version != nil {
+		return apis.NewBadRequestError("PocketBase versions can't be changed.", nil)
+	}
 	rec, err := ownedInstance(re.App, uid, re.Request.PathValue("id"))
 	if err != nil {
 		return err
@@ -276,7 +276,6 @@ func handleInstanceUpdate(re *core.RequestEvent) error {
 	_, syncLogin := instanceOwner(re.App, rec.Id)
 	syncLoginChanging := f.SyncAdmin != nil && *f.SyncAdmin != syncLogin
 	advanced := renaming ||
-		(f.Version != nil && *f.Version != rec.GetString("version")) ||
 		syncLoginChanging ||
 		(f.AutoVacuum != nil && *f.AutoVacuum != rec.GetBool("autoVacuum")) ||
 		(f.Dev != nil && *f.Dev != rec.GetBool("dev")) ||
@@ -297,9 +296,6 @@ func handleInstanceUpdate(re *core.RequestEvent) error {
 
 	if f.Subdomain != nil {
 		rec.Set("subdomain", *f.Subdomain)
-	}
-	if f.Version != nil {
-		rec.Set("version", *f.Version)
 	}
 	if f.Power != nil {
 		rec.Set("power", *f.Power)

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { globalInstancesStore, userSubscriptionType, versions, userStore } from '$util/stores'
+  import { globalInstancesStore, userSubscriptionType, userStore } from '$util/stores'
   import { instanceAllowance } from '@pockethost/server/common'
   import Creator from './Creator.svelte'
   import Paywall from './Paywall.svelte'
@@ -9,7 +9,7 @@
   let canCreate = false
   $: {
     instanceCount = Object.values($globalInstancesStore).length
-    canCreate = instanceCount < maxInstances && $versions.length > 0
+    canCreate = instanceCount < maxInstances
   }
 </script>
 

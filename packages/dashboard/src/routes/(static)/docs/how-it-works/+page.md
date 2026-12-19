@@ -32,7 +32,7 @@ Every request passes through Cloudflare and then PocketHost's edge before it rea
 
 ## Stock PocketBase binaries
 
-You choose a PocketBase version (0.23 or later) per instance and can [change it](/docs/versions) while the instance is powered off. Custom Go builds aren't supported. See [Custom Binaries](/docs/custom-binaries). Extend PocketBase with [JavaScript hooks](/docs/js) and [Admin UI Extensions](/docs/admin-extensions) instead.
+Each region runs the PocketBase release PocketHost provides there, and instances move to newer releases as PocketHost updates. Custom Go builds aren't supported. See [Custom Binaries](/docs/custom-binaries). Extend PocketBase with [JavaScript hooks](/docs/js) and [Admin UI Extensions](/docs/admin-extensions) instead.
 
 ## Files and deploys
 
@@ -45,7 +45,6 @@ There is no shell. Get files onto your instance with the [PocketHost CLI](/docs/
 | Files in `pb_hooks` | Right away. PocketBase watches the folder and reloads. |
 | [Secrets](/docs/secrets) | The next time the instance starts. Power it off and on to apply now. |
 | [CORS Origins](/docs/cors) | Within seconds, no restart. |
-| [PocketBase version](/docs/versions) | Power off first. You can't change the version while the instance is on. |
 
 ## What PocketHost runs for you
 

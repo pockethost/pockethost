@@ -3,7 +3,7 @@
   import FeatureTab from '$components/FeatureTab.svelte'
   import RegionSelect from '$components/RegionSelect.svelte'
   import { client } from '$src/pocketbase-client'
-  import { upsertGlobalInstance, versions } from '$util/stores'
+  import { upsertGlobalInstance } from '$util/stores'
   import { isInstanceFullyOff } from '$util/instancePower'
   import { edgeRegionMap, isOnDockerServer } from '$util/regions'
   import { freeCopyName, nameProblem } from '$util/instanceName'
@@ -29,7 +29,6 @@
   $: ({ subdomain, id } = $instance)
   $: isFullyOff = isInstanceFullyOff($instance)
   $: isUnfinishedCopy = $instance.duplicateStatus === 'copying' || $instance.duplicateStatus === 'failed'
-  $: latestVersion = $versions[0]
 
   let formSubdomain = ''
   let touched = false
@@ -91,8 +90,8 @@
 >
   <svelte:fragment slot="summary">
     <p>
-      Make a new instance with a copy of this one's data, files and settings. The copy starts on the latest PocketBase
-      version{latestVersion ? ` (${latestVersion})` : ''}, so you can try an upgrade without touching this instance.
+      Make a new instance with a copy of this one's data, files and settings. The copy starts on the newest PocketBase,
+      so you can try an upgrade without touching this instance.
     </p>
     <p class="mt-2">
       The copy counts as one of your instances. If it works, rename the two to switch their names. If it doesn't, delete

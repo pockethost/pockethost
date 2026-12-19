@@ -17,7 +17,7 @@ import (
 // deploy / read files and logs (checked there through api-tokens.verify/v1); here they also reach the dashboard's
 // instance routes, so an MCP connection or a scoped token limited to them can manage instances:
 //
-//   - instances:read: read the caller's instances (records API, GET only), the supported versions and the name check.
+//   - instances:read: read the caller's instances (records API, GET only) and the name check.
 //   - instances: the above, plus POST /api/instance, PUT/DELETE /api/instance/{id} and POST /api/instance/{id}/duplicate.
 //   - account: the caller's own account (users record, bonus grants), SSH keys and API tokens (list, delete), trusted IPs.
 //
@@ -39,7 +39,7 @@ func matchInstancesRead(e *core.RequestEvent) bool {
 	if !isRead(e.Request.Method) {
 		return false
 	}
-	return underPath(p, "/api/collections/instances/records/") || p == "/api/versions" || p == "/api/signup"
+	return underPath(p, "/api/collections/instances/records/") || p == "/api/signup"
 }
 
 func matchInstances(e *core.RequestEvent) bool {

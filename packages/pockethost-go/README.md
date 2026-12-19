@@ -14,7 +14,7 @@ this, plus PocketHost's server commands, which most users never run (`docker` re
 | `pockethost edge serve --config pocketone.yaml --env-file .env` | an edge: firewall, instances (pocker or docker), deploy API, webhooks, vacuum |
 | `pockethost docker seed --config pocketone.yaml --env-file .env` | downloads the releases the mothership lists that this docker edge doesn't have yet |
 | `pockethost mothership serve\|migrate\|superuser\|version\|hooks export` | the mothership (hooks, migrations and admin add-on embedded) |
-| `pockethost mothership versions list\|update [minor ...]` | the PocketBase/PocketOne versions PocketHost supports (see Versions) |
+| `pockethost mothership versions list\|update [minor ...]` | the PocketBase versions sfo-2's Docker instances run (see Versions) |
 | `pockethost --version` (or `-v`) | prints this release and the PocketOne and PocketBase it's built on; reads no config, so it works on an edge from any shell |
 
 This package adds what PocketHost needs to run a business on PocketOne, as Go code that **imports** PocketOne (not a
@@ -80,13 +80,12 @@ or `pb:0.36.*` = upstream PocketBase, `p1:0.0.*` = PocketOne); switching provide
 and its containers stopped first. Both restart an instance when its `pb_hooks` change (as PocketBase's own hooks
 watch does); migrations run when an instance starts.
 
-**Versions.** The mothership's `pocketbase_versions` setting is the one list: each entry is a range users pick
-(`0.36.*`, `p1:0.0.*`) with its current patch, pinned to downloads and sha256 checksums. Only the mothership writes it:
-at boot and hourly it finds the latest patch of every minor (upstream from 0.23; pre-releases never), and
-`pockethost mothership versions update` does the same by hand. Docker edges read it every 30 s (keeping the last list
-if the mothership is unreachable) and download what they don't have; `pockethost docker seed` fills a new edge's
-cache before it switches. Users may pick upstream versions only (`/api/versions`); a `p1:` range is valid on an
-instance but not offered yet.
+**Versions.** Owners don't choose a PocketBase version: pocker edges run the one their PocketOne build pins. Only
+docker edges (sfo-2, until Feb 6, 2027) use an instance's `version`, from the mothership's `pocketbase_versions`
+setting: each entry is a range (`0.36.*`) with its current patch, pinned to downloads and sha256 checksums. Only the
+mothership writes it, by hand with `pockethost mothership versions update`. Docker edges read it every 30 s (keeping
+the last list if the mothership is unreachable) and download what they don't have; `pockethost docker seed` fills a
+new edge's cache. New instances and copies are recorded with the newest range on the list.
 
 **X-Powered-By** names what served the request: `Pocker <PocketOne version>` on a pocker edge; on a docker edge the
 instance's own server (`PocketOne 0.0.2`), or `PocketBase 0.36.9` for upstream releases, which send none. Forwarded

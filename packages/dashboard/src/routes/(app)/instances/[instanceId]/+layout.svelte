@@ -88,7 +88,6 @@
     {
       title: 'General',
       items: [
-        { href: `${base}/version`, label: 'Version', icon: 'code-branch', isActive: sectionActive('version') },
         { href: `${base}/domain`, label: 'Custom Domain', icon: 'globe', isActive: sectionActive('domain') },
         { href: `${base}/dev`, label: 'Dev Mode', icon: 'code', isActive: sectionActive('dev') },
         {
@@ -128,7 +127,7 @@
     { href: `${base}/logs`, label: 'Logs', isActive: sectionActive('logs') },
     { href: `${base}/secrets`, label: 'Secrets', isActive: sectionActive('secrets') },
     { href: `${base}/webhooks`, label: 'Webhooks', isActive: sectionActive('webhooks') },
-    { href: `${base}/version`, label: 'Settings', isActive: isSettingsActive },
+    { href: `${base}/domain`, label: 'Settings', isActive: isSettingsActive },
   ]
 
   $: instanceUrl = $instance ? INSTANCE_URL($instance) : ''
@@ -157,12 +156,11 @@
         <h1 class="text-2xl md:text-3xl font-bold text-white break-words">{$instance.subdomain}</h1>
         <div class="flex flex-wrap items-center gap-2 mt-2">
           <InstanceRuntimeBadge instance={$instance} />
-          <a
-            href={`/instances/${$instance.id}/version`}
-            class="inline-flex items-center h-6 px-2 rounded-full text-xs font-medium leading-none text-white/60 border border-white/10 bg-white/5 hover:border-white/20 hover:text-white/80 transition-colors shrink-0"
+          <span
+            class="inline-flex items-center h-6 px-2 rounded-full text-xs font-medium leading-none text-white/60 border border-white/10 bg-white/5 shrink-0"
           >
             v{$instance.version}
-          </a>
+          </span>
           <InstanceRegionBadge edge={$instance.edge} />
           {#if $instance.dev}
             <InstanceDevModeBadge href={`/instances/${$instance.id}/dev`} />

@@ -69,7 +69,6 @@ func handleSignupConfirm(re *core.RequestEvent) error {
 		Email        string `json:"email"`
 		Password     string `json:"password"`
 		InstanceName string `json:"instanceName"`
-		Version      string `json:"version"`
 	}
 	if err := json.Unmarshal(raw, &body); err != nil {
 		return apis.NewBadRequestError("Error parsing payload. You call this JSON? "+string(raw), err)
@@ -77,11 +76,9 @@ func handleSignupConfirm(re *core.RequestEvent) error {
 	email := strings.ToLower(strings.TrimSpace(body.Email))
 	password := strings.TrimSpace(body.Password)
 	name := strings.TrimSpace(body.InstanceName)
-	version := strings.TrimSpace(body.Version)
-	if version == "" {
-		if vs := listVersions(re.App); len(vs) > 0 {
-			version = vs[0]
-		}
+	version := ""
+	if vs := selectableVersions(re.App); len(vs) > 0 {
+		version = vs[0]
 	}
 	switch {
 	case email == "":

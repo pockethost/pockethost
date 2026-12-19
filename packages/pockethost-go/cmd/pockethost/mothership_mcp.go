@@ -32,7 +32,7 @@ var mothershipMCP = mcp.Config{
 	Name:        "pockethost",
 	Description: "Manage your PocketHost instances: list, create, change, power, duplicate and delete them.",
 	Instructions: `PocketHost hosts PocketBase apps. Each instance is one app at https://<subdomain>.pockethost.io (and its custom domain, if set).
-- Instances: list and get them, create, rename, power on/off, change the PocketBase version, set a custom domain, secrets (environment variables), webhooks and options, duplicate, delete.
+- Instances: list and get them, create, rename, power on/off, set a custom domain, secrets (environment variables), webhooks and options, duplicate, delete.
 - Deploying code, reading logs and files: use the pockethost command line tool (pockethost deploy, pockethost logs) in the app's folder; there are no tools for those here.
 - Deleting an instance deletes its data. Always ask the user before deleting, and pass the instance's subdomain as confirm.
 - The pb_* tools are PocketBase's own API on the PocketHost platform: collection rules decide what each account may read or change, as they do over REST. Superusers reach every collection, as in the admin UI (bulk mail campaigns, topics and templates are records in _bulkmail_* collections; send them with the bulkmail_* tools). Use the billing_* tools for billing changes, not raw record edits.
@@ -234,11 +234,6 @@ func userTools() []mcp.Endpoint {
 			Response:    instanceResult,
 		},
 		{
-			Name: "pockethost_list_versions", Title: "List PocketBase versions",
-			Description: "The PocketBase versions an instance can run, newest first.",
-			Method:      http.MethodGet, Path: "/api/versions", Annotations: mcp.Read,
-		},
-		{
 			Name: "pockethost_check_name", Title: "Check an instance name",
 			Description: "Whether a subdomain is free for a new instance (3-40 characters: a-z, 0-9, hyphen; starts with a letter). Without a name, suggests a free one.",
 			Method:      http.MethodGet, Path: "/api/signup",
@@ -251,7 +246,6 @@ func userTools() []mcp.Endpoint {
 			Method:      http.MethodPost, Path: "/api/instance",
 			InputSchema: object(props{
 				"subdomain": strArg("The new instance's subdomain (see pockethost_check_name)."),
-				"version":   strArg("PocketBase version (see pockethost_list_versions); default: the latest."),
 				"region":    strArg("Region to run in, e.g. sjc (default)."),
 			}, "subdomain"),
 			Annotations: mcp.Write,
@@ -266,12 +260,6 @@ func userTools() []mcp.Endpoint {
 			props{"subdomain": strArg("The new subdomain.")}, []string{"subdomain"},
 			func(a map[string]any) (map[string]any, error) {
 				return map[string]any{"subdomain": argString(a, "subdomain")}, nil
-			}),
-		updateTool("pockethost_set_version", "Change the PocketBase version",
-			"Moves an instance to another PocketBase version (see pockethost_list_versions). Upgrading can migrate its data; suggest a backup first.",
-			props{"version": strArg("The version, e.g. 0.30.*")}, []string{"version"},
-			func(a map[string]any) (map[string]any, error) {
-				return map[string]any{"version": argString(a, "version")}, nil
 			}),
 		updateTool("pockethost_set_domain", "Set a custom domain",
 			"Serves an instance at a custom domain too. Point the domain's DNS (CNAME) at <subdomain>.pockethost.io first. An empty domain removes it.",

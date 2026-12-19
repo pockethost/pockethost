@@ -30,7 +30,7 @@ The agent only sees the tools its access allows.
 
 ## What it can do
 
-- **Instances:** list them, look one up, create, rename, power on and off, change the PocketBase version, set a [custom domain](/docs/custom-domain), [secrets](/docs/secrets), [webhooks](/docs/webhooks) and [dev mode](/docs/dev-mode), [duplicate](/docs/duplicate-instance) and [delete](/docs/delete).
+- **Instances:** list them, look one up, create, rename, power on and off, set a [custom domain](/docs/custom-domain), [secrets](/docs/secrets), [webhooks](/docs/webhooks) and [dev mode](/docs/dev-mode), [duplicate](/docs/duplicate-instance) and [delete](/docs/delete).
 - **Account:** your plan, instance count and disk use, SSH keys, API tokens and [trusted IPs](/docs/trusted-ips).
 - **Records:** tools named `pb_*` reach your PocketHost account data through PocketBase's own records API. They have exactly the permissions your account has in the dashboard, nothing more.
 

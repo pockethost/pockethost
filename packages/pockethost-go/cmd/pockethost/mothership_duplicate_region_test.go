@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -198,5 +199,18 @@ func TestDuplicatePlacement(t *testing.T) {
 		if edge, token, err := duplicatePlacement(h.app, src, h.edges["sjc-1"], region, now); err != nil || edge != h.edges["sjc-1"] || token != "" {
 			t.Fatalf("%q: %q %q %v", region, edge, token, err)
 		}
+	}
+}
+
+// Owners don't change an instance's PocketBase version: the update API refuses it and leaves the record alone.
+func TestInstanceUpdateRefusesVersion(t *testing.T) {
+	h := newCopyHarness(t)
+	h.set(func(r *core.Record) { r.Set("power", false) })
+	code, out := h.call(http.MethodPut, "/api/instance/"+h.inst, `{"fields":{"version":"0.30.*"}}`)
+	if code != 400 || !strings.Contains(fmt.Sprint(out["message"]), "can't be changed") {
+		t.Fatalf("version change: %d %v", code, out)
+	}
+	if v := h.rec().GetString("version"); v != "0.43.*" {
+		t.Fatalf("version = %q, want 0.43.*", v)
 	}
 }

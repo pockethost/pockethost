@@ -24,7 +24,7 @@ func TestScopeMatchers(t *testing.T) {
 		{"GET", "/api/collections/instances/records", true, true, false},
 		{"GET", "/api/collections/instances/records/abc", true, true, false},
 		{"PATCH", "/api/collections/instances/records/abc", false, false, false},
-		{"GET", "/api/versions", true, true, false},
+		{"GET", "/api/versions", false, false, false},
 		{"GET", "/api/signup", true, true, false},
 		{"POST", "/api/signup", false, false, false},
 		{"POST", "/api/instance", false, true, false},

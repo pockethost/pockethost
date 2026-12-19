@@ -58,7 +58,7 @@ Then install `pockethost` as above and run `pockethost link <instance URL>` in e
 - **Signing in:** in your browser, with an instance superuser, or with a token passed to `link`. In CI, the token goes in `POCKETHOST_TOKEN`, as before.
 - **`dev`** syncs both ways now, so changes made on the instance come down too.
 - **Your data:** `pb_data` is never downloaded or uploaded. Use PocketBase's backups instead (see [Your data](#your-data)).
-- **Instance settings** (power, versions, domains, secrets, webhooks, creating and deleting) are in the [dashboard](/dashboard).
+- **Instance settings** (power, domains, secrets, webhooks, creating and deleting) are in the [dashboard](/dashboard).
 
 ## Quick start
 
@@ -94,7 +94,7 @@ pockethost deploy
 
 `[remote]` is a remote's name (`default` unless you named it with `link --name`) or an instance URL. Without it, commands use the project's default remote. Run any command with `--help` for all its flags.
 
-Everything else about an instance (power, versions, custom domains, secrets, webhooks, settings, creating and deleting) is in the [dashboard](/dashboard).
+Everything else about an instance (power, custom domains, secrets, webhooks, settings, creating and deleting) is in the [dashboard](/dashboard).
 
 ## Linking and remotes
 

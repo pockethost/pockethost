@@ -3,14 +3,13 @@ package main
 import (
 	"context"
 	"fmt"
-	"log"
 	"strings"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pockethost/pockethost/packages/pockethost-go/edge"
-	"pocketone.dev/ext/docker"
 	"github.com/spf13/cobra"
+	"pocketone.dev/ext/docker"
 )
 
 // versionsCmd is `pockethost mothership versions list|update`: the PocketBase versions PocketHost supports, kept in
@@ -69,10 +68,6 @@ func versionsCmd(app core.App) *cobra.Command {
 	return cmd
 }
 
-// versionsCron is when the serving mothership refreshes its versions list (hourly, as the Node edge's
-// pocketbase-update did); it also refreshes once at boot.
-const versionsCron = "17 * * * *"
-
 // refreshVersions records the latest patch of every minor (or of the minors given) from PocketBase and PocketOne in
 // the versions list. A discovery failure leaves the list as it was.
 func refreshVersions(ctx context.Context, app core.App, minors []string) (prev, next []edge.Version, err error) {
@@ -86,27 +81,6 @@ func refreshVersions(ctx context.Context, app core.App, minors []string) (prev, 
 	}
 	next = edge.MergeVersions(prev, latest)
 	return prev, next, edge.SaveVersions(app, next)
-}
-
-// scheduleVersions keeps the serving mothership's versions list current by itself: once shortly after boot, then on
-// versionsCron. Each run gets 5 minutes; failures are logged and the list stays as it was.
-func scheduleVersions(app core.App) {
-	run := func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer cancel()
-		t0 := time.Now()
-		prev, next, err := refreshVersions(ctx, app, nil)
-		if err != nil {
-			log.Printf("versions: refresh failed; list unchanged: %v", err)
-			return
-		}
-		log.Printf("versions: refreshed %d versions (was %d) in %s; changed: %v", len(next), len(prev), time.Since(t0).Round(time.Millisecond), changedVersions(prev, next))
-	}
-	app.Cron().MustAdd("pocketbase_versions", versionsCron, run)
-	go func() {
-		time.Sleep(30 * time.Second) // let the boot reconnect burst settle first
-		run()
-	}()
 }
 
 // changedVersions lists the ranges whose patch or pinning changed.

@@ -131,7 +131,7 @@ func mothership(args []string) {
 	registerTokens(app)            // API tokens (pbt_...) for deploys, checked by the edges; OAuth for MCP clients
 	registerMCPTools(app)          // PocketHost's tools on /mcp
 	registerOwnerFields(app)       // what instances get from their owners, so edges never read users
-	registerInstanceRules(app)     // autoVacuum, selectable versions, custom domains, edge moves
+	registerInstanceRules(app)     // autoVacuum, selectable versions (sfo-2), custom domains, edge moves
 	registerUserHooks(app)         // bonus_instances, the welcome email, notifications, unsubscribe <-> suppressions
 	registerBillingGuests(app)     // a pay-first buyer's claim and welcome email
 	registerBillingItems(app)      // loyalty bonus, loyalty welcome and Discord notices for Billing items
@@ -164,7 +164,7 @@ func mothership(args []string) {
 			}
 			registerMirror(e)           // GET /api/mirror, the edges' dump, in Go
 			registerEdgeRoutes(e)       // heartbeat, the edges' instance reports, stale edges, runtime reset
-			registerPublicRoutes(e)     // /api/versions, /stats.json, /api/unsubscribe, /api/user/trusted-ips
+			registerPublicRoutes(e)     // /stats.json, /api/unsubscribe, /api/user/trusted-ips
 			registerMailRoutes(e)       // POST /api/mail
 			registerSignupRoutes(e)     // GET/POST /api/signup
 			registerDownloadRoutes(e)   // signed archive and backup links under /_ph/
@@ -173,10 +173,8 @@ func mothership(args []string) {
 			guardInstanceValues(e)      // tokens limited to some instances see only those in the records API
 			registerLSMoveRoutes(e)     // GET/POST /api/billing/ls-move: a Lemon Squeezy PayPal subscription to Stripe
 			live.serve(e)               // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
-			// the mothership keeps its own versions list (pocketbase_versions); nothing else writes it
-			scheduleVersions(e.App)
-			scheduleUsage(e.App)  // owners' disk use from the edges' instance_stats
-			schedulePolicy(e.App) // a dry run of the over-limit policy, logged hourly
+			scheduleUsage(e.App)        // owners' disk use from the edges' instance_stats
+			schedulePolicy(e.App)       // a dry run of the over-limit policy, logged hourly
 			return e.Next()
 		},
 		Priority: 999,

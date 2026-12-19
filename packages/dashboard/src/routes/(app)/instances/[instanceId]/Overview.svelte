@@ -16,7 +16,7 @@
       value: $region ? `${flagOf($region.country)} ${$region.name || $region.id}` : '—',
       href: undefined as string | undefined,
     },
-    { label: 'PocketBase', value: `v${$instance.version}`, href: `${base}/version` },
+    { label: 'PocketBase', value: `v${$instance.version}`, href: undefined },
     { label: 'Custom domain', value: $instance.cname || 'None', href: `${base}/domain` },
     { label: 'Dev mode', value: $instance.dev ? 'On' : 'Off', href: `${base}/dev` },
   ]

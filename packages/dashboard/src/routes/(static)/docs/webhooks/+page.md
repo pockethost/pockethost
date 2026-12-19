@@ -23,7 +23,7 @@ All webhooks execute in **UTC time**. Make sure to adjust your cron schedules ac
 On PocketHost, webhooks provide several advantages over PocketBase's built-in `cronAdd`:
 
 - **Runs while you sleep**: Webhooks run even when your instance is hibernated
-- **Survives restarts**: Your schedule lives in PocketHost, not in your instance, so restarts, deploys, and version changes don't affect it
+- **Survives restarts**: Your schedule lives in PocketHost, not in your instance, so restarts and deploys don't affect it
 - **Easy to test**: Each job is an ordinary route you can call by hand
 - **Visible**: The dashboard shows each webhook's last run and response
 

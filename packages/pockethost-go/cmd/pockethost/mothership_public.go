@@ -19,13 +19,8 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/mailer"
 )
 
-// registerPublicRoutes is the dashboard's and the public site's small routes: GET /api/versions, GET /stats.json (and
-// its hourly refresh), GET /api/unsubscribe, and GET/PATCH /api/user/trusted-ips.
+// registerPublicRoutes is the dashboard's and the public site's small routes: GET /stats.json (and its hourly refresh), GET /api/unsubscribe, and GET/PATCH /api/user/trusted-ips.
 func registerPublicRoutes(e *core.ServeEvent) {
-	e.Router.GET("/api/versions", func(re *core.RequestEvent) error {
-		return re.JSON(http.StatusOK, map[string]any{"versions": selectableVersions(re.App)})
-	})
-
 	e.Router.GET("/stats.json", func(re *core.RequestEvent) error {
 		if b, err := os.ReadFile(publicStatsPath(re.App)); err == nil && json.Valid(b) {
 			return re.JSON(http.StatusOK, json.RawMessage(b))
@@ -87,7 +82,7 @@ func registerPublicRoutes(e *core.ServeEvent) {
 	}).Bind(apis.RequireAuth())
 }
 
-// selectableVersions is the versions a user may pick (0.23+); legacy versions still run but aren't offered.
+// selectableVersions is the versions new instances and copies are recorded with (0.23+); legacy ones still run on sfo-2.
 func selectableVersions(app core.App) []string {
 	out := []string{}
 	for _, r := range listVersions(app) {

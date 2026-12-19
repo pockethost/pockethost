@@ -164,9 +164,15 @@ func TestMothershipMCPToolLists(t *testing.T) {
 	h := newMCPHarness(t)
 	user := h.tools(h.jwt(h.a))
 	for _, want := range []string{"pockethost_list_instances", "pockethost_get_instance", "pockethost_create_instance",
-		"pockethost_set_power", "pockethost_delete_instance", "pockethost_get_account", "pockethost_list_versions"} {
+		"pockethost_set_power", "pockethost_delete_instance", "pockethost_get_account"} {
 		if !has(user, want) {
 			t.Errorf("user doesn't see %s: %v", want, user)
+		}
+	}
+	// owners don't choose or change PocketBase versions
+	for _, gone := range []string{"pockethost_list_versions", "pockethost_set_version"} {
+		if has(user, gone) {
+			t.Errorf("user sees %s", gone)
 		}
 	}
 	// listed unless certain to be refused: record tools for everyone, superuser-only groups for superusers only
@@ -188,7 +194,7 @@ func TestMothershipMCPToolLists(t *testing.T) {
 			t.Errorf("superuser sees %s, which refuses superusers", hidden)
 		}
 	}
-	for _, want := range []string{"pockethost_list_instances", "pockethost_get_instance", "pockethost_list_versions",
+	for _, want := range []string{"pockethost_list_instances", "pockethost_get_instance",
 		"pb_create_record", "pb_update_record", "pb_run_sql", "pb_list_collections"} {
 		if !has(su, want) {
 			t.Errorf("superuser doesn't see %s", want)

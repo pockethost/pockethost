@@ -27,7 +27,7 @@ the two version numbers don't match.
 
 ### Added
 
-- **MCP server on the mothership** at `https://mcp.pockethost.io/mcp`: add it to any MCP client, sign in with your PocketHost account, and list, create, rename, power, version, domain, secrets, webhooks, options, duplicate and delete your instances, and see your account, SSH keys, API tokens and trusted IPs. Deleting an instance needs its subdomain as confirmation. The sign-in screen can limit a connection to the new `account` scope, `instances:read` or `instances`, and only the tools that connection can use are listed.
+- **MCP server on the mothership** at `https://mcp.pockethost.io/mcp`: add it to any MCP client, sign in with your PocketHost account, and list, create, rename, power, domain, secrets, webhooks, options, duplicate and delete your instances, and see your account, SSH keys, API tokens and trusted IPs. Deleting an instance needs its subdomain as confirmation. The sign-in screen can limit a connection to the new `account` scope, `instances:read` or `instances`, and only the tools that connection can use are listed.
 - **MCP docs page** at [/docs/mcp](https://pockethost.io/docs/mcp): connecting an MCP client, access levels, what an agent can do, and disconnecting.
 - Bulk mail campaigns can be **Transactional (account notice)**: no unsubscribe footer or List-Unsubscribe headers, and unsubscribed addresses still get them (bounced and complained addresses are still skipped). For billing and account notices such as the PayPal switch email.
 - Lemon Squeezy PayPal subscribers can move their billing to Stripe: the dashboard says "PocketHost is no longer accepting PayPal payments" with the cards and wallets we accept and an "Update billing method" button (and `/account/move-billing`) to anyone paying Lemon Squeezy by PayPal, which opens Billing's Stripe checkout for the same plan and quantity, charging nothing until the day Lemon Squeezy would have renewed it (a billing date, not a trial, so Stripe's page says "Subscribe", not "Try") (`GET`/`POST /api/billing/ls-move`). When the Stripe subscription starts, the mothership cancels the Lemon Squeezy one, and the old subscription stops counting from then, so instances never double and the loyalty bonus carries on.
@@ -35,6 +35,10 @@ the two version numbers don't match.
 ### Changed
 
 - SES bounces and complaints reach bulk mail through the **Amazon SES** extension (`ext/ses`): SNS posts to `/api/_c/mail.feedback.ses/v1/sns` instead of `/api/_c/mail.feedback/v1/ses`, and the allowed topics and API URL are set in Settings → Mail → Amazon SES. Each bounce or complaint is credited to the campaign that sent it.
+
+### Removed
+
+- **Choosing or changing an instance's PocketBase version.** Each region's edges run the PocketBase their PocketOne build pins. The update API refuses `version`; create, duplicate and signup no longer take one; `GET /api/versions`, the MCP tools `pockethost_list_versions` and `pockethost_set_version`, and the mothership's hourly versions refresh are gone. The `version` field and `pockethost mothership versions list|update` stay for sfo-2's Docker instances until Feb 6, 2027.
 
 ### Fixed
 

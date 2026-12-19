@@ -4,7 +4,7 @@ description: The hooks, migrations, environment variables and startup flags Pock
 ---
 # What PocketHost Adds to Your Instance
 
-PocketHost runs the PocketBase version you choose, unmodified. To make it work well on PocketHost, it adds a few small files and settings when your instance starts. This page lists all of them.
+PocketHost runs PocketBase unmodified. To make it work well on PocketHost, it adds a few small files and settings when your instance starts. This page lists all of them.
 
 ## Hooks and migrations
 
