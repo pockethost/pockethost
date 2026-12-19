@@ -1,3 +1,7 @@
+Please choose a region for your instances before February 6, 2027. Go to your [dashboard](/dashboard) and click **Choose Region**.
+
+### Background
+
 On February 6, 2027, PocketHost is sunsetting its original data center with DigitalOcean in San Francisco. We have deployed a new global network of 30 PocketHost regions, and everyone must do a one-time migration to a region of their choosing. On February 6, any instances that have not yet been migrated will be auto-migrated and temporarily powered down, because the migration needs your manual approval.
 
 We built a migration tool to streamline this. For most of you, it will be a simple matter of clicking a few buttons. However, if you are on a legacy version of PocketBase, particularly 0.22 or lower, and you're using PocketBase hooks, it's likely that you will need to do some manual upgrades as part of the migration. We can help with that if you're on a paid account.
