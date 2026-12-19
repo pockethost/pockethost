@@ -3,6 +3,7 @@
   import UserLoggedOut from '$components/guards/UserLoggedOut.svelte'
   import RegionMoveCallout from '$components/RegionMoveCallout.svelte'
   import MoveBillingCallout from '$components/MoveBillingCallout.svelte'
+  import AccountSuspendedCallout from '$components/AccountSuspendedCallout.svelte'
   import { globalInstancesStore, userStore } from '$util/stores'
 
   $: maxInstances = $userStore?.subscription_quantity
@@ -12,6 +13,7 @@
 
 <div class="px-4 md:px-20 relative z-10 max-w-content mx-auto pt-6 md:pt-10">
   <UserLoggedIn>
+    <AccountSuspendedCallout />
     {#if maxInstances === 0 && hasInstances}
       <wa-callout variant="warning" class="wa-callout-padded py-2 mt-2">
         <span class="flex-1 text-sm flex text-white text-start items-center justify-start gap-4">

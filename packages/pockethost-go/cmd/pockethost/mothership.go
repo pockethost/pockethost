@@ -120,6 +120,12 @@ func mothership(args []string) {
 	}); err != nil {
 		log.Fatal(err)
 	}
+	// a permanent bounce or spam complaint suspends the account that owns the address (mothership_mail_suspend.go)
+	bm := bulkmail.For(app)
+	if bm == nil {
+		log.Fatal("bulk mail isn't registered")
+	}
+	bindMailSuspension(bm)
 
 	// `migrate up/down/history-sync` as before. Automigrate stays off: collection edits in the admin must not write
 	// migration files (there is no app folder to write them to any more).
