@@ -1,16 +1,21 @@
 <script lang="ts">
   import InstanceVersion from '$components/InstanceVersion.svelte'
   import { goto } from '$app/navigation'
-  import { INSTANCE_ADMIN_URL, INSTANCE_URL } from '$lib/appEnv'
+  import { INSTANCE_ADMIN_URL, INSTANCE_HOST, INSTANCE_URL } from '$lib/appEnv'
   import { client } from '$src/pocketbase-client'
   import { globalInstancesStore, patchGlobalInstance } from '$util/stores'
   import InstanceFavoriteButton from '$components/InstanceFavoriteButton.svelte'
   import Toggle from '../instances/[instanceId]/Toggle.svelte'
-  import InstanceRuntimeBadge from '$components/InstanceRuntimeBadge.svelte'
-  import InstanceRegionBadge from '$components/InstanceRegionBadge.svelte'
-  import { isInstanceShuttingDown, reportPowerChangeError } from '$util/instancePower'
+  import { flagOf } from '$util/regionGroups'
+  import {
+    getInstanceRuntimeState,
+    isInstanceShuttingDown,
+    reportPowerChangeError,
+    runtimeStateLabel,
+    type InstanceRuntimeState,
+  } from '$util/instancePower'
   import { migratedTo } from '$lib/regionMove'
-  import { edgeRegionMap, isOnDockerServer } from '$util/regions'
+  import { edgeRegionMap, isOnDockerServer, regionOfEdge } from '$util/regions'
   import type { InstanceFields } from '@pockethost/server/common'
 
   export let instance: InstanceFields
@@ -23,6 +28,17 @@
   const regionMap = edgeRegionMap()
   // (an original whose copy has taken over has nowhere to go: it waits, powered off, until it's deleted)
   $: onDocker = isOnDockerServer($regionMap, instance.edge) === true && !migratedTo($globalInstancesStore, instance)
+  $: region = regionOfEdge(instance.edge)
+  $: state = getInstanceRuntimeState(instance)
+
+  const stateStyle: Record<InstanceRuntimeState, { dot: string; text: string }> = {
+    running: { dot: 'bg-green-400 animate-pulse', text: 'text-green-400' },
+    sleeping: { dot: 'bg-gray-400', text: 'text-white/55' },
+    starting: { dot: 'bg-yellow-400 animate-pulse', text: 'text-yellow-400' },
+    vacuuming: { dot: 'bg-sky-400 animate-pulse', text: 'text-sky-400' },
+    failed: { dot: 'bg-red-400', text: 'text-red-400' },
+    off: { dot: 'bg-white/25', text: 'text-white/45' },
+  }
 
   const { updateInstance } = client()
 
@@ -53,70 +69,78 @@
 
 <!-- div, not button — avoids WA focus ring + invalid <a> inside <button> -->
 <div
-  class="flex-1 w-full text-left cursor-pointer transition border border-white/10 rounded-xl shadow-md bg-black/40 md:hover:border-white/20 md:hover:bg-black/50 outline-none focus-visible:ring-2 focus-visible:ring-white/25"
+  class="flex flex-col w-full text-left cursor-pointer transition rounded-xl border border-white/10 bg-white/[0.03] md:hover:border-white/20 md:hover:bg-white/[0.05] outline-none focus-visible:ring-2 focus-visible:ring-white/25"
   role="link"
   tabindex="0"
   onclick={openInstance}
   onkeydown={onKeydown}
 >
-  <div class="w-full flex flex-col items-start gap-2 p-4 min-h-[5.5rem]">
-    <div class="flex items-center gap-1.5 w-full min-w-0">
-      <div onclick={(e) => e.stopPropagation()}>
-        <InstanceFavoriteButton {isFavorite} onToggle={onToggleFavorite} />
+  <div class="flex flex-col gap-3 p-4 flex-1 min-w-0">
+    <div class="flex items-start gap-2 min-w-0">
+      <div class="flex-1 min-w-0">
+        <div class="text-base font-semibold leading-tight truncate" title={instance.subdomain}>
+          {instance.subdomain}
+        </div>
+        <a
+          href={INSTANCE_URL(instance)}
+          target="_blank"
+          rel="noopener noreferrer"
+          onclick={(e) => e.stopPropagation()}
+          class="mt-1 inline-flex items-center gap-1 max-w-full text-xs text-white/45 hover:text-white/80"
+          title="Open the site in a new tab"
+        >
+          <span class="truncate">{INSTANCE_HOST(instance)}</span>
+          <wa-icon name="arrow-up-right-from-square" class="shrink-0 text-[0.625rem]"></wa-icon>
+        </a>
       </div>
-      <span class="text-xl text-start font-semibold truncate min-w-0">
-        {instance.cname ? instance.cname : instance.subdomain}
-      </span>
-      <a
-        href={INSTANCE_URL(instance)}
-        target="_blank"
-        rel="noopener noreferrer"
-        onclick={(e) => e.stopPropagation()}
-        class="shrink-0 mr-auto text-xs text-white/35 hover:text-white/70"
-        title="Open the site in a new tab"
-        aria-label="Open the site in a new tab"
-      >
-        <wa-icon name="arrow-up-right-from-square"></wa-icon>
-      </a>
-      <div class="shrink-0 ml-2" onclick={(e) => e.stopPropagation()}>
+      <div class="flex items-center gap-2 shrink-0" onclick={(e) => e.stopPropagation()}>
+        <InstanceFavoriteButton {isFavorite} onToggle={onToggleFavorite} />
         <Toggle
           checked={instance.power}
           loading={isShuttingDown}
           disabled={isShuttingDown}
+          onText=""
+          offText=""
           onChange={handlePowerChange}
         />
       </div>
     </div>
-    <div class="flex flex-wrap items-center gap-1 w-full min-w-0">
-      <a
-        href={INSTANCE_ADMIN_URL(instance)}
-        target="_blank"
-        onclick={openAdmin}
-        class="shrink-0 pr-2 py-0.5 rounded-full text-xs hover:underline font-medium flex gap-2 items-center"
-        title="Open Admin"
-      >
-        <img src="/images/pocketbase-logo.svg" alt="PocketBase Logo" class="w-4 h-4" /> Admin
-      </a>
-      <p
-        class="shrink-0 inline-flex items-center whitespace-nowrap px-2 py-0.5 rounded-full text-xs font-medium bg-gray-500/20 text-gray-400 border border-gray-500/30"
-      >
-        <span><InstanceVersion edge={instance.edge} version={instance.version} /></span>
-      </p>
+
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-white/60">
       {#if onDocker}
         <a
           href="/move/{instance.id}"
           onclick={(e) => e.stopPropagation()}
-          class="shrink-0 inline-flex items-center h-6 px-2 rounded-full text-xs font-semibold leading-none text-warning border border-warning/40 bg-warning/10 hover:bg-warning/20"
+          class="inline-flex items-center h-6 px-2 rounded-full font-semibold leading-none text-warning border border-warning/40 bg-warning/10 hover:bg-warning/20"
           title="This instance doesn't have a region yet. Copy it into one."
         >
           Choose Region
         </a>
-      {:else}
-        <InstanceRegionBadge edge={instance.edge} />
+      {:else if $region}
+        <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
+          <span aria-hidden="true">{flagOf($region.country)}</span>{$region.name || $region.id}
+        </span>
       {/if}
+      <span class="inline-flex items-center whitespace-nowrap">
+        <InstanceVersion edge={instance.edge} version={instance.version} />
+      </span>
     </div>
-    <div class="flex items-center min-h-5">
-      <InstanceRuntimeBadge {instance} />
-    </div>
+  </div>
+
+  <div class="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-white/5 text-xs">
+    <span class="inline-flex items-center gap-1.5 font-medium {stateStyle[state].text}">
+      <span class="w-1.5 h-1.5 rounded-full {stateStyle[state].dot}"></span>
+      {runtimeStateLabel[state]}
+    </span>
+    <a
+      href={INSTANCE_ADMIN_URL(instance)}
+      target="_blank"
+      onclick={openAdmin}
+      class="inline-flex items-center gap-1.5 font-medium text-white/60 hover:text-white"
+      title="Open the PocketBase admin"
+    >
+      <img src="/images/pocketbase-logo.svg" alt="" class="w-3.5 h-3.5" />
+      Admin
+    </a>
   </div>
 </div>
