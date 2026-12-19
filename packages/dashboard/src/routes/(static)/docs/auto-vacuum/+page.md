@@ -20,7 +20,7 @@ During the nightly sweep, edge holds a short maintenance lock on each instance b
 
 ## Enabling Auto Vacuum
 
-Auto Vacuum is **on by default** for new instances. Toggle it per instance under **Danger Zone → Auto Vacuum** in the dashboard.
+Auto Vacuum is **on by default** for new instances. Toggle it per instance under **Settings → Auto Vacuum** on the instance page in the dashboard.
 
 When disabled, PocketHost skips your instance during the nightly sweep.
 
