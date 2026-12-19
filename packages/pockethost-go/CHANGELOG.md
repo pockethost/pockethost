@@ -43,6 +43,8 @@ the two version numbers don't match.
 
 ### Fixed
 
+- Duplicate (and so a region move) copies the operator's notes on the instance too. A test now lists every instances
+  field as copied or not, with the reason, so a new field can't be left off a copy unnoticed.
 - Moving a legacy unlimited PayPal subscription checked out its 250-instance allowance as the quantity (250 x $25 a month); the move now checks out Lemon Squeezy's own quantity (1), and a Billing item counts its quantity times its SKU's `grants.instances`, so the moved subscription keeps its 250 instances.
 
 ### PocketOne

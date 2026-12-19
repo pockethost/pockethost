@@ -82,6 +82,48 @@ func checkNewInstanceName(app core.App, name string) error {
 // defaultRegion is where a create that names no region goes (the Bay Area's pocker region; sfo-2 takes nothing new).
 const defaultRegion = "sjc"
 
+// duplicateCopied are the instances fields a copy takes from its source as they are.
+var duplicateCopied = []string{
+	"dev",
+	"autoVacuum",
+	"secrets",  // carries PB_ENCRYPTION_KEY, which the copy needs for encrypted settings
+	"webhooks", // the copy's crons run once it's powered on, like the source's
+	"firewall", // the operator's rate-limit overrides (ip_hourly, instance_hourly, ip_concurrent, instance_concurrent)
+	"notes",    // the operator's notes about the app
+}
+
+// duplicateNotCopied are the other instances fields, and why a copy doesn't take them from its source. Every field of
+// the instances collection is in exactly one of the two lists (TestDuplicateCoversEveryField).
+var duplicateNotCopied = map[string]string{
+	"id":              "the copy's own",
+	"subdomain":       "the name the owner chose for the copy",
+	"status":          "the copy starts idle",
+	"power":           "the copy starts off",
+	"version":         "the copy runs the newest selectable version",
+	"edge":            "placed by duplicatePlacement",
+	"suspension":      "a suspended instance can't be duplicated",
+	"cname":           "unique: the region move moves it to the copy at the swap",
+	"cname_active":    "nothing reads it",
+	"idleTtl":         "nothing reads it (the Node edge's per-instance idle time)",
+	"duplicateOf":     "set to the source",
+	"duplicateStatus": "the copy's own copy state",
+	"duplicateError":  "the copy's own copy state",
+	"duplicateToken":  "the copy's own copy state",
+	"blocked":         "owner-derived: written in the copy's own save (mothership_owners.go)",
+	"superusers":      "owner-derived: written in the copy's own save",
+	"trusted_ips":     "owner-derived: the owner's trusted IPs, written in the copy's own save",
+	"owners":          "owner-derived: written in the copy's own save",
+	"created":         "autodate",
+	"updated":         "autodate",
+}
+
+// copyDuplicateFields sets the duplicateCopied fields of dst from src.
+func copyDuplicateFields(dst, src *core.Record) {
+	for _, f := range duplicateCopied {
+		dst.Set(f, src.Get(f))
+	}
+}
+
 var regionNameRe = regexp.MustCompile(`^[a-z][a-z0-9-]{1,31}$`)
 
 func handleInstanceCreate(re *core.RequestEvent) error {
@@ -421,11 +463,7 @@ func handleInstanceDuplicate(re *core.RequestEvent) error {
 	rec.Set("status", "idle")
 	rec.Set("version", vs[0])
 	rec.Set("edge", edge) // the source's edge reads the files from its own disk; another region's pulls them
-	rec.Set("dev", src.GetBool("dev"))
-	rec.Set("autoVacuum", src.GetBool("autoVacuum"))
-	rec.Set("secrets", src.Get("secrets")) // carries PB_ENCRYPTION_KEY, which the copy needs for encrypted settings
-	rec.Set("webhooks", src.Get("webhooks"))
-	rec.Set("firewall", src.Get("firewall"))
+	copyDuplicateFields(rec, src)
 	rec.Set("duplicateOf", src.Id)
 	rec.Set("duplicateStatus", "copying")
 	rec.Set("duplicateError", "")
