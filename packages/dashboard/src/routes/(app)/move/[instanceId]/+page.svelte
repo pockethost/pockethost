@@ -585,8 +585,8 @@
                       Makes {name} in {region} with a copy of {original.subdomain}'s data, files and settings.
                     </p>
                     <p class="text-sm text-white/70">
-                      The copy doesn't use up an instance on your plan. While the original is on the old server, the
-                      two count as one.
+                      The copy doesn't use up an instance on your plan. While the original is on the old server, the two
+                      count as one.
                     </p>
                     <wa-button variant="brand" loading={busy} disabled={busy} onclick={makeCopy}
                       >Make the copy</wa-button
