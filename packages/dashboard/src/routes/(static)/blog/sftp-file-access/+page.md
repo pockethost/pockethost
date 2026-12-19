@@ -11,7 +11,7 @@ Full setup instructions for macOS, Windows, Linux, and popular clients are in **
 - **Username:** your PocketHost email
 - **Auth:** Ed25519 SSH private key (no password login on SFTP)
 
-Create keys under **[Account → Keys](/account/keys)**. Run `ssh-keygen -t ed25519` locally and paste the public key, GitHub-style. Each key can access **all instances** or a **specific subset**. After login, instance folders at `/` are named by **subdomain**.
+Create keys under **Account → Keys**. Run `ssh-keygen -t ed25519` locally and paste the public key, GitHub-style. Each key can access **all instances** or a **specific subset**. After login, instance folders at `/` are named by **subdomain**.
 
 ```bash
 sftp -i ~/.ssh/pockethost_ed25519 -P 2222 you@example.com@ftp.pockethost.io
@@ -54,7 +54,7 @@ If the warning annoys you locally, `WarnWeakCrypto no` in `~/.ssh/config` for th
 
 ### Try it
 
-1. Add a key at [Account → Keys](/account/keys).
+1. Add a key at Account → Keys.
 2. Follow [SFTP File Access](/docs/ftp) for your OS and client.
 3. Connect and `ls` at `/` to see your instances.
 

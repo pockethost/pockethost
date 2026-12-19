@@ -70,6 +70,6 @@ You need CLI **4.0.0** or newer. `npx pockethost@latest` always gets it; global 
 
 - **On your machine:** run `pockethost login` once. A login saved by an older version no longer works.
 - **In CI:** replace `POCKETHOST_USERNAME`/`POCKETHOST_PASSWORD` with a `POCKETHOST_TOKEN` secret.
-- **`--sftp` and `pockethost sftp`** still work. The CLI no longer adds its SSH key to your account for you, so add it under **[Account → Keys](/account/keys)** once. If it's missing, the CLI prints the line to paste. Keys you already have keep working.
+- **`--sftp` and `pockethost sftp`** still work. The CLI no longer adds its SSH key to your account for you, so add it under **Account → Keys** once. If it's missing, the CLI prints the line to paste. Keys you already have keep working.
 
 Questions or rough edges? Tell me on [Discord](https://discord.gg/nVTxCMEcGT).

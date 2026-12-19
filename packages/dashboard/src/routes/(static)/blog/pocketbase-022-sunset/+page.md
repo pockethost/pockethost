@@ -30,7 +30,7 @@ The safe way to do it:
 1. [Back up your instance](/docs/backup-restore).
 2. Create a second instance on the latest version and restore the backup into it.
 3. Update your hooks, migrations and frontend against that copy until everything works.
-4. Power off your real instance, [change its version](/docs/versions), deploy your updated hooks and migrations, and power it back on.
+4. Power off your real instance, change its version, deploy your updated hooks and migrations, and power it back on.
 
 PocketBase's own [upgrade guide](https://pocketbase.io/v023upgrade/jsvm/) lists every change, with before-and-after examples.
 

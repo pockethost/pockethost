@@ -15,13 +15,13 @@ This page lists **every customer-facing change** in 3.0. Each section links to t
 
 **SFTP on port 2222** with Ed25519 SSH keys is the way to manage instance files. Same virtual layout as before (`/{your-instance}/pb_hooks`, `pb_migrations`, and the rest). Standard SSH tooling on Mac, Windows, and Linux.
 
-See [SFTP File Access](/docs/ftp) and register keys under [Account → Keys](/account/keys).
+See [SFTP File Access](/docs/ftp) and register keys under Account → Keys.
 
 More detail: [SFTP file access](/blog/sftp-file-access)
 
 ### Account access keys
 
-Register Ed25519 keys under **[Account → Keys](/account/keys)** and grant SFTP access to **all instances** or a **specific subset**. Scoped keys get a virtual root with just those subdomains. Full-account keys see every instance you own.
+Register Ed25519 keys under **Account → Keys** and grant SFTP access to **all instances** or a **specific subset**. Scoped keys get a virtual root with just those subdomains. Full-account keys see every instance you own.
 
 This is the first step toward shared account access with limited permissions. Keys are SFTP-only today.
 
@@ -173,7 +173,7 @@ More detail: [Dashboard UI: Web Awesome migration](/blog/web-awesome-migration)
 
 ## What to do now
 
-1. **Set up SFTP.** Generate an Ed25519 key, add it at [Account → Keys](/account/keys), and test a connection using [/docs/ftp](/docs/ftp).
+1. **Set up SFTP.** Generate an Ed25519 key, add it at Account → Keys, and test a connection using [/docs/ftp](/docs/ftp).
 2. **Retire FTPS bookmarks.** Port 21 is off. Point clients and CI at SFTP.
 3. **Add trusted IPs if you proxy.** SSR apps and shared egress NATs benefit from [Account → Trusted IPs](/account/trusted-ips).
 4. **Check your usage.** Open [Account](/account) for your DB and file storage meters.

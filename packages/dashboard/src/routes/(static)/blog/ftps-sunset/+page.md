@@ -29,7 +29,7 @@ The virtual instance layout and `.ftp-deploy-sync-state.json` at the instance ro
 ### How to migrate today
 
 1. Generate an Ed25519 key: `ssh-keygen -t ed25519 -f ~/.ssh/pockethost_ed25519`
-2. Add the public key at **[Account → Keys](/account/keys)**.
+2. Add the public key at **Account → Keys**.
 3. Point your SFTP client at `ftp.pockethost.io:2222` with your email as the username.
 4. Retire FTPS bookmarks and port-21 firewall rules.
 

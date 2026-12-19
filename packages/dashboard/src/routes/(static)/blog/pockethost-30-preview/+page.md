@@ -32,7 +32,7 @@ Create as many instance records as you want. Your paid slot count sets how many 
 
 This refresh lines up with work we have already shipped:
 
-- **SFTP on port 2222** with Ed25519 keys is the way to manage instance files. See [SFTP file access](/blog/sftp-file-access) and [Account → Keys](/account/keys).
+- **SFTP on port 2222** with Ed25519 keys is the way to manage instance files. See [SFTP file access](/blog/sftp-file-access) and Account → Keys.
 - **FTPS on port 21** is on a sunset path. It still works during the transition. New setups should use SFTP. See [FTPS is going away](/blog/ftps-sunset).
 
 ### What to do now

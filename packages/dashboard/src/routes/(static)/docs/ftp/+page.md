@@ -8,7 +8,7 @@ description: Access PocketBase instance files over SFTP with Ed25519 SSH keys on
 
 PocketHost provides **SFTP** access to your instance files. Use it to upload hooks, migrations, and backups.
 
-Authentication is **Ed25519 SSH keys only**. There is no password login on SFTP. Manage keys under **[Account → Keys](/account/keys)** in the dashboard.
+Authentication is **Ed25519 SSH keys only**. There is no password login on SFTP. Manage keys under **Account → Keys** in the dashboard.
 
 > **FTPS is off.** Port 21 no longer accepts connections. Use SFTP. See [FTPS officially sunset](/blog/ftps-officially-sunset).
 
@@ -41,7 +41,7 @@ Set restrictive permissions on macOS and Linux:
 chmod 600 ~/.ssh/pockethost_ed25519
 ```
 
-Open **[Account → Keys](/account/keys)** in the dashboard:
+Open **Account → Keys** in the dashboard:
 
 1. Enter a **title** (for example `MacBook` or `GitHub Actions`).
 2. Paste the contents of `~/.ssh/pockethost_ed25519.pub` (starts with `ssh-ed25519`).
@@ -198,7 +198,7 @@ These folders are created automatically when the instance starts or when you fir
 
 ### Permission denied (publickey)
 
-- Confirm the public key is saved under **[Account → Keys](/account/keys)**.
+- Confirm the public key is saved under **Account → Keys**.
 - Username must be your **email**, not your instance subdomain.
 - Key must be **Ed25519** (`ssh-ed25519`).
 - Check the key is allowed to access the instance (all instances vs specific list).

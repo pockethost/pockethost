@@ -72,6 +72,6 @@ SFTP means SSH keys to manage, a separate port, a separate server process and a 
 - **Today**: the file commands are live in CLI 4.1. `pockethost sftp` and `--sftp` print a notice with the date.
 - **CLI 4.2**: deploys ship your `node_modules`, and the instance commands above arrive.
 - **January 2027**: one more reminder by email to anyone still connecting over SFTP.
-- **February 6, 2027**: SFTP is retired and port 2222 closes. SSH keys under **[Account → Keys](/account/keys)** stop doing anything, and we'll remove that page.
+- **February 6, 2027**: SFTP is retired and port 2222 closes. SSH keys under **Account → Keys** stop doing anything, and we'll remove that page.
 
 If you hit something SFTP did that the CLI doesn't, tell me on [Discord](https://discord.gg/nVTxCMEcGT) or reply to the email. I'd rather add a command now than find out in February.

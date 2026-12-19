@@ -1,6 +1,6 @@
 For years, the only way to give someone access to your PocketHost files was to share your account password or hand them FTPS credentials tied to your whole account. Neither option scales. Neither feels safe.
 
-**Account access keys** fix the first half of that problem. You register Ed25519 SSH keys under **[Account → Keys](/account/keys)** and choose exactly which instances each key can reach.
+**Account access keys** fix the first half of that problem. You register Ed25519 SSH keys under **Account → Keys** and choose exactly which instances each key can reach.
 
 Today that means **SFTP on port 2222**. It is the start of a longer roadmap for sharing account access with limited permissions.
 
@@ -29,7 +29,7 @@ You stay logged in to the dashboard with your normal account. They never need yo
 ### How to add a key
 
 1. Run `ssh-keygen -t ed25519 -f ~/.ssh/pockethost_ed25519 -C "you@example.com"` (or use an existing Ed25519 key).
-2. Open **[Account → Keys](/account/keys)** in the dashboard.
+2. Open **Account → Keys** in the dashboard.
 3. Paste the **public** key (`.pub` file), pick a label, and choose **All instances** or select specific ones.
 4. Connect with SFTP using the matching **private** key. Full client steps are in **[SFTP File Access](/docs/ftp)**.
 

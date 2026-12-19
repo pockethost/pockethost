@@ -12,7 +12,7 @@ Full reference: **[phio CLI](/docs/phio)**.
 
 **SFTP transport.** `phio dev` and `phio deploy` talk to `ftp.pockethost.io:2222` with an Ed25519 key, not FTPS on 21. Same virtual instance layout. Same incremental sync and `.ftp-deploy-sync-state.json` at the instance root. Only the wire protocol changed.
 
-**Auto deploy key.** On first login or deploy, phio generates a local Ed25519 keypair and registers it under **[Account → Keys](/account/keys)** with the label **`Phio`**. You do not paste a public key by hand unless you want a separate CI key. Run `phio info` to see fingerprint and registration status.
+**Auto deploy key.** On first login or deploy, phio generates a local Ed25519 keypair and registers it under **Account → Keys** with the label **`Phio`**. You do not paste a public key by hand unless you want a separate CI key. Run `phio info` to see fingerprint and registration status.
 
 **`.phioconfig`.** `phio link` now writes a small JSON file in your project root instead of stuffing `instanceName` into `package.json` or a standalone `pockethost.json`:
 

@@ -17,7 +17,7 @@ So the `pockethost` package on npm is now the CLI. It starts at **3.0.0** to lin
 
 The first time you run `pockethost`, it picks up everything phio had:
 
-- **Your login and deploy key** are copied over. Your existing **`Phio`** key under **[Account → Keys](/account/keys)** keeps working, so you won't end up with a second key.
+- **Your login and deploy key** are copied over. Your existing **`Phio`** key under **Account → Keys** keeps working, so you won't end up with a second key.
 - **`.phioconfig`** becomes **`.pockethostconfig`**. Commit the new file so your teammates and CI pick it up.
 - **`PHIO_*` environment variables** still work. You'll see a warning until you rename them to `POCKETHOST_*` (`PHIO_USERNAME` becomes `POCKETHOST_USERNAME`, and so on).
 
