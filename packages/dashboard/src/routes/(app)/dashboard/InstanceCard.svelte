@@ -1,5 +1,4 @@
 <script lang="ts">
-  import InstanceVersion from '$components/InstanceVersion.svelte'
   import { goto } from '$app/navigation'
   import { INSTANCE_ADMIN_URL, INSTANCE_HOST, INSTANCE_URL } from '$lib/appEnv'
   import { client } from '$src/pocketbase-client'
@@ -116,9 +115,6 @@
           <span aria-hidden="true">{flagOf($region.country)}</span>{$region.name || $region.id}
         </span>
       {/if}
-      <span class="inline-flex items-center whitespace-nowrap">
-        <InstanceVersion edge={instance.edge} version={instance.version} />
-      </span>
     </div>
   </div>
 </div>
