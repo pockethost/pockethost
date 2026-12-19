@@ -1,10 +1,6 @@
 import { existsSync, readFileSync } from 'fs'
 import { Command } from 'commander'
-import {
-  DEPLOY_KEY_LABEL,
-  getDeployKeyPaths,
-  SSH_KEYS_URL,
-} from '../lib/deployKey'
+import { DEPLOY_KEY_LABEL, getDeployKeyPaths } from '../lib/deployKey'
 import { CLI_HOME } from '../lib/constants'
 import { savedInstanceName } from '../lib/defaultInstanceId'
 import { fingerprintForPublicKey } from '../lib/sshPublicKey'
@@ -26,7 +22,7 @@ const sshKeyStatus = async () => {
     )
     return who.sshKey
       ? `${fingerprint}, on your account as "${who.sshKey.label}"`
-      : `${fingerprint}, not on your account (add ${publicKeyPath} at ${SSH_KEYS_URL})`
+      : `${fingerprint}, not on your account`
   } catch {
     return fingerprint
   }

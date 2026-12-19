@@ -71,7 +71,7 @@ On `pockethost login`, `info` / `whoami`, and before each `dev`/`deploy` sync, `
    local `.pub`.
 3. Creates the remote `ssh_keys` record on first run (`all_instances: true`, label `PocketHost CLI`).
 
-Mismatch (remote key ≠ local `.pub`) throws with a link to `/account/keys`. Delete local key files to regenerate.
+Mismatch (remote key ≠ local `.pub`) throws; new SFTP keys can no longer be added (the Account → Keys page is gone). Delete local key files to regenerate.
 
 ## Deploy path (SFTP)
 

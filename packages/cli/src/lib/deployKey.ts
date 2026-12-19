@@ -11,7 +11,6 @@ import {
 } from '../../vendor/ftp-deploy/sshPrivateKey'
 
 export const DEPLOY_KEY_LABEL = 'PocketHost CLI'
-export const SSH_KEYS_URL = 'https://pockethost.io/account/keys'
 
 const PRIVATE_KEY_FILE = DEPLOY_KEY_FILE
 const PUBLIC_KEY_FILE = `${DEPLOY_KEY_FILE}.pub`
@@ -106,7 +105,7 @@ const ensureLocalKeyPair = () => {
 
 /**
  * The local Ed25519 key `pockethost sftp` and `--sftp` use, under the config folder. Created on first use. The CLI
- * cannot register it on your account (tokens can't add SSH keys); add the public key under Account → Keys once.
+ * cannot register it on your account, and new SFTP keys can no longer be added.
  */
 export const ensureLocalDeployKey = () => {
   const { privateKeyPath, publicKeyPath, publicKey } = ensureLocalKeyPair()
