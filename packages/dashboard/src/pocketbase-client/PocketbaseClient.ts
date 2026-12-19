@@ -189,6 +189,17 @@ export const createPocketbaseClient = (config: PocketbaseClientConfig) => {
     }
   }
 
+  /** What the edge measured about the instance (disk used, last request served); undefined until it has reported. */
+  const getInstanceStats = async (
+    instanceId: InstanceId
+  ): Promise<{ disk_bytes: number; disk_measured: string; last_active: string } | undefined> => {
+    try {
+      return await client.collection('instance_stats').getFirstListItem(`instance=${JSON.stringify(instanceId)}`)
+    } catch {
+      return undefined
+    }
+  }
+
   const getAllInstancesById = async () =>
     (await client.collection('instances').getFullList()).reduce(
       (c, v) => {
@@ -329,6 +340,7 @@ export const createPocketbaseClient = (config: PocketbaseClientConfig) => {
     getInstanceById,
     getInstanceBySubdomain,
     getSyncLogin,
+    getInstanceStats,
     createInstance,
     authViaEmail,
     createUser,

@@ -49,6 +49,23 @@
   }
 
   const logs = writable<InstanceLogFields[]>([])
+
+  /** All lines, or only error output (stderr). */
+  let filter: 'all' | 'errors' = 'all'
+  $: shown = filter === 'errors' ? $logs.filter((log) => log.stream === StreamNames.StdErr) : $logs
+
+  /** A log line's time as the reader's local date and time, to the second. */
+  const shortTime = (time: string) => {
+    const t = Date.parse(time)
+    if (Number.isNaN(t)) return time
+    return new Date(t).toLocaleString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    })
+  }
   const onDestroy = mkCleanup()
   const instanceId = derived(instance, (instance) => instance.id)
 
@@ -92,10 +109,10 @@
         class="h-[70vh] overflow-y-scroll flex flex-col font-mono bg-black/40 rounded p-2"
         bind:this={logElementPopup}
       >
-        {#each $logs as log}
+        {#each shown as log}
           <div class="px-4 text-[16px] flex align-center" data-prefix=">">
             <div>
-              <span class="mr-1 text-light font-mono">{log.time}</span>
+              <span class="mr-1 text-light font-mono">{shortTime(log.time)}</span>
               <span class="mr-1 text-white font-mono {logColor(log.stream)}">{@html logText(log)}</span>
             </div>
           </div>
@@ -109,7 +126,20 @@
   </dialog>
 
   <div class="mockup-code relative">
-    <div class="flex flex-row absolute top-4 right-4 gap-1">
+    <div class="flex flex-row absolute top-4 right-4 gap-1 z-10">
+      <div class="flex rounded-lg border border-white/10 bg-[#1c1c1c] p-0.5 text-sm mr-1">
+        {#each [['all', 'All'], ['errors', 'Errors']] as [value, label] (value)}
+          <button
+            type="button"
+            class="px-3 py-1 rounded-md transition-colors {filter === value
+              ? 'bg-white/10 text-white'
+              : 'text-white/55 hover:text-white'}"
+            onclick={() => (filter = value as 'all' | 'errors')}
+          >
+            {label}
+          </button>
+        {/each}
+      </div>
       <wa-button variant="neutral" size="s" onclick={() => (autoScroll = !autoScroll)}>
         AutoScroll
         <wa-icon slot="end" name={autoScroll ? 'arrow-down' : 'xmark'}></wa-icon>
@@ -120,10 +150,13 @@
       </wa-button>
     </div>
     <div class="h-[50vh] flex flex-col overflow-y-scroll" bind:this={logElement}>
-      {#each $logs as log}
+      {#if filter === 'errors' && !shown.length}
+        <p class="px-4 text-sm text-white/45">No errors in the loaded log lines.</p>
+      {/if}
+      {#each shown as log}
         <div class="px-4 text-[16px] font-mono flex align-center" data-prefix=">">
           <div>
-            <span class="mr-1 text-light font-mono">{log.time}</span>
+            <span class="mr-1 text-light font-mono">{shortTime(log.time)}</span>
             <span class="mr-1 text-white font-mono {logColor(log.stream)}">{@html logText(log)}</span>
           </div>
         </div>

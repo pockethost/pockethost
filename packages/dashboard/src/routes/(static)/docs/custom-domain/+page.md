@@ -11,7 +11,7 @@ PocketHost instances can use a custom domain instead of the default `*.pockethos
 Setting up a custom domain is straightforward:
 
 1. **Set up your CNAME record** with your DNS provider to point to your PocketHost instance
-2. **Add the domain** in your instance's Settings tab in the PocketHost Dashboard
+2. **Add the domain** in the Custom domain section of your instance's Settings tab in the PocketHost Dashboard
 3. **Verification happens automatically** using Cloudflare's HTTP verification system
 
 Verification typically takes seconds to minutes, assuming your CNAME record has propagated. PocketHost will automatically check your domain status, or you can manually refresh by clicking the refresh button next to any domain.
@@ -28,8 +28,8 @@ Create a CNAME record with your DNS provider:
 ### Step 2: Add Domain in Dashboard
 
 1. Navigate to your instance in the PocketHost Dashboard
-2. Go to the **Settings** tab
-3. Add your custom domain in the custom domain section
+2. On the **Settings** tab, find the **Custom domain** section
+3. Enter your custom domain
 4. PocketHost will automatically begin verification
 
 ### Step 3: Verification

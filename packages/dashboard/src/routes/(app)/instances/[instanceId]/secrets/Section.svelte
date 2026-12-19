@@ -8,7 +8,6 @@
   import { items } from './stores'
 
   assertExists($instance, `Expected instance here`)
-  const { subdomain } = $instance
 
   $: {
     const { secrets } = $instance
@@ -27,10 +26,6 @@
           .join('\n')
       : `const YOUR_KEY = process.env.YOUR_KEY`)
 </script>
-
-<svelte:head>
-  <title>{subdomain} secrets - PocketHost</title>
-</svelte:head>
 
 <FeatureTab title="Secrets" documentation="/docs/secrets">
   <svelte:fragment slot="summary">

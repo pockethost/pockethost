@@ -8,7 +8,6 @@
   import { items } from './stores'
 
   assertExists($instance, `Expected instance here`)
-  const { subdomain } = $instance
 
   $: {
     const { webhooks } = $instance
@@ -30,10 +29,6 @@
           .join('\n')
       : ``)
 </script>
-
-<svelte:head>
-  <title>{subdomain} webhooks - PocketHost</title>
-</svelte:head>
 
 <FeatureTab title="Webhooks" documentation="/docs/webhooks/">
   <svelte:fragment slot="summary">

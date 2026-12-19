@@ -3,8 +3,8 @@
   import { page } from '$app/stores'
   import AlertBar from '$components/AlertBar.svelte'
   import InstanceDevModeBadge from '$components/InstanceDevModeBadge.svelte'
-  import InstanceRuntimeBadge from '$components/InstanceRuntimeBadge.svelte'
   import InstanceRegionBadge from '$components/InstanceRegionBadge.svelte'
+  import InstanceDiskBadge from '$components/InstanceDiskBadge.svelte'
   import { INSTANCE_ADMIN_URL, INSTANCE_URL } from '$lib/appEnv'
   import { globalInstancesStore, patchGlobalInstance, upsertGlobalInstance } from '$util/stores'
   import { assert } from '@pockethost/server/common'
@@ -80,55 +80,14 @@
 
   $: pathname = $page.url.pathname
   $: base = `/instances/${id}`
-  $: isOverviewActive = pathname === base || pathname === `${base}/`
+  $: isIndex = pathname === base || pathname === `${base}/`
   $: sectionActive = (section: string) => pathname.startsWith(`${base}/${section}`)
 
-  type NavItem = { href: string; label: string; icon: string; danger?: boolean; isActive: boolean }
-
-  $: settingsGroups = [
-    {
-      title: 'General',
-      items: [
-        { href: `${base}/domain`, label: 'Custom Domain', icon: 'globe', isActive: sectionActive('domain') },
-        { href: `${base}/dev`, label: 'Dev Mode', icon: 'code', isActive: sectionActive('dev') },
-        {
-          href: `${base}/admin-sync`,
-          label: 'Admin Sync',
-          icon: 'arrows-rotate',
-          isActive: sectionActive('admin-sync'),
-        },
-        {
-          href: `${base}/auto-vacuum`,
-          label: 'Auto Vacuum',
-          icon: 'broom',
-          isActive: sectionActive('auto-vacuum'),
-        },
-      ],
-    },
-    {
-      title: 'Manage',
-      items: [
-        { href: `${base}/duplicate`, label: 'Duplicate', icon: 'copy', isActive: sectionActive('duplicate') },
-        { href: `${base}/rename`, label: 'Rename', icon: 'pen', isActive: sectionActive('rename') },
-        {
-          href: `${base}/delete`,
-          label: 'Delete',
-          icon: 'trash',
-          danger: true,
-          isActive: sectionActive('delete'),
-        },
-      ],
-    },
-  ] satisfies { title: string; items: NavItem[] }[]
-
-  $: isSettingsActive = settingsGroups.some((g) => g.items.some((i) => i.isActive))
-
+  // Two tabs: Settings (the index page, every setting as a section) and Logs. Duplicate, Rename and Delete are
+  // actions in the ... menu; their pages highlight no tab.
   $: tabs = [
-    { href: base, label: 'Overview', isActive: isOverviewActive },
+    { href: base, label: 'Settings', isActive: isIndex },
     { href: `${base}/logs`, label: 'Logs', isActive: sectionActive('logs') },
-    { href: `${base}/secrets`, label: 'Secrets', isActive: sectionActive('secrets') },
-    { href: `${base}/webhooks`, label: 'Webhooks', isActive: sectionActive('webhooks') },
-    { href: `${base}/domain`, label: 'Settings', isActive: isSettingsActive },
   ]
 
   $: instanceUrl = $instance ? INSTANCE_URL($instance) : ''
@@ -146,25 +105,27 @@
 
 {#if isReady}
   <div class="instance-shell mx-auto py-4 md:py-6">
-    <nav class="flex items-center gap-1.5 text-sm text-white/50 mb-3" aria-label="Breadcrumb">
-      <a href="/dashboard" class="hover:text-white transition-colors">Instances</a>
-      <wa-icon name="chevron-right" class="text-[0.6rem] opacity-60"></wa-icon>
-      <span class="text-white/80 truncate">{$instance.subdomain}</span>
-    </nav>
+    <a
+      href="/dashboard"
+      class="inline-flex items-center gap-1.5 text-sm text-white/50 hover:text-white transition-colors mb-3"
+    >
+      <wa-icon name="chevron-left" class="text-[0.6rem] opacity-60"></wa-icon>
+      Instances
+    </a>
 
     <header class="flex flex-col md:flex-row md:items-start justify-between gap-4">
       <div class="min-w-0">
         <h1 class="text-2xl md:text-3xl font-bold text-white break-words">{$instance.subdomain}</h1>
         <div class="flex flex-wrap items-center gap-2 mt-2">
-          <InstanceRuntimeBadge instance={$instance} />
           <span
             class="inline-flex items-center h-6 px-2 rounded-full text-xs font-medium leading-none text-white/60 border border-white/10 bg-white/5 shrink-0"
           >
             <InstanceVersion edge={$instance.edge} version={$instance.version} />
           </span>
           <InstanceRegionBadge edge={$instance.edge} />
+          <InstanceDiskBadge instanceId={$instance.id} />
           {#if $instance.dev}
-            <InstanceDevModeBadge href={`/instances/${$instance.id}/dev`} />
+            <InstanceDevModeBadge href={`/instances/${$instance.id}#options`} />
           {/if}
           <button
             type="button"
@@ -232,37 +193,11 @@
       </div>
     {/if}
 
-    {#if isSettingsActive}
-      <div class="flex flex-col md:flex-row gap-6 md:gap-10">
-        <aside class="md:w-44 shrink-0">
-          <nav class="settings-nav">
-            {#each settingsGroups as group (group.title)}
-              <p class="settings-nav-title">{group.title}</p>
-              {#each group.items as item (item.href)}
-                <a
-                  href={item.href}
-                  class="settings-nav-link"
-                  class:settings-nav-link--active={item.isActive}
-                  class:settings-nav-link--danger={item.danger}
-                >
-                  <wa-icon name={item.icon} class="text-sm opacity-70"></wa-icon>
-                  {item.label}
-                </a>
-              {/each}
-            {/each}
-          </nav>
-        </aside>
-        <div class="flex-1 min-w-0 max-w-3xl">
-          {#key pathname}
-            <slot />
-          {/key}
-        </div>
-      </div>
-    {:else}
+    <div class:max-w-3xl={!sectionActive('logs')}>
       {#key pathname}
         <slot />
       {/key}
-    {/if}
+    </div>
   </div>
 {:else if isLoading}
   <div class="max-w-4xl mx-auto py-4 md:py-8 text-white/70">Loading instance...</div>
@@ -306,71 +241,5 @@
   .instance-tab--active {
     color: #fff;
     border-bottom-color: var(--color-primary, #22c55e);
-  }
-
-  .settings-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 0.125rem;
-  }
-
-  .settings-nav-title {
-    font-size: 0.7rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    color: rgb(255 255 255 / 0.35);
-    padding: 1rem 0.75rem 0.375rem;
-  }
-
-  .settings-nav-title:first-child {
-    padding-top: 0;
-  }
-
-  .settings-nav-link {
-    display: flex;
-    align-items: center;
-    gap: 0.625rem;
-    padding: 0.4rem 0.75rem;
-    border-radius: 0.5rem;
-    font-size: 0.875rem;
-    color: rgb(255 255 255 / 0.65);
-    transition: background-color 150ms;
-  }
-
-  .settings-nav-link:hover {
-    color: #fff;
-    background: rgb(255 255 255 / 0.05);
-  }
-
-  .settings-nav-link--active {
-    color: #fff;
-    background: rgb(255 255 255 / 0.1);
-  }
-
-  .settings-nav-link--danger {
-    color: rgb(248 113 113 / 0.8);
-  }
-
-  .settings-nav-link--danger:hover,
-  .settings-nav-link--danger.settings-nav-link--active {
-    color: rgb(248 113 113);
-    background: rgb(248 113 113 / 0.1);
-  }
-
-  @media (max-width: 767px) {
-    .settings-nav {
-      flex-direction: row;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-
-    .settings-nav-title {
-      display: none;
-    }
-
-    .settings-nav-link {
-      white-space: nowrap;
-    }
   }
 </style>
