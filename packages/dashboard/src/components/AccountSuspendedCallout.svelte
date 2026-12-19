@@ -11,11 +11,11 @@
 
 {#if suspension}
   <wa-callout variant="warning" class="wa-callout-padded wa-callout-subtle-border mb-4" data-testid="account-suspended">
-    <wa-icon slot="icon" name="ban"></wa-icon>
+    <wa-icon slot="icon" name="envelope"></wa-icon>
     <div class="text-start flex flex-col gap-2">
-      <strong>Your account is suspended: {suspension}</strong>
+      <strong>{suspension}</strong>
       <div>
-        Please contact support at
+        Your instances are paused until we sort this out. Please contact support at
         <a href="mailto:ben@pockethost.io" class="underline">ben@pockethost.io</a>
         or on
         <a href="https://discord.gg/nVTxCMEcGT" class="underline" target="_blank" rel="noopener">Discord</a>
