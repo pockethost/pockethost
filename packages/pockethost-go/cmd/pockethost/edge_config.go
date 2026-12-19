@@ -56,8 +56,13 @@ func edgeServeConfig(configPath, envPath string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	provider := "pocker" // an edge runs one runtime: docker when its section is there
+	if _, on := docker.Section.Get(); on {
+		provider = "docker"
+	}
 	source := edge.NewSource(ecfg, log)
 	edgeStats := edge.NewStats()
+	edgeStats.SetRuntime(edgeRuntime(provider, readBuildInfo()))
 	source.Heartbeat(ctx, edgeStats) // first beat registers the edge before the mirror loads
 	var edges ceedge.EdgeSource = source
 	extra, err := ceedge.FromSection(log)
@@ -76,10 +81,6 @@ func edgeServeConfig(configPath, envPath string) error {
 			return b.i
 		}
 		return nil
-	}
-	provider := "pocker" // an edge runs one runtime: docker when its section is there
-	if _, on := docker.Section.Get(); on {
-		provider = "docker"
 	}
 	poweredBy := "" // docker: the instance's own server names itself (PocketOne says "PocketOne")
 	if provider == "pocker" {

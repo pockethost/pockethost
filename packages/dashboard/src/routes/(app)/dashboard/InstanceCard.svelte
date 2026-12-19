@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InstanceVersion from '$components/InstanceVersion.svelte'
   import { goto } from '$app/navigation'
   import { INSTANCE_ADMIN_URL, INSTANCE_URL } from '$lib/appEnv'
   import { client } from '$src/pocketbase-client'
@@ -93,7 +94,7 @@
         <p
           class="shrink-0 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-500/20 text-gray-400 border border-gray-500/30"
         >
-          <span>v{instance.version}</span>
+          <span><InstanceVersion edge={instance.edge} version={instance.version} /></span>
         </p>
         {#if onDocker}
           <a

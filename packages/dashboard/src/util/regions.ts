@@ -1,6 +1,7 @@
 import { client } from '$src/pocketbase-client'
 import { derived, get, writable, type Readable } from 'svelte/store'
 import { distinctRegions, DOCKER_REGION, type Region } from './regionGroups'
+import type { EdgeRuntime } from './runningVersion'
 
 export type { Region } from './regionGroups'
 
@@ -12,12 +13,15 @@ const edgeRegions = writable<Record<string, Region>>({})
 
 const edgeRegionsLoaded = writable(false)
 
+/** Edge record id -> what its instances run (runningVersion.ts), from the same view. */
+const edgeRuntimes = writable<Record<string, EdgeRuntime>>({})
+
 const REFETCH_MIN_MS = 30_000
 let loaded = false
 let inFlight: Promise<void> | undefined
 let lastFetch = 0
 
-type EdgeRegionRow = { id: string; region: string; name: string; country: string }
+type EdgeRegionRow = EdgeRuntime & { id: string; region: string; name: string; country: string }
 
 const load = () => {
   if (inFlight) return inFlight
@@ -25,9 +29,17 @@ const load = () => {
   inFlight = client()
     .client.collection('edge_regions')
     .getFullList<EdgeRegionRow>()
-    .then((rows) =>
+    .then((rows) => {
       edgeRegions.set(Object.fromEntries(rows.map((r) => [r.id, { id: r.region, name: r.name, country: r.country }])))
-    )
+      edgeRuntimes.set(
+        Object.fromEntries(
+          rows.map((r) => [
+            r.id,
+            { runtime: r.runtime ?? '', pocketone: r.pocketone ?? '', pocketbase: r.pocketbase ?? '' },
+          ])
+        )
+      )
+    })
     .catch((e) => console.error('Failed to load edge regions', e))
     .finally(() => {
       edgeRegionsLoaded.set(true)
@@ -45,6 +57,12 @@ export const regionOfEdge = (edgeId: string | undefined): Readable<Region | unde
     load() // a new edge, or an instance just moved to one we haven't seen
   }
   return derived(edgeRegions, ($edgeRegions) => (edgeId ? $edgeRegions[edgeId] : undefined))
+}
+
+/** What instances on `edgeId` run (runtime, PocketOne and PocketBase versions), or undefined while unknown. */
+export const runtimeOfEdge = (edgeId: string | undefined): Readable<EdgeRuntime | undefined> => {
+  regionOfEdge(edgeId) // loads (or refetches for a new edge) the shared view
+  return derived(edgeRuntimes, ($edgeRuntimes) => (edgeId ? $edgeRuntimes[edgeId] : undefined))
 }
 
 /**

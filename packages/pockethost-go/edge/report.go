@@ -138,6 +138,7 @@ func (r *statusReporter) sendAll(ctx context.Context, all []statusv1.Status) {
 type Stats struct {
 	mu        sync.Mutex
 	diskRoot  string
+	runtime   Runtime
 	requests  int
 	errors    int
 	hosts     map[string]int
@@ -148,6 +149,20 @@ type Stats struct {
 // SetDiskRoot names the folder instances live in; each heartbeat then reports the free space there as disk_free
 // (bytes), which the mothership reads before it puts a copy from another region here.
 func (s *Stats) SetDiskRoot(dir string) { s.mu.Lock(); s.diskRoot = dir; s.mu.Unlock() }
+
+// Runtime is what an edge's instances run, sent in every heartbeat so the dashboard shows each instance's real
+// version: "docker" (each instance runs its own PocketBase release, its record's version) or "pocker" (every instance
+// runs this edge's PocketOne, built on one PocketBase release).
+type Runtime struct {
+	Kind       string `json:"runtime"`
+	PocketOne  string `json:"pocketone,omitempty"`
+	PocketBase string `json:"pocketbase,omitempty"`
+}
+
+// SetRuntime names the edge's runtime and, for pocker, the PocketOne and PocketBase versions its instances run.
+func (s *Stats) SetRuntime(r Runtime) { s.mu.Lock(); s.runtime = r; s.mu.Unlock() }
+
+func (s *Stats) runtimeInfo() Runtime { s.mu.Lock(); defer s.mu.Unlock(); return s.runtime }
 
 // NewStats returns empty stats.
 func NewStats() *Stats { s := &Stats{}; s.reset(); return s }
@@ -232,12 +247,21 @@ func (s *Stats) flush() map[string]any {
 	return snap
 }
 
+// heartbeatBody is one heartbeat: who this edge is, the stats window it closes, and its runtime.
+func (s *Source) heartbeatBody(stats *Stats) map[string]any {
+	body := map[string]any{"edge_id": s.cfg.EdgeID, "label": s.cfg.EdgeID, "region": s.cfg.Region,
+		"internal_url": s.cfg.InternalURL, "status": "online", "stats": stats.flush()}
+	if r := stats.runtimeInfo(); r.Kind != "" {
+		body["runtime"], body["pocketone"], body["pocketbase"] = r.Kind, r.PocketOne, r.PocketBase
+	}
+	return body
+}
+
 // Heartbeat registers this edge with the mothership and keeps it marked online (every HeartbeatInterval). The first
 // beat is sent before it returns, so the edge record exists before the mirror is loaded.
 func (s *Source) Heartbeat(ctx context.Context, stats *Stats) {
 	beat := func() {
-		body := map[string]any{"edge_id": s.cfg.EdgeID, "label": s.cfg.EdgeID, "region": s.cfg.Region,
-			"internal_url": s.cfg.InternalURL, "status": "online", "stats": stats.flush()}
+		body := s.heartbeatBody(stats)
 		c, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
 		if err := s.c.do(c, http.MethodPost, "/api/edge/heartbeat", body, nil); err != nil {

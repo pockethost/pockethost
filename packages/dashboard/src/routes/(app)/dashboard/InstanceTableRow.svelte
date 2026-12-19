@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InstanceVersion from '$components/InstanceVersion.svelte'
   import { goto } from '$app/navigation'
   import { INSTANCE_ADMIN_URL, INSTANCE_URL, PUBLIC_APEX_DOMAIN } from '$lib/appEnv'
   import { client } from '$src/pocketbase-client'
@@ -72,7 +73,7 @@
   <td class="instance-table-status">
     <InstanceRuntimeBadge {instance} />
   </td>
-  <td class="instance-table-version">v{instance.version}</td>
+  <td class="instance-table-version"><InstanceVersion edge={instance.edge} version={instance.version} /></td>
   <td class="instance-table-region">
     {#if onDocker}
       <a

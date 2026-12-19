@@ -47,6 +47,30 @@ type heartbeatBody struct {
 	Region      any    `json:"region"`
 	InternalURL any    `json:"internal_url"`
 	Stats       any    `json:"stats"`
+	Runtime     string `json:"runtime"`
+	PocketOne   string `json:"pocketone"`
+	PocketBase  string `json:"pocketbase"`
+}
+
+// edgeVersionRe is a version an edge may report for its runtime ("0.0.1-alpha.13", "0.0.2-dev+87f81fd2", "0.43.1").
+var edgeVersionRe = regexp.MustCompile(`^[0-9A-Za-z.+-]{1,40}$`)
+
+// setEdgeRuntime keeps what the edge's instances run (edge.Runtime): docker, or pocker with the PocketOne and
+// PocketBase versions every instance on it runs. Customers read them in the edge_regions view. A heartbeat without
+// a runtime (an edge from before this) leaves the last one.
+func setEdgeRuntime(rec *core.Record, runtime, pocketone, pocketbase string) {
+	if runtime != "docker" && runtime != "pocker" {
+		return
+	}
+	rec.Set("runtime", runtime)
+	ver := func(v string) string {
+		if runtime == "pocker" && edgeVersionRe.MatchString(v) {
+			return v
+		}
+		return ""
+	}
+	rec.Set("pocketone", ver(pocketone))
+	rec.Set("pocketbase", ver(pocketbase))
 }
 
 func handleEdgeHeartbeat(re *core.RequestEvent) error {
@@ -88,6 +112,7 @@ func handleEdgeHeartbeat(re *core.RequestEvent) error {
 		body.Stats = map[string]any{}
 	}
 	rec.Set("stats", body.Stats)
+	setEdgeRuntime(rec, body.Runtime, body.PocketOne, body.PocketBase)
 	if err := re.App.Save(rec); err != nil {
 		return err
 	}

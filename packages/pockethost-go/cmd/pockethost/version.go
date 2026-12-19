@@ -5,6 +5,7 @@ import (
 	"runtime/debug"
 	"strings"
 
+	"github.com/pockethost/pockethost/packages/pockethost-go/edge"
 	"pocketone.dev/ext/pocker"
 )
 
@@ -39,4 +40,13 @@ func upstreamVersion(bi *debug.BuildInfo) string {
 		}
 	}
 	return "unknown"
+}
+
+// edgeRuntime is what an edge reports in its heartbeats: docker instances run their own PocketBase releases; pocker
+// instances run this binary's PocketOne and the PocketBase it's built on.
+func edgeRuntime(provider string, bi *debug.BuildInfo) edge.Runtime {
+	if provider != "pocker" {
+		return edge.Runtime{Kind: provider}
+	}
+	return edge.Runtime{Kind: provider, PocketOne: pocker.Version(), PocketBase: upstreamVersion(bi)}
 }

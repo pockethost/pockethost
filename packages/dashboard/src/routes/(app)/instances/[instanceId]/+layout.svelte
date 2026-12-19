@@ -1,4 +1,5 @@
 <script lang="ts">
+  import InstanceVersion from '$components/InstanceVersion.svelte'
   import { page } from '$app/stores'
   import AlertBar from '$components/AlertBar.svelte'
   import InstanceDevModeBadge from '$components/InstanceDevModeBadge.svelte'
@@ -159,7 +160,7 @@
           <span
             class="inline-flex items-center h-6 px-2 rounded-full text-xs font-medium leading-none text-white/60 border border-white/10 bg-white/5 shrink-0"
           >
-            v{$instance.version}
+            <InstanceVersion edge={$instance.edge} version={$instance.version} />
           </span>
           <InstanceRegionBadge edge={$instance.edge} />
           {#if $instance.dev}

@@ -3,12 +3,15 @@
   import { bash } from 'svelte-highlight/languages'
   import { INSTANCE_URL } from '$lib/appEnv'
   import { flagOf } from '$util/regionGroups'
-  import { regionOfEdge } from '$util/regions'
+  import { regionOfEdge, runtimeOfEdge } from '$util/regions'
+  import { runningVersion } from '$util/runningVersion'
   import { instance } from './store'
 
   const url = INSTANCE_URL($instance)
   $: base = `/instances/${$instance.id}`
   $: region = regionOfEdge($instance.edge)
+  $: runtime = runtimeOfEdge($instance.edge)
+  $: running = runningVersion($instance.version, $runtime)
 
   $: tiles = [
     {
@@ -16,7 +19,7 @@
       value: $region ? `${flagOf($region.country)} ${$region.name || $region.id}` : '—',
       href: undefined as string | undefined,
     },
-    { label: 'PocketBase', value: `v${$instance.version}`, href: undefined },
+    { label: running.pocketone ? 'PocketOne' : 'PocketBase', value: running.label, href: undefined },
     { label: 'Custom domain', value: $instance.cname || 'None', href: `${base}/domain` },
     { label: 'Dev mode', value: $instance.dev ? 'On' : 'Off', href: `${base}/dev` },
   ]
