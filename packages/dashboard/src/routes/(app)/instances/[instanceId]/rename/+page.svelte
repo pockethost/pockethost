@@ -2,12 +2,10 @@
   import FeatureTab from '$components/FeatureTab.svelte'
   import { client } from '$src/pocketbase-client'
   import { instance } from '../store'
-  import { isInstanceFullyOff } from '$util/instancePower'
 
   const { updateInstance } = client()
 
   $: ({ subdomain, id } = $instance)
-  $: isFullyOff = isInstanceFullyOff($instance)
 
   let formSubdomain = subdomain
   $: {
@@ -20,8 +18,6 @@
 
   const onRename = (e: Event) => {
     e.preventDefault()
-
-    if (!isFullyOff) return
 
     errorMessage = ''
     successMessage = ''
@@ -49,19 +45,13 @@
   }
 </script>
 
-<FeatureTab
-  title="Rename Instance"
-  documentation="/docs/rename-instance"
-  powerOffAction="rename this instance"
-  {errorMessage}
-  {successMessage}
-  successFlash
->
+<FeatureTab title="Rename Instance" documentation="/docs/rename-instance" {errorMessage} {successMessage} successFlash>
   <svelte:fragment slot="summary">
     <p>
       Renaming your instance will cause it to become <strong>inaccessible</strong> by the old instance name. You also may
       not be able to change it back if someone else chooses it.
     </p>
+    <p class="text-white/60 text-sm mt-2">If your instance is running, renaming it restarts it.</p>
   </svelte:fragment>
 
   <form class="flex rename-instance-form-container-query gap-4" onsubmit={onRename}>
@@ -74,11 +64,10 @@
         value={formSubdomain}
         oninput={(e: Event) => (formSubdomain = (e.currentTarget as HTMLInputElement).value)}
         class="w-full"
-        disabled={!isFullyOff}
       ></wa-input>
     </div>
 
-    <wa-button type="submit" variant="danger" disabled={!isFullyOff || isButtonDisabled}>Rename Instance</wa-button>
+    <wa-button type="submit" variant="danger" disabled={isButtonDisabled}>Rename Instance</wa-button>
   </form>
 </FeatureTab>
 

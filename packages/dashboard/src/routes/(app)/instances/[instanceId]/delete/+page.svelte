@@ -5,6 +5,7 @@
   import { globalInstancesStore } from '$util/stores'
   import { instance } from '../store'
   import { isInstanceFullyOff } from '$util/instancePower'
+  import { powerOffAndWait } from '$util/powerOff'
 
   $: ({ id, subdomain } = $instance)
   $: isFullyOff = isInstanceFullyOff($instance)
@@ -17,44 +18,38 @@
   const handleSave = async (e: Event) => {
     e.preventDefault()
 
-    if (!isFullyOff) return
-
-    isButtonDisabled = true
-
     const confirmed = confirm(
       `LAST CHANCE - Are you sure you want to delete this instance? Your database, all local files, logs, and subdomain will be lost.`
     )
+    if (!confirmed) return
 
-    if (confirmed) {
-      errorMessage = ''
-      client()
-        .deleteInstance({ id })
-        .then(() => {
-          globalInstancesStore.update((instances) => {
-            const newInstances = { ...instances }
-            delete newInstances[id]
-            return newInstances
-          })
-          goto('/dashboard')
-        })
-        .catch((error) => {
-          console.error(error)
-          errorMessage = error.data.message || error.message
-        })
+    isButtonDisabled = true
+    errorMessage = ''
+    try {
+      await powerOffAndWait($instance)
+      await client().deleteInstance({ id })
+      globalInstancesStore.update((instances) => {
+        const newInstances = { ...instances }
+        delete newInstances[id]
+        return newInstances
+      })
+      goto('/dashboard')
+    } catch (error) {
+      console.error(error)
+      const e = error as { data?: { message?: string }; message?: string }
+      errorMessage = e.data?.message || e.message || 'Delete failed.'
+    } finally {
+      isButtonDisabled = false
     }
-
-    isButtonDisabled = false
   }
 </script>
 
-<FeatureTab
-  title="Delete Instance"
-  documentation="/docs/delete"
-  powerOffMessage="Instance must be powered off before deleting."
-  {errorMessage}
->
+<FeatureTab title="Delete Instance" documentation="/docs/delete" {errorMessage}>
   <svelte:fragment slot="summary">
     <p>Deleting your instance is immediate and permanent. Everything below will be removed from PocketHost.</p>
+    {#if !isFullyOff}
+      <p class="text-white/60 text-sm mt-2">Your instance is running. Deleting it powers it off first.</p>
+    {/if}
   </svelte:fragment>
 
   <wa-card class="wa-card-danger">
@@ -81,9 +76,9 @@
 
       <div class="pt-2 border-t border-white/10">
         <form onsubmit={handleSave}>
-          <wa-button type="submit" variant="danger" disabled={!isFullyOff || isButtonDisabled}>
+          <wa-button type="submit" variant="danger" disabled={isButtonDisabled} loading={isButtonDisabled}>
             <wa-icon slot="start" name="trash"></wa-icon>
-            Delete Instance
+            {isFullyOff ? 'Delete Instance' : 'Power Off and Delete'}
           </wa-button>
         </form>
       </div>

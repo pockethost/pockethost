@@ -11,10 +11,9 @@ The copy counts as one of your instances, like any other.
 
 ## Make a copy
 
-1. Open the instance and [power it off](/docs/power). Duplicate needs it off so the copy is consistent and your hooks never run in two places.
-2. Go to **Duplicate**, choose a name for the copy, and select **Duplicate Instance**.
-3. PocketHost copies the files. The copy can't be powered on until that's done, and its page shows when it's ready.
-4. Power the copy on. When it starts, PocketBase upgrades the copied data to the new version on its own. Check the copy's logs and its admin panel, and test your app against it.
+1. Open the instance, go to **Duplicate**, choose a name for the copy, and select **Duplicate Instance**. If the instance is running, the button says **Power Off and Duplicate**: Duplicate needs it off so the copy is consistent and your hooks never run in two places. It stays off until you [power it on](/docs/power) again.
+2. PocketHost copies the files. The copy can't be powered on until that's done, and its page shows when it's ready.
+3. Power the copy on. When it starts, PocketBase upgrades the copied data to the new version on its own. Check the copy's logs and its admin panel, and test your app against it.
 
 ## Instances without a region
 

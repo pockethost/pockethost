@@ -7,7 +7,7 @@ description: Learn how to delete a PocketBase instance
 
 Deleting an instance will immediately power it down and remove it from your account.
 
-Before you can delete an instance, it must first be [powered off](/docs/power).
+If the instance is running, Delete powers it off first.
 
 Once deleted, you lose access to:
 
@@ -26,7 +26,5 @@ PocketHost holds the files for **30 days**, then removes them. During that windo
 That hold exists so we can recover from a mistaken delete. It is not a backup, and we do not guarantee recovery from it.
 
 If you might need the data later, create a backup with PocketBase's built-in backup tools before you delete. See [Backups and Data Protection](/docs/backup-restore).
-
-![](first-power-off.png)
 
 ![](delete-instance.png)

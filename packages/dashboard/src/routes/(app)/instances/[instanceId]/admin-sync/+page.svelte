@@ -3,7 +3,6 @@
   import { client } from '$src/pocketbase-client'
   import { instance } from '../store'
   import Toggle from '../Toggle.svelte'
-  import { isInstanceFullyOff, isInstanceShuttingDown } from '$util/instancePower'
 
   const { updateInstance, getSyncLogin } = client()
 
@@ -17,14 +16,10 @@
       if (loadedFor === id) syncAdmin = v
     })
   }
-  $: isFullyOff = isInstanceFullyOff($instance)
-  $: isShuttingDown = isInstanceShuttingDown($instance)
 
   let errorMessage = ''
 
   const handleChange = (isChecked: boolean) => {
-    if (!isFullyOff) return
-
     updateInstance({ id, fields: { syncAdmin: isChecked } })
       .then(() => {
         syncAdmin = isChecked
@@ -36,7 +31,7 @@
   }
 </script>
 
-<FeatureTab title="Admin Sync" documentation="/docs/admin-sync" powerOffAction="change Admin Sync" {errorMessage}>
+<FeatureTab title="Admin Sync" documentation="/docs/admin-sync" {errorMessage}>
   <svelte:fragment slot="summary">
     <p>
       Admin Sync ensures that your instance always has an admin account that matches the login credentials of your
@@ -46,11 +41,12 @@
       For performance, the edge launches your instance even when the control plane is briefly unavailable. Admin Sync
       may be skipped on that boot. If admin login fails afterward, power off and launch again.
     </p>
+    <p class="text-white/60 text-sm mt-2">If your instance is running, changing this restarts it.</p>
   </svelte:fragment>
 
   <wa-card class="border border-white/10 bg-[#111111]/80 shadow-lg overflow-hidden">
     <div class="wa-card-body wa-card-body--lg">
-      <Toggle checked={!!syncAdmin} onChange={handleChange} disabled={!isFullyOff} loading={isShuttingDown} />
+      <Toggle checked={!!syncAdmin} onChange={handleChange} />
     </div>
   </wa-card>
 </FeatureTab>

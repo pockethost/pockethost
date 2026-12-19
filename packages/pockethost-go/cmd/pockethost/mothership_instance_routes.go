@@ -260,29 +260,22 @@ func handleInstanceUpdate(re *core.RequestEvent) error {
 
 	// Hostnames are case-insensitive: stored lowercase. Saving a domain registers it with Cloudflare even when it's
 	// unchanged, so saving again re-adds one the daily sweep removed; a working entry is left alone.
-	oldCname := strings.TrimSpace(rec.GetString("cname"))
 	var newCname *string
 	if f.Cname != nil {
 		c := strings.ToLower(strings.TrimSpace(*f.Cname))
 		newCname = &c
 	}
-	cnameChanged := newCname != nil && *newCname != oldCname
 	if newCname != nil && *newCname != "" {
 		if err := cloudflareFromEnv().ensure(*newCname); err != nil {
 			re.App.Logger().Error("instance: register custom hostname", "instance", rec.Id, "cname", *newCname, "error", err)
 		}
 	}
 
+	// Every setting changes on a running instance too; the edge's runtime applies it. A custom domain or autoVacuum
+	// change applies live. A rename, dev, secrets or the synced login restarts it: pocker at once, docker on its next
+	// request.
 	_, syncLogin := instanceOwner(re.App, rec.Id)
 	syncLoginChanging := f.SyncAdmin != nil && *f.SyncAdmin != syncLogin
-	advanced := renaming ||
-		syncLoginChanging ||
-		(f.AutoVacuum != nil && *f.AutoVacuum != rec.GetBool("autoVacuum")) ||
-		(f.Dev != nil && *f.Dev != rec.GetBool("dev")) ||
-		cnameChanged
-	if advanced && (rec.GetBool("power") || strings.ToLower(rec.GetString("status")) != "idle") {
-		return apis.NewBadRequestError("Instance must be powered off first.", nil)
-	}
 
 	// powering on counts against the plan; re-saving an instance that is already on never fails
 	if f.Power != nil && *f.Power && !rec.GetBool("power") {
@@ -519,8 +512,8 @@ func handleInstanceDelete(re *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
-	if strings.ToLower(rec.GetString("status")) != "idle" {
-		return apis.NewBadRequestError("Instance must be shut down first.", nil)
+	if rec.GetBool("power") || strings.ToLower(rec.GetString("status")) != "idle" {
+		return apis.NewBadRequestError("Power this instance off first.", nil)
 	}
 	if err := re.App.Delete(rec); err != nil {
 		return err

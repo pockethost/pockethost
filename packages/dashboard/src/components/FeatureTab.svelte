@@ -1,6 +1,5 @@
 <script lang="ts">
   import AlertBar from '$components/AlertBar.svelte'
-  import PowerOffRequired from '$components/PowerOffRequired.svelte'
 
   interface Props {
     title: string
@@ -8,8 +7,6 @@
     errorMessage?: string
     successMessage?: string
     successFlash?: boolean
-    powerOffAction?: string
-    powerOffMessage?: string
   }
 
   let {
@@ -18,13 +15,9 @@
     errorMessage = $bindable(''),
     successMessage = $bindable(''),
     successFlash = false,
-    powerOffAction = '',
-    powerOffMessage = '',
   }: Props = $props()
 
-  const showAlerts = $derived(
-    !!errorMessage || !!successMessage || !!powerOffAction || !!powerOffMessage || !!$$slots.alerts
-  )
+  const showAlerts = $derived(!!errorMessage || !!successMessage || !!$$slots.alerts)
 </script>
 
 <header class="dashboard-page-header">
@@ -41,9 +34,6 @@
   <div class="dashboard-page-alerts">
     <AlertBar message={errorMessage} type="error" />
     <AlertBar message={successMessage} type="success" flash={successFlash} />
-    {#if powerOffAction || powerOffMessage}
-      <PowerOffRequired action={powerOffAction || undefined} poweredOffMessage={powerOffMessage || undefined} />
-    {/if}
     <slot name="alerts" />
   </div>
 {/if}

@@ -5,6 +5,7 @@
   import { client } from '$src/pocketbase-client'
   import { upsertGlobalInstance } from '$util/stores'
   import { isInstanceFullyOff } from '$util/instancePower'
+  import { powerOffAndWait } from '$util/powerOff'
   import { edgeRegionMap, isOnDockerServer } from '$util/regions'
   import { freeCopyName, nameProblem } from '$util/instanceName'
   import { instance } from '../store'
@@ -60,15 +61,17 @@
 
   const onDuplicate = async (e: Event) => {
     e.preventDefault()
-    if (!isFullyOff || isUnfinishedCopy || isBusy || noRoom || !nameFree || (onDocker && !region)) return
+    if (isUnfinishedCopy || isBusy || noRoom || !nameFree || (onDocker && !region)) return
 
     errorMessage = ''
     const name = formSubdomain.trim().toLowerCase()
     const where = onDocker ? ` in ${region}` : ''
-    if (!confirm(`Make a copy of ${subdomain} named ${name}${where}?`)) return
+    const off = isFullyOff ? '' : ` ${subdomain} will be powered off first and stay off.`
+    if (!confirm(`Make a copy of ${subdomain} named ${name}${where}?${off}`)) return
 
     isBusy = true
     try {
+      await powerOffAndWait($instance)
       const { instance: copy } = await duplicateInstance(id, name, onDocker ? region : undefined)
       upsertGlobalInstance(copy)
       await goto(`/instances/${copy.id}`)
@@ -82,17 +85,18 @@
   }
 </script>
 
-<FeatureTab
-  title="Duplicate Instance"
-  documentation="/docs/duplicate-instance"
-  powerOffAction="duplicate this instance"
-  {errorMessage}
->
+<FeatureTab title="Duplicate Instance" documentation="/docs/duplicate-instance" {errorMessage}>
   <svelte:fragment slot="summary">
     <p>
       Make a new instance with a copy of this one's data, files and settings. The copy starts on the newest PocketBase,
       so you can try an upgrade without touching this instance.
     </p>
+    {#if !isFullyOff}
+      <p class="mt-2">
+        This instance is running. Duplicating powers it off first, so the copy is consistent. Power it back on once the
+        copy is ready.
+      </p>
+    {/if}
     <p class="mt-2">
       The copy counts as one of your instances. If it works, rename the two to switch their names. If it doesn't, delete
       the copy and try again.
@@ -110,7 +114,7 @@
     {#if onDocker}
       <div class="field mb-4">
         <span class="field-label">Region of the copy</span>
-        <RegionSelect bind:value={region} disabled={!isFullyOff || isBusy} />
+        <RegionSelect bind:value={region} disabled={isBusy} />
         {#if noRoom}
           <p class="text-sm text-warning">
             There isn't enough disk space in this region for a copy of this instance right now. Please
@@ -131,7 +135,7 @@
             formSubdomain = (e.currentTarget as HTMLInputElement).value
           }}
           class="w-full"
-          disabled={!isFullyOff || isBusy}
+          disabled={isBusy}
         ></wa-input>
         {#if formSubdomain && nameError}
           <p class="text-sm text-warning">{nameError}</p>
@@ -141,8 +145,8 @@
       <wa-button
         type="submit"
         variant="brand"
-        disabled={!isFullyOff || isBusy || noRoom || !nameFree || (onDocker && !region)}
-        loading={isBusy}>Duplicate Instance</wa-button
+        disabled={isBusy || noRoom || !nameFree || (onDocker && !region)}
+        loading={isBusy}>{isFullyOff ? 'Duplicate Instance' : 'Power Off and Duplicate'}</wa-button
       >
     </form>
   {/if}

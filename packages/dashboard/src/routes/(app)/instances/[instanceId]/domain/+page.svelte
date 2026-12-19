@@ -10,12 +10,10 @@
   import { instance } from '../store'
   import { onDestroy } from 'svelte'
   import { browser } from '$app/environment'
-  import { isInstanceFullyOff } from '$util/instancePower'
 
   const { updateInstance } = client()
 
   $: ({ cname, id } = $instance)
-  $: isFullyOff = isInstanceFullyOff($instance)
 
   let healthCheckInterval: ReturnType<typeof setTimeout>
   let domainHealthy: boolean | null = null
@@ -83,8 +81,6 @@
   const onRename = (e: Event) => {
     e.preventDefault()
 
-    if (!isFullyOff) return
-
     // Hostnames are case-insensitive; the mothership stores them lowercase.
     const trimmed = formCname.trim().toLowerCase()
 
@@ -119,12 +115,7 @@
   }
 </script>
 
-<FeatureTab
-  title="Custom Domain (CNAME)"
-  documentation="/docs/custom-domain"
-  powerOffAction="change the custom domain"
-  {errorMessage}
->
+<FeatureTab title="Custom Domain (CNAME)" documentation="/docs/custom-domain" {errorMessage}>
   <svelte:fragment slot="summary">
     <p>Point a CNAME at your DNS provider to your PocketHost instance hostname.</p>
   </svelte:fragment>
@@ -152,7 +143,6 @@
         value={formCname}
         oninput={(e: Event) => (formCname = (e.currentTarget as HTMLInputElement).value.toLowerCase())}
         class="w-full pr-10"
-        disabled={!isFullyOff}
       ></wa-input>
       {#if cnameToCheck}
         <div class="absolute right-3 top-1/2 transform -translate-y-1/2">
@@ -167,8 +157,7 @@
       {/if}
     </div>
 
-    <wa-button type="submit" variant="danger" disabled={!isFullyOff || isButtonDisabled}>Update Custom Domain</wa-button
-    >
+    <wa-button type="submit" variant="danger" disabled={isButtonDisabled}>Update Custom Domain</wa-button>
   </form>
 
   <svelte:fragment slot="reference">
