@@ -49,33 +49,31 @@ func TestDownloadLinks(t *testing.T) {
 	const id, secret = "abcdefghijklmno", "s3cret"
 	now := time.Unix(1_800_000_000, 0)
 	exp := "1800000100"
-	sig := signDownloadLink("archive:"+id, exp, secret)
-	if s, r := verifyArchiveLink(id, exp, sig, secret, now); s != 0 {
-		t.Fatalf("good link: %d %s", s, r)
+	zip := "@auto_pb_backup_x_20261101.zip"
+	bsig := signDownloadLink("backup:"+id+"/"+zip, exp, secret)
+	if s, r := verifyBackupLink(id, zip, exp, bsig, secret, now); s != 0 {
+		t.Fatalf("good backup link: %d %s", s, r)
+	}
+	link := func(id, exp, sig, secret string, now time.Time) func() (int, string) {
+		return func() (int, string) { return verifyBackupLink(id, zip, exp, sig, secret, now) }
 	}
 	for name, c := range map[string]struct {
 		status int
 		got    func() (int, string)
 	}{
-		"tampered":       {403, func() (int, string) { return verifyArchiveLink(id, exp, sig[:len(sig)-1]+"A", secret, now) }},
-		"other instance": {403, func() (int, string) { return verifyArchiveLink("bbbbbbbbbbbbbbb", exp, sig, secret, now) }},
-		"other secret":   {403, func() (int, string) { return verifyArchiveLink(id, exp, sig, "x", now) }},
-		"other exp":      {403, func() (int, string) { return verifyArchiveLink(id, "1800000101", sig, secret, now) }},
-		"empty sig":      {403, func() (int, string) { return verifyArchiveLink(id, exp, "", secret, now) }},
-		"expired":        {410, func() (int, string) { return verifyArchiveLink(id, exp, sig, secret, time.Unix(1800000101, 0)) }},
-		"bad id":         {400, func() (int, string) { return verifyArchiveLink("BAD", exp, sig, secret, now) }},
-		"bad exp":        {400, func() (int, string) { return verifyArchiveLink(id, "abc", sig, secret, now) }},
-		"no secret":      {403, func() (int, string) { return verifyArchiveLink(id, exp, sig, "", now) }},
+		"tampered":       {403, link(id, exp, bsig[:len(bsig)-1]+"A", secret, now)},
+		"other instance": {403, link("bbbbbbbbbbbbbbb", exp, bsig, secret, now)},
+		"other secret":   {403, link(id, exp, bsig, "x", now)},
+		"other exp":      {403, link(id, "1800000101", bsig, secret, now)},
+		"empty sig":      {403, link(id, exp, "", secret, now)},
+		"expired":        {410, link(id, exp, bsig, secret, time.Unix(1800000101, 0))},
+		"bad id":         {400, link("BAD", exp, bsig, secret, now)},
+		"bad exp":        {400, link(id, "abc", bsig, secret, now)},
+		"no secret":      {403, link(id, exp, bsig, "", now)},
 	} {
 		if s, _ := c.got(); s != c.status {
 			t.Errorf("%s: %d, want %d", name, s, c.status)
 		}
-	}
-
-	zip := "@auto_pb_backup_x_20261101.zip"
-	bsig := signDownloadLink("backup:"+id+"/"+zip, exp, secret)
-	if s, r := verifyBackupLink(id, zip, exp, bsig, secret, now); s != 0 {
-		t.Fatalf("good backup link: %d %s", s, r)
 	}
 	if s, _ := verifyBackupLink(id, "other.zip", exp, bsig, secret, now); s != 403 {
 		t.Errorf("other zip: %d", s)

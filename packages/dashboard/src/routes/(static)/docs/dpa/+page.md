@@ -27,6 +27,6 @@ Your instance's database, uploaded files and backups are stored in the region wh
 These are kept in the United States wherever your instance runs:
 
 - Your account and instance settings, including environment variables ([Secrets](/docs/secrets)).
-- Older backups moved to cold storage, and archives of inactive instances.
+- Older backups moved to cold storage.
 
 The [sub-processors](/sub-processors) page lists every company that may handle your instance data and where.

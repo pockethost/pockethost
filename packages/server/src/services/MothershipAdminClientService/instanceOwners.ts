@@ -2,8 +2,7 @@ import type { InstanceOwnerFields, PocketBase, UserFields } from '@'
 
 /**
  * Who owns which instance, read from the mothership's `instance_owners` (one row per owned instance; was
- * `instances.uid`). For the Node jobs that still run on sfo-2 (SFTP, over-limit, archive restore), with a superuser
- * client.
+ * `instances.uid`). For the Node jobs that still run on sfo-2 (SFTP, over-limit), with a superuser client.
  */
 
 /** Instance id -> owner's user id, for every owned instance. */

@@ -1,5 +1,8 @@
 import { createHmac, timingSafeEqual } from 'crypto'
-import { fmtDate, MS_PER_DAY } from './instanceArchive'
+
+export const MS_PER_DAY = 86_400_000
+
+export const fmtDate = (d: Date) => d.toISOString().slice(0, 10)
 
 /**
  * Backup icebox. PocketHost keeps each instance's newest PocketBase backup zip in `pb_data/backups`. Older zips move to
@@ -158,7 +161,7 @@ export const planIceboxCleanup = (opts: {
   return plan
 }
 
-/* Signed links: same scheme as instance archives, with the zip name in the signed payload. */
+/* Signed links: HMAC-SHA256 of "backup:<id>/<zip>:<exp>", checked by the mothership at /_ph/backup. */
 
 const sign = (instanceId: string, zipName: string, expSec: number, secret: string) =>
   createHmac(`sha256`, secret).update(`backup:${instanceId}/${zipName}:${expSec}`).digest(`base64url`)

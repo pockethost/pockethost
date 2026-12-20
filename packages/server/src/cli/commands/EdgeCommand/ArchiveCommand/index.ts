@@ -4,7 +4,7 @@ import { Command } from 'commander'
 const int = (v: string) => parseInt(v, 10)
 
 export const ArchiveCommand = () => {
-  const cmd = new Command(`archive`).description(`Move older backup zips to object storage; restore archived instances`)
+  const cmd = new Command(`archive`).description(`Move older backup zips to object storage`)
 
   cmd
     .command(`backups`)
@@ -33,19 +33,6 @@ export const ArchiveCommand = () => {
         concurrency,
         instanceId: instance,
       })
-    })
-
-  cmd
-    .command(`restore [instanceIds...]`)
-    .description(
-      `Restore archived instances (every one when no ids are given): unpack the archive, power off, clear the archive suspension`
-    )
-    .option(`--apply`, `Actually restore (default is a dry run)`, false)
-    .option(`--concurrency <n>`, `Archives downloaded at once`, int, 4)
-    .action(async (instanceIds: string[], { apply, concurrency }) => {
-      logger().context({ cli: 'edge:archive:restore' })
-      const { restoreArchivedInstances } = await import('./restore')
-      await restoreArchivedInstances(instanceIds, { apply, concurrency })
     })
 
   return cmd

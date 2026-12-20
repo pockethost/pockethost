@@ -13,7 +13,7 @@ behalf. Each one is bound by written data protection terms, and PocketHost stays
 | The Constant Company, LLC (Vultr) | Servers for every region except San Francisco, and our control server | The region you choose, any region a request passes through on the way to your instance, and the United States for our control server |
 | DigitalOcean, LLC | Servers and volume snapshots for the San Francisco region | United States |
 | Cloudflare, Inc. | DNS, TLS, network protection and routing of requests to your app | Global network |
-| IDrive Inc. (IDrive e2) | Storage for older backups, archives of inactive instances, backups of our control server, and file storage we set up for some instances | United States |
+| IDrive Inc. (IDrive e2) | Storage for older backups, backups of our control server, and file storage we set up for some instances | United States |
 | Google LLC (Google Workspace) | Support email | United States and Google's other data centre locations |
 | Anthropic, PBC | AI assistance with support and operations | United States |
 
@@ -21,7 +21,7 @@ behalf. Each one is bound by written data protection terms, and PocketHost stays
 
 Your instance's database, uploaded files and backups are stored in the region where your instance runs. These are
 kept in the United States wherever your instance runs: your account and instance settings (including environment
-variables) on our control server and in its backups, and older backups and archives in cold storage.
+variables) on our control server and in its backups, and older backups in cold storage.
 
 ## Payments
 
