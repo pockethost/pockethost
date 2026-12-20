@@ -8,6 +8,14 @@ export type BlogTocEntry = {
 
 export const toc: BlogTocEntry[] = [
   {
+    title: 'Lifetime Now Comes With 10 Bonus Instances',
+    path: '/blog/lifetime-11-instances',
+    description:
+      'The $149.99 lifetime plan now includes 10 loyalty bonus instances, 11 in all, and 25 GB of disk storage. Existing lifetime accounts get the new bonus without doing anything.',
+    date: 'Dec 20, 2026',
+    author: 'capn',
+  },
+  {
     title: 'The Free Hacker Plan Retires February 6',
     path: '/blog/hacker-plan-retiring',
     description:
