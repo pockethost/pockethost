@@ -74,7 +74,7 @@ export const loyaltyCandidateUserIds = (app: core.App): string[] => {
     .newQuery(
       `SELECT DISTINCT user FROM billing_items WHERE provider IN ('lemonsqueezy', 'stripe') AND sku IN (${skus})
        UNION SELECT DISTINCT owner FROM _billing_items
-         WHERE owner_collection = (SELECT id FROM _collections WHERE name = 'users') AND product IN (${skus})
+         WHERE owner_collection = (SELECT id FROM _collections WHERE name = 'users') AND sku IN (${skus})
        UNION SELECT DISTINCT user FROM bonus_grants WHERE source = 'loyalty'
        ORDER BY user`
     )
