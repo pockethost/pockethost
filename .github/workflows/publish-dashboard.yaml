@@ -1,16 +1,10 @@
-name: Publish Dashboard to Cloudflare Pages
+name: Publish Dashboard to Cloudflare Workers
 
 on:
+  # pockethost.io is the pockethost-dashboard Worker; it deploys from main only (no previews). Branches only, so a
+  # pushed tag (a pockethost binary release) doesn't deploy.
   push:
-    # Branches only: a pushed tag (a pockethost binary release) would otherwise deploy a Pages preview named after the
-    # tag, since GitHub ignores path filters for tag pushes. Releases announce themselves in release-notify.yaml.
-    branches: ['**']
-    paths:
-      - .github/workflows/publish-dashboard.yaml
-      - packages/dashboard/**
-      - packages/server/src/common/**
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+    branches: [main]
     paths:
       - .github/workflows/publish-dashboard.yaml
       - packages/dashboard/**
@@ -19,25 +13,21 @@ on:
 env:
   PUBLIC_APEX_DOMAIN: ${{ vars.PUBLIC_APEX_DOMAIN }}
   MAIN_BRANCH: main
-  BRANCH_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
-  GITHUB_LINK: ${{ github.event_name == 'pull_request_target' && format('https://github.com/{0}/pull/{1}', github.repository, github.event.pull_request.number) || format('https://github.com/{0}/tree/{1}', github.repository, github.event.pull_request.head.ref || github.ref_name) }}
-  COMMIT_URL: ${{ github.event_name == 'pull_request_target' && format('https://github.com/{0}/pull/{1}/commits/{2}', github.repository, github.event.pull_request.number, github.sha) || format('https://github.com/{0}/commit/{1}', github.repository, github.sha) }}
+  BRANCH_NAME: ${{ github.ref_name }}
+  GITHUB_LINK: ${{ format('https://github.com/{0}/tree/{1}', github.repository, github.ref_name) }}
+  COMMIT_URL: ${{ format('https://github.com/{0}/commit/{1}', github.repository, github.sha) }}
 
 jobs:
   publish:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      deployments: write
-      pull-requests: write
-    name: Publish to Cloudflare Pages
+    name: Publish to Cloudflare Workers
     steps:
       - name: Checkout
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -52,10 +42,7 @@ jobs:
             packages/server/src/common
           )
 
-          if [ "${{ github.event_name }}" = "pull_request_target" ]; then
-            RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
-            LOG_ARGS=()
-          elif [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+          if [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
             RANGE="${{ github.sha }}"
             LOG_ARGS=(-1)
           else
@@ -99,9 +86,7 @@ jobs:
 
           remaining=$((${#TRIGGER_LINES[@]} - MAX_TRIGGER_COMMITS))
           if [ "$remaining" -gt 0 ]; then
-            if [ "${{ github.event_name }}" = "pull_request_target" ]; then
-              COMPARE_URL="https://github.com/${REPO}/pull/${{ github.event.pull_request.number }}/commits"
-            elif [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
+            if [ "${{ github.event.before }}" = "0000000000000000000000000000000000000000" ]; then
               COMPARE_URL="https://github.com/${REPO}/commit/${HEAD_FULL}"
             else
               COMPARE_URL="https://github.com/${REPO}/compare/${{ github.event.before }}...${HEAD_FULL}"
@@ -141,41 +126,14 @@ jobs:
           cd packages/dashboard
           pnpm build
 
-      # Until the cutover (private maintainer notes, dashboard-workers-migration), pockethost.io is still served by
-      # Pages, so Pages stays the live deploy and the Worker deploys alongside it without failing the job.
-      - name: Publish to Cloudflare Pages
-        uses: cloudflare/wrangler-action@v4
-        id: deployment
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          gitHubToken: ${{ secrets.GITHUB_TOKEN }}
-          workingDirectory: packages/dashboard
-          command: pages deploy ./build --project-name=pockethost --branch=${{ github.event_name == 'pull_request_target' && format('pr-{0}', github.event.pull_request.number) || github.ref_name }}
-
       - name: Publish to Cloudflare Workers
         uses: cloudflare/wrangler-action@v4
         id: worker
-        if: github.event_name == 'push' && github.ref_name == env.MAIN_BRANCH
-        continue-on-error: true # until the cutover; then this becomes the only deploy step
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: packages/dashboard
           command: deploy
-
-      - name: Comment preview URL on PR
-        if: github.event_name == 'pull_request_target'
-        uses: actions/github-script@v8
-        with:
-          script: |
-            await github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: `✅ HEAD: ${{ steps.deployment.outputs.deployment-alias-url }}
-            ✅ Permalink: ${{ steps.deployment.outputs.deployment-url }}`
-            })
 
       - name: Build Discord message
         id: discord
@@ -185,8 +143,6 @@ jobs:
           HEAD_IS_TRIGGER: ${{ steps.trigger.outputs.head_is_trigger }}
           TRIGGER_COUNT: ${{ steps.trigger.outputs.trigger_count }}
           TRIGGER_SUMMARY: ${{ steps.trigger.outputs.trigger_summary }}
-          DEPLOY_URL: ${{ steps.deployment.outputs.deployment-url }}
-          PREVIEW_URL: ${{ steps.deployment.outputs.pages-deployment-alias-url }}
         run: |
           set -euo pipefail
 
@@ -204,30 +160,15 @@ jobs:
             trigger_line=$'\n'"Dashboard changes in push: ${TRIGGER_SUMMARY}"
           fi
 
-          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref_name }}" = "${{ env.MAIN_BRANCH }}" ]; then
-            MESSAGE="**DASHBOARD LIVE** https://pockethost.io ([permalink](${DEPLOY_URL})) by ${{ github.actor }} on [${{ github.repository }}@${{ env.BRANCH_NAME }}](${{ env.GITHUB_LINK }})
+          MESSAGE="**DASHBOARD LIVE** https://pockethost.io by ${{ github.actor }} on [${{ github.repository }}@${{ env.BRANCH_NAME }}](${{ env.GITHUB_LINK }})
           Deployed @ [${HEAD_SHORT}](${{ env.COMMIT_URL }}) \`${HEAD_SUBJECT}\`${trigger_line}"
-          else
-            MESSAGE="**DASHBOARD PREVIEW** ${PREVIEW_URL} by ${{ github.actor }} on [${{ github.repository }}@${{ env.BRANCH_NAME }}](${{ env.GITHUB_LINK }})
-          Deployed @ [${HEAD_SHORT}](${{ env.COMMIT_URL }}) \`${HEAD_SUBJECT}\`${trigger_line}"
-          fi
 
           MESSAGE=$(truncate_discord "$MESSAGE")
           echo "message<<EOF" >> "$GITHUB_OUTPUT"
           printf '%s\n' "$MESSAGE" >> "$GITHUB_OUTPUT"
           echo "EOF" >> "$GITHUB_OUTPUT"
 
-      - name: Discord feature branch notification
-        if: github.event_name == 'pull_request_target' || (github.event_name == 'push' && github.ref_name != env.MAIN_BRANCH)
-        continue-on-error: true
-        env:
-          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-        uses: Ilshidur/action-discord@master
-        with:
-          args: ${{ steps.discord.outputs.message }}
-
-      - name: Discord live branch notification
-        if: github.event_name == 'push' && github.ref_name == env.MAIN_BRANCH
+      - name: Discord notification
         continue-on-error: true
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
