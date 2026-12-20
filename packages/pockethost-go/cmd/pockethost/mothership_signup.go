@@ -38,7 +38,11 @@ func signupError(field, code, message string) error {
 	return apis.NewApiError(http.StatusInternalServerError, message, map[string]any{field: validation.NewError(code, message)})
 }
 
+// instanceNameFree reports whether a new or renamed instance can take name: not reserved and not in use.
 func instanceNameFree(app core.App, name string) bool {
+	if instanceNameReserved(name) {
+		return false
+	}
 	_, err := app.FindFirstRecordByData("instances", "subdomain", name)
 	return err != nil
 }
