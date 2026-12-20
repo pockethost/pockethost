@@ -113,7 +113,7 @@ func (r *Resolver) label(host string) string {
 // claimOn is how strongly inst claims host: 3 custom domain, 2 subdomain, 1 <id>.<apex>, 0 not at all.
 func (r *Resolver) claimOn(inst instanceRec, host string) int {
 	switch {
-	case inst.Cname != "" && strings.ToLower(strings.TrimSpace(inst.Cname)) == host:
+	case inst.Cname != "" && inst.Cname == host:
 		return 3
 	case inst.Subdomain != "" && inst.Subdomain+"."+r.Cfg.ApexDomain == host:
 		return 2
@@ -123,17 +123,37 @@ func (r *Resolver) claimOn(inst instanceRec, host string) int {
 	return 0
 }
 
+// claims are the queries for the instances that claim host: its custom domain, or the subdomain or id its label
+// names. Each is its own query so each reads one index (cname's and subdomain's are partial: SQLite won't use a
+// partial index for one arm of an OR, and scans the table instead). A table scan here ran up to four times per answer,
+// and the answers for one hostname resolve in turn on one shard for every edge, so after an edge restarted its first
+// lookups waited seconds behind each other. Custom domains are stored lowercase and without spaces (checkCname, the
+// field's pattern), so they compare as they are.
+func (r *Resolver) claims(host string) []dbx.Expression {
+	out := []dbx.Expression{dbx.NewExp("instances.cname != '' AND instances.cname = {:host}", dbx.Params{"host": host})}
+	if l := r.label(host); l != "" {
+		out = append(out, dbx.NewExp("instances.subdomain != '' AND instances.subdomain = {:label}", dbx.Params{"label": l}),
+			dbx.HashExp{"instances.id": l})
+	}
+	return out
+}
+
 // winner finds the instance host routes to, and every instance that claims it (their records are the answer's deps:
 // a write to any of them can change the winner).
 func (r *Resolver) winner(host string) (*instanceRec, []instanceRec, error) {
-	cond := dbx.Or(dbx.NewExp("instances.cname != '' AND lower(trim(instances.cname)) = {:host}", dbx.Params{"host": host}))
-	if l := r.label(host); l != "" {
-		cond = dbx.Or(cond, dbx.NewExp("instances.subdomain = {:label} OR instances.id = {:label}", dbx.Params{"label": l}))
-	}
 	var recs []*core.Record
-	err := r.App.RecordQuery("instances").AndWhere(cond).All(&recs)
-	if err != nil {
-		return nil, nil, err
+	seen := map[string]bool{}
+	for _, cond := range r.claims(host) {
+		var found []*core.Record
+		if err := r.App.RecordQuery("instances").AndWhere(cond).All(&found); err != nil {
+			return nil, nil, err
+		}
+		for _, rec := range found {
+			if !seen[rec.Id] {
+				seen[rec.Id] = true
+				recs = append(recs, rec)
+			}
+		}
 	}
 	cands := make([]instanceRec, 0, len(recs))
 	for _, rec := range recs {

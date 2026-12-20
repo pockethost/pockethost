@@ -65,6 +65,8 @@ func New(t testing.TB, cfg fleet.Config, routes func(se *core.ServeEvent)) *Moth
 		&core.AutodateField{Name: "updated", OnCreate: true, OnUpdate: true},
 	)
 	inst.AddIndex("idx_instances_subdomain", true, "subdomain", "subdomain != ''")
+	// the mothership's is unique; not here, so a test can set up two claims on one domain
+	inst.AddIndex("idx_instances_cname", false, "cname", "cname != ''")
 	if err := app.Save(inst); err != nil {
 		t.Fatal(err)
 	}
