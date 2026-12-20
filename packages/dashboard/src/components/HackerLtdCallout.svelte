@@ -4,9 +4,9 @@
 
   /**
    * Account-level notice for Hacker LTD ($99, 6 instances) until March 1, 2027 (Pacific), shown only to accounts the
-   * mothership says qualify: Hacker accounts (the free Hacker plan retires February 6, 2027) and accounts that paid
-   * before. Nothing shows while Hacker LTD isn't on sale, so the dashboard can ship before the announcement. Never the
-   * SiteBanner, which is reserved for PocketCon.
+   * mothership says qualify: any account without a paid plan (the free Hacker plan retires February 6, 2027). Nothing
+   * shows while Hacker LTD isn't on sale, so the dashboard can ship before the announcement. Never the SiteBanner,
+   * which is reserved for PocketCon.
    */
 
   // the free Hacker plan retires at the end of February 6, 2027 Pacific

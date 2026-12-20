@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"time"
 
-	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	billingv1 "pocketone.dev/ext/contracts/billing/v1"
@@ -19,9 +18,9 @@ import (
 // (PocketCon 2027), so PocketCon attendees can get it too (Ben, 2026-12-19). The full lifetime ($149.99) stays on the pricing page with 11 instances and 25 GB (Ben, 2026-12-20;
 // pocketbrain plans/ltd-99.md).
 //
-// Who qualifies, once per account: no active paid plan, and one of: owns an instance, on the Hacker plan (now or before
-// it retired), or paid before (come back). The first cohort is every account without a paid plan that owns an
-// instance (Ben, 2026-12-19); its weekly email goes to the same people.
+// Who qualifies, once per account: any account without a paid plan (Ben, 2026-12-20). A paid plan is an active paid
+// purchase, an active legacy grant (Founder and the like), or a paid plan in the account's own fields. The Hacker plan
+// is not a paid plan. The weekly email goes to the verified accounts among them.
 // The offer is on while the Hacker LTD SKU is on sale in Billing (`_billing_skus`, active) and the date hasn't passed.
 //
 //	GET  /api/billing/hacker-ltd                         → {"eligible", "audience", "endsAt", "reason"}
@@ -34,14 +33,14 @@ var ltdEnds = time.Date(2027, 3, 1, 8, 0, 0, 0, time.UTC)
 
 // Why an account doesn't qualify (shown to it as is).
 var (
-	errLtdOff     = errors.New("This offer isn't available.")
-	errLtdEnded   = errors.New("This offer ended on March 1, 2027.")
-	errLtdBought  = errors.New("This account already took this offer.")
-	errLtdPaying  = errors.New("This offer is for accounts without a paid plan, and this account has one.")
-	errLtdNoMatch = errors.New("This offer is for accounts without a paid plan that have an instance, are on the free Hacker plan, or paid before.")
+	errLtdOff    = errors.New("This offer isn't available.")
+	errLtdEnded  = errors.New("This offer ended on March 1, 2027.")
+	errLtdBought = errors.New("This account already took this offer.")
+	errLtdPaying = errors.New("This offer is for accounts without a paid plan, and this account has one.")
 )
 
-// Audiences the dashboard words its notice for.
+// Audiences the dashboard words its notice for: comeback for accounts that paid before, hacker (the free-account
+// wording) for everyone else.
 const (
 	ltdAudienceHacker   = "hacker"
 	ltdAudienceComeback = "comeback"
@@ -49,38 +48,35 @@ const (
 
 // ltdEligible says whether the user may buy Hacker LTD now and why (its audience). It doesn't check that the SKU is on
 // sale (ltdOn).
-func ltdEligible(user *core.Record, items []billingItem, ownsInstance bool, now time.Time) (string, error) {
+func ltdEligible(user *core.Record, items []billingItem, now time.Time) (string, error) {
 	if !now.Before(ltdEnds) {
 		return "", errLtdEnded
 	}
-	anyActive, hacker, paidBefore := false, false, false
 	for _, i := range items {
 		if i.SKU == ltdSKU && i.Provider != "manual" {
 			return "", errLtdBought
 		}
-		// a Hacker row counts in any state: after Feb 6 the plan is retired, and those accounts still qualify
-		hacker = hacker || i.SKU == "hosting.grandfathered.hacker"
+	}
+	if sub := user.GetString("subscription"); sub != "" && sub != "free" {
+		return "", errLtdPaying // premium, flounder, founder, legacy
+	}
+	hacker := user.GetInt("subscription_quantity") > 0
+	paidBefore := user.GetString("subscription_status") == "lapsed"
+	for _, i := range items {
 		active := billingItemActive(i, now) && i.Quantity > 0
 		switch {
-		case active && loyaltyPaid(i):
-			return "", errLtdPaying
+		case active && i.SKU == "hosting.grandfathered.hacker":
+			hacker = true
 		case active:
-			anyActive = true
+			return "", errLtdPaying // a paid purchase or a legacy grant
 		case loyaltyPaid(i):
 			paidBefore = true
 		}
 	}
-	// an account with no active billing row at all may still carry the Hacker plan in its fields
-	hacker = hacker || (!anyActive && user.GetString("subscription") == "free" && user.GetInt("subscription_quantity") > 0)
-	switch {
-	case hacker:
-		return ltdAudienceHacker, nil
-	case paidBefore:
+	if paidBefore && !hacker {
 		return ltdAudienceComeback, nil
-	case ownsInstance: // never paid, no Hacker plan, but has an instance: the free-account wording
-		return ltdAudienceHacker, nil
 	}
-	return "", errLtdNoMatch
+	return ltdAudienceHacker, nil
 }
 
 // ltdOn says whether the Hacker LTD SKU is on sale in Billing.
@@ -96,20 +92,13 @@ func ltdFor(app core.App, userID string, now time.Time) (string, error) {
 	}
 	user, err := app.FindRecordById("users", userID)
 	if err != nil {
-		return "", errLtdNoMatch
+		return "", errLtdOff
 	}
 	items, err := loadAllBillingItems(app, userID)
 	if err != nil {
 		return "", err
 	}
-	return ltdEligible(user, items, ltdOwnsInstance(app, userID), now)
-}
-
-// ltdOwnsInstance says whether the user owns an instance that isn't suspended.
-func ltdOwnsInstance(app core.App, userID string) bool {
-	_, err := app.FindFirstRecordByFilter("instances", "instance_owners_via_instance.user ?= {:uid} && suspension = ''",
-		dbx.Params{"uid": userID})
-	return err == nil
+	return ltdEligible(user, items, now)
 }
 
 // ltdCheckout guards every Billing checkout: PocketHost hands out no discounts, and Hacker LTD is sold only to a signed-in
