@@ -80,8 +80,6 @@ On PocketHost's newer servers, each instance runs in a sandbox that separates it
 
 - **Cold Storage**: In the San Francisco region, older PocketBase backup files move to cold storage with **IDrive e2** in Oregon, USA, and are kept for 180 days (see section 5.2 of our [Terms of Service](/terms)).
 
-- **Archives**: Inactive instances may be archived to IDrive e2 in Oregon, USA. Archives are kept for 180 days, then deleted.
-
 - **Control Server**: Our control server is backed up nightly to IDrive e2 in Oregon, USA.
 
 ### 3.3 SSH Security and Data Encryption

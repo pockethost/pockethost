@@ -3,13 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterAll, describe, expect, it } from 'vitest'
-import {
-  deleteInstanceArchive,
-  downloadInstanceArchive,
-  listInstanceArchives,
-  uploadInstanceArchive,
-  verifyInstanceArchive,
-} from './instanceArchiveStorage'
+import { deleteInstanceArchive, downloadInstanceArchive, listInstanceArchives } from './instanceArchiveStorage'
 
 const hasTools = (() => {
   try {
@@ -24,22 +18,22 @@ describe.skipIf(!hasTools)(`instance archive storage (local rclone path)`, () =>
   const root = mkdtempSync(join(tmpdir(), `ph-archive-`))
   afterAll(() => rmSync(root, { recursive: true, force: true }))
 
-  it(`uploads, verifies, lists, restores and deletes`, async () => {
+  it(`lists, restores and deletes`, async () => {
     const id = `abcdefghijklmno`
     const src = join(root, `src`)
     const out = join(root, `out`)
     const remote = join(root, `remote`, `archive`)
     mkdirSync(join(src, id, `pb_data`), { recursive: true })
     mkdirSync(out)
+    mkdirSync(remote, { recursive: true })
     const payload = Buffer.alloc(200_000, 7)
     writeFileSync(join(src, id, `pb_data`, `data.db`), payload)
 
     expect(await listInstanceArchives(remote)).toEqual([])
 
-    const digest = await uploadInstanceArchive(src, id, remote)
-    expect(digest.bytes).toBeGreaterThan(0)
-    await verifyInstanceArchive(remote, id, digest)
-    await expect(verifyInstanceArchive(remote, id, { ...digest, sha256: `bad` })).rejects.toThrow(/mismatch/)
+    // an archive as the old job wrote it: tar | zstd of the instance folder
+    const tar = execFileSync(`tar`, [`-C`, src, `-cf`, `-`, id])
+    writeFileSync(join(remote, `${id}.tar.zst`), execFileSync(`zstd`, [`-q`, `-c`], { input: tar }))
 
     expect((await listInstanceArchives(remote)).map((a) => a.name)).toEqual([`${id}.tar.zst`])
 

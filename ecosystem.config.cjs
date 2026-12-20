@@ -37,12 +37,6 @@ module.exports = {
       script: 'pnpm prod:cli edge purge-orphans',
     },
     {
-      // Archives free instances with no start in 365 days. Owner emails are off (--email to enable).
-      name: `edge-archive-stale`,
-      restart_delay: 60 * 60 * 1000 * 24, // 1 day
-      script: 'pnpm prod:cli edge archive stale --apply --max-instances 200 --max-gb 100',
-    },
-    {
       // Keeps each instance's newest PocketBase backup zip on disk and moves older ones to IDrive behind a .zip.txt
       // link. Max 50 GB per daily run.
       name: `edge-archive-backups`,

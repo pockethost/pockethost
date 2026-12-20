@@ -117,7 +117,7 @@ const parseSince = (since: string | null | undefined) => {
 
 /**
  * What the over-limit sweep should do for one account. Accounts with no instances in their plan are left alone: the
- * daemon already refuses to run their instances, and stale ones are archived by `edge archive stale`.
+ * daemon already refuses to run their instances.
  */
 export const planOverLimit = <T extends LimitInstance>(
   user: LimitUser,
