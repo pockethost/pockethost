@@ -33,9 +33,14 @@ func registerSignupRoutes(e *core.ServeEvent) {
 	e.Router.POST("/api/signup", handleSignupConfirm)
 }
 
-// signupError is the error shape the dashboard reads: a 500 with the message on the field.
+// signupError is the error shape the dashboard and CLI read: the message on the field. A request the caller can fix
+// (code invalid, required, exists) is a 400; a failure on our side (code fail) is a 500.
 func signupError(field, code, message string) error {
-	return apis.NewApiError(http.StatusInternalServerError, message, map[string]any{field: validation.NewError(code, message)})
+	status := http.StatusBadRequest
+	if code == "fail" {
+		status = http.StatusInternalServerError
+	}
+	return apis.NewApiError(status, message, map[string]any{field: validation.NewError(code, message)})
 }
 
 // instanceNameFree reports whether a new or renamed instance can take name: not reserved and not in use.
