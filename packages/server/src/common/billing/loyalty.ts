@@ -11,7 +11,11 @@ import type { ProductSku } from './types'
  *   before the previous one ends (or within `LOYALTY_COMEBACK_DAYS` of it) continues the chain, so the bonus keeps
  *   counting from the chain's first start. Gap days don't count. A longer gap starts a new chain from 0. Overlapping
  *   subscriptions (a second instance) cover the same time, so they never earn faster.
- * - Whole months since the chain started: 1 bonus after the 1st month, +1 every 3 (months 1, 4, 7, 10, 13), cap 5.
+ * - Paid renewals on the chain: 1 bonus at the 1st renewal, +1 every 3 (renewals 1, 4, 7, 10, 13), cap 5. A renewal
+ *   counts when it is paid: the months from the chain start to the start of the latest paid period (the active
+ *   monthly subscription's next renewal minus a month), to the nearest month, since the billing day can drift from
+ *   the day the chain started (PayPal bills at 10:00 UTC on the anchor day; the anchor moves). Events other than a
+ *   payment don't move the paid period, so they never raise the bonus (Ben, 2026-12-20).
  * - Accounts with more paid instances than the bonus cap (`LOYALTY_MAX_BONUS`) get no loyalty bonus: Founder, Flounder
  *   and other legacy plans with 250+ instances, whatever else they buy (Ben, 2026-11-15).
  *
@@ -23,6 +27,9 @@ export const LOYALTY_MAX_BONUS = 5
 
 /** A gap up to this long between subscriptions doesn't break the chain (the gap itself doesn't count). */
 export const LOYALTY_COMEBACK_DAYS = 30
+
+/** A paid period counts the chain month nearest its start: up to this many days either side. */
+export const LOYALTY_PAYMENT_SLACK_DAYS = 15
 
 /**
  * Plans that get their bonus up front, while active, and how many. Legacy Flounder lifetime already has 250 instances.
@@ -124,6 +131,22 @@ export const loyaltyChainStart = (items: BillingItem[], now: Date): Date | undef
   return new Date(chainStart + gap)
 }
 
+/**
+ * Start of the account's latest paid monthly period: over its active monthly subscriptions, the next renewal (or the
+ * end, once cancelled) minus a month. Undefined when none says when it renews.
+ */
+export const lastPaidPeriodStart = (items: BillingItem[], now: Date): Date | undefined => {
+  let best = NaN
+  for (const i of items) {
+    if (!isPaid(i) || !LOYALTY_MONTHLY_SKUS.includes(i.sku) || !isBillingItemActive(i, now)) continue
+    const next = new Date(i.renews_at || i.ends_at || ``)
+    if (isNaN(next.getTime())) continue
+    const start = addMonths(next, -1).getTime()
+    if (isNaN(best) || start > best) best = start
+  }
+  return isNaN(best) ? undefined : new Date(best)
+}
+
 /** More paid instances than the bonus cap: no loyalty bonus at all. */
 export const isLoyaltyExcluded = (paidInstances: number) => Math.floor(paidInstances) > LOYALTY_MAX_BONUS
 
@@ -138,8 +161,13 @@ export const upfrontLoyaltyBonus = (items: BillingItem[], now: Date) =>
 export const loyaltyBonus = (items: BillingItem[], now: Date, paidInstances = 0): LoyaltyResult => {
   if (isLoyaltyExcluded(paidInstances)) return { bonus: 0, basis: 'excluded', renewals: 0 }
   const start = loyaltyChainStart(items, now)
-  // A month counts a day early, so a renewal webhook that lands just before the anniversary still sees it.
-  const renewals = start ? wholeMonthsBetween(start, new Date(now.getTime() + DAY)) : 0
+  // Renewals paid so far: chain months up to the latest paid period, to the nearest month. Without a renewal date
+  // (old rows), months up to now, a day early so a webhook just before the anniversary still sees it.
+  const paid = lastPaidPeriodStart(items, now)
+  const upTo = paid
+    ? new Date(Math.min(paid.getTime(), now.getTime()) + LOYALTY_PAYMENT_SLACK_DAYS * DAY)
+    : new Date(now.getTime() + DAY)
+  const renewals = start ? wholeMonthsBetween(start, upTo) : 0
   const chainStart = start?.toISOString()
   const upfront = upfrontLoyaltyBonus(items, now)
   if (upfront > 0) return { bonus: upfront, basis: 'upfront', renewals, chainStart }

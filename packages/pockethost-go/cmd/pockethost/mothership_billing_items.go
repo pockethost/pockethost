@@ -67,6 +67,12 @@ func billingItemChanged(e *billingv1.ItemEvent, now time.Time) error {
 			app.Logger().Error("billing: discord notice", "template", tpl, "error", err)
 		}
 	}
+	if lerr == nil && e.Before != nil {
+		// a Stripe renewal payment that raised the monthly bonus
+		if err := sendLoyaltyEarnedEmail(app, user.Id, r, before); err != nil {
+			app.Logger().Error("billing: loyalty earned email", "user", user.Id, "error", err)
+		}
+	}
 	if lerr == nil && e.Before == nil && it.Active {
 		if m := loyaltyPurchaseEmail(r, it.SKU, "billing:"+it.Kind+":"+it.ExternalID); m != nil {
 			return sendLoyaltyEmail(app, user.Id, m)

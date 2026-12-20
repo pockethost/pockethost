@@ -19,6 +19,7 @@ const (
 	loyaltyMaxBonus      = 5
 	loyaltyComebackDays  = 30
 	loyaltyDay           = 24 * time.Hour
+	loyaltyPaymentSlack  = 15 * loyaltyDay // a paid period counts the chain month nearest its start
 	loyaltyGrants        = "bonus_grants"
 	loyaltyRefTimeLayout = "2006-01-02T15:04:05.000Z" // JS toISOString, so refs match the JS ones
 )
@@ -125,8 +126,16 @@ func loyaltyBonus(items []billingItem, now time.Time, paidInstances int) loyalty
 	}
 	r := loyaltyResult{Basis: "none"}
 	if start, ok := loyaltyChainStart(items, now); ok {
-		// a month counts a day early, so a renewal webhook just before the anniversary still sees it
-		r.ChainStart, r.Renewals = start, wholeMonthsBetween(start, now.Add(loyaltyDay))
+		// renewals paid so far: chain months up to the latest paid period, to the nearest month (the billing day
+		// drifts from the chain's start day); without a renewal date, months up to now, a day early
+		upTo := now.Add(loyaltyDay)
+		if paid, ok := lastPaidPeriodStart(items, now); ok {
+			if paid.After(now) {
+				paid = now
+			}
+			upTo = paid.Add(loyaltyPaymentSlack)
+		}
+		r.ChainStart, r.Renewals = start, wholeMonthsBetween(start, upTo)
 	}
 	upfront := 0
 	for _, i := range items {
@@ -142,6 +151,29 @@ func loyaltyBonus(items []billingItem, now time.Time, paidInstances int) loyalty
 		r.Basis = "renewals"
 	}
 	return r
+}
+
+// lastPaidPeriodStart is loyalty.ts lastPaidPeriodStart: over the active monthly subscriptions, the next renewal (or
+// the end, once cancelled) minus a month; false when none says when it renews. Only a payment moves it, so other
+// events never raise the bonus (Ben, 2026-12-20).
+func lastPaidPeriodStart(items []billingItem, now time.Time) (time.Time, bool) {
+	var best time.Time
+	for _, i := range items {
+		if !loyaltyPaid(i) || !loyaltyMonthlySKUs[i.SKU] || !billingItemActive(i, now) {
+			continue
+		}
+		next := i.RenewsAt
+		if next.IsZero() {
+			next = i.EndsAt
+		}
+		if next.IsZero() {
+			continue
+		}
+		if start := next.AddDate(0, -1, 0); start.After(best) {
+			best = start
+		}
+	}
+	return best, !best.IsZero()
 }
 
 // loyaltyNote is the grant note customers see in the dashboard tooltip.
@@ -235,4 +267,32 @@ func syncLoyalty(app core.App, userID string, now time.Time) (loyaltyResult, int
 	grant.Set("amount", r.Bonus)
 	grant.Set("note", note)
 	return r, before, app.Save(grant)
+}
+
+// loyaltyRenewalEmail is loyalty.ts loyaltyRenewalEmail: after a paid renewal, only for the chain month that earned a
+// bonus; nothing at the cap or for annual and lifetime plans. One per chain month (the ref matches the JS one).
+func loyaltyRenewalEmail(r loyaltyResult) *loyaltyEmail {
+	if r.Basis != "renewals" || r.ChainStart.IsZero() || r.Renewals < 1 {
+		return nil
+	}
+	if bonusForRenewals(r.Renewals) <= bonusForRenewals(r.Renewals-1) {
+		return nil
+	}
+	tpl := "bonus_earned"
+	if r.Bonus == 1 {
+		tpl = "bonus_first_earned"
+	}
+	ref := fmt.Sprintf("chain:%s:%d", r.ChainStart.UTC().Format(loyaltyRefTimeLayout), r.Renewals)
+	return &loyaltyEmail{tpl, ref, loyaltyEmailVars(r)}
+}
+
+// sendLoyaltyEarnedEmail sends the "bonus earned" email when a payment raised the monthly bonus.
+func sendLoyaltyEarnedEmail(app core.App, userID string, r loyaltyResult, before int) error {
+	if r.Bonus <= before {
+		return nil
+	}
+	if m := loyaltyRenewalEmail(r); m != nil {
+		return sendLoyaltyEmail(app, userID, m)
+	}
+	return nil
 }

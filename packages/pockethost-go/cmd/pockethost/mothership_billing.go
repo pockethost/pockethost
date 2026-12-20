@@ -74,6 +74,7 @@ type billingItem struct {
 	Status   string
 	StartsAt time.Time // when the purchase started (zero: unknown)
 	EndsAt   time.Time
+	RenewsAt time.Time // next renewal of a subscription (zero: unknown or not renewing)
 }
 
 // billingItemActive is isBillingItemActive in billingItems.ts.
@@ -149,7 +150,8 @@ func loadAllBillingItems(app core.App, userID string) ([]billingItem, error) {
 	for _, r := range old {
 		out = append(out, billingItem{Provider: r.GetString("provider"), Kind: r.GetString("kind"),
 			SKU: r.GetString("sku"), Quantity: r.GetInt("quantity"), Status: r.GetString("status"),
-			StartsAt: storedCreatedAt(r), EndsAt: r.GetDateTime("ends_at").Time()})
+			StartsAt: storedCreatedAt(r), EndsAt: r.GetDateTime("ends_at").Time(),
+			RenewsAt: r.GetDateTime("renews_at").Time()})
 		ids = append(ids, r.GetString("external_id"))
 	}
 	// a Lemon Squeezy subscription moved to Stripe stops counting when its Stripe subscription starts
@@ -181,7 +183,7 @@ func loadAllBillingItems(app core.App, userID string) ([]billingItem, error) {
 		sku := r.GetString("sku")
 		out = append(out, billingItem{Provider: provider, Kind: kind, SKU: sku,
 			Quantity: r.GetInt("quantity") * skuInstances(app, sku), Status: status, StartsAt: r.GetDateTime("created").Time(),
-			EndsAt: r.GetDateTime("ends_at").Time()})
+			EndsAt: r.GetDateTime("ends_at").Time(), RenewsAt: r.GetDateTime("renews_at").Time()})
 	}
 	return out, nil
 }

@@ -120,6 +120,32 @@ describe('chain', () => {
     expect(loyaltyBonus([a], NOW).renewals).toBe(1)
   })
 
+  it('counts a renewal when it is paid, however far the billing day drifted', () => {
+    // started Mar 3 14:58, PayPal bills on the 2nd at 10:00: the Dec 2 payment is the 9th renewal
+    const a = { ...monthly(`a`, `2026-03-03T14:58:32Z`), renews_at: `2027-01-02T10:00:00Z` }
+    expect(loyaltyBonus([a], new Date(`2026-12-02T10:19:04Z`)).renewals).toBe(9)
+    // the Jan 2 payment is the 10th and earns the 4th instance that day, not a month later
+    const paid = { ...a, renews_at: `2027-02-02T10:00:00Z` }
+    expect(loyaltyBonus([paid], new Date(`2027-01-02T10:19:00Z`))).toMatchObject({ renewals: 10, bonus: 4 })
+    // started on the 3rd, billed on the 24th: the Nov 24 payment pays for the month that ends Dec 3
+    const b = { ...monthly(`b`, `2025-09-03T16:11:51Z`), renews_at: `2026-12-24T10:00:00Z` }
+    expect(loyaltyBonus([b], new Date(`2026-11-24T11:00:56Z`)).renewals).toBe(15)
+  })
+
+  it('no payment, no new month: the anniversary alone does not count', () => {
+    // started Nov 21 2025, next payment Dec 21 2026: on Dec 20 it is still the 12th renewal (bonus 4)
+    const a = { ...monthly(`a`, `2025-11-21T05:08:25Z`), renews_at: `2026-12-21T05:08:24Z` }
+    expect(loyaltyBonus([a], new Date(`2026-12-20T23:00:00Z`))).toMatchObject({ renewals: 12, bonus: 4 })
+    // paid Dec 21: renews Jan 21, the 13th renewal, bonus 5
+    const paid = { ...a, renews_at: `2027-01-21T05:08:24Z` }
+    expect(loyaltyBonus([paid], new Date(`2026-12-21T05:09:00Z`))).toMatchObject({ renewals: 13, bonus: 5 })
+  })
+
+  it('a cancelled subscription counts up to its last paid period', () => {
+    const a = monthly(`a`, `2025-12-20T20:46:12Z`, `cancelled`, `2026-12-20T20:46:10Z`)
+    expect(loyaltyBonus([a], new Date(`2026-12-20T08:00:00Z`))).toMatchObject({ renewals: 11, bonus: 4 })
+  })
+
   it('skips items without a start date', () => {
     const a = { ...monthly(`a`, ``), starts_at: undefined }
     expect(loyaltyBonus([a], NOW).bonus).toBe(0)
