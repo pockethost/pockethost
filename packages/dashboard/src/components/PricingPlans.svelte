@@ -55,7 +55,7 @@
     buttonText="Buy lifetime"
     price="$149.99"
     priceDetail="once, per instance"
-    priceNote={`$${Math.round(LIFETIME_PRICE / 11)} per instance with 10 bonus instances`}
+    priceNote={`$${(LIFETIME_PRICE / 11 / 36).toFixed(2)}/mo per instance over 3 years with 10 bonus instances`}
     title="Lifetime"
     cta="Everything in Monthly, paid once."
     features={['10 loyalty bonus instances right away', '25 GB storage', 'No renewals or recurring fees']}
