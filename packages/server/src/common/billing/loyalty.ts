@@ -12,10 +12,10 @@ import type { ProductSku } from './types'
  *   counting from the chain's first start. Gap days don't count. A longer gap starts a new chain from 0. Overlapping
  *   subscriptions (a second instance) cover the same time, so they never earn faster.
  * - Paid renewals on the chain: 1 bonus at the 1st renewal, +1 every 3 (renewals 1, 4, 7, 10, 13), cap 5. A renewal
- *   counts when it is paid: the months from the chain start to the start of the latest paid period (the active
- *   monthly subscription's next renewal minus a month), to the nearest month, since the billing day can drift from
- *   the day the chain started (PayPal bills at 10:00 UTC on the anchor day; the anchor moves). Events other than a
- *   payment don't move the paid period, so they never raise the bonus (Ben, 2026-12-20).
+ *   counts when it is paid: the months from the chain start to the start of the latest paid period (the active monthly
+ *   subscription's next renewal minus a month), to the nearest month, since the billing day can drift from the day the
+ *   chain started (PayPal bills at 10:00 UTC on the anchor day; the anchor moves). Events other than a payment don't
+ *   move the paid period, so they never raise the bonus (Ben, 2026-12-20).
  * - Accounts with more paid instances than the bonus cap (`LOYALTY_MAX_BONUS`) get no loyalty bonus: Founder, Flounder
  *   and other legacy plans with 250+ instances, whatever else they buy (Ben, 2026-11-15).
  *
