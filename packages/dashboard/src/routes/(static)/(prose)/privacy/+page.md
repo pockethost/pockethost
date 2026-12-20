@@ -2,7 +2,7 @@
 
 # Privacy Policy
 
-**Last Updated: December 12, 2026**
+**Last Updated: December 20, 2026**
 
 At PocketHost, we are committed to protecting your privacy and ensuring the security of your data. This Privacy Policy outlines how we collect, use, and safeguard your information when you use our services.
 
@@ -76,9 +76,7 @@ On PocketHost's newer servers, each instance runs in a sandbox that separates it
 
 - **Point-in-Time History**: On PocketHost's newer servers, each instance has 72 hours of point-in-time history. It is kept on the same server as the instance.
 
-- **Server Snapshots**: In the San Francisco region, DigitalOcean takes a daily snapshot of the server's volume. Other regions have no PocketHost copy off the server.
-
-- **Cold Storage**: In the San Francisco region, older PocketBase backup files move to cold storage with **IDrive e2** in Oregon, USA, and are kept for 180 days (see section 5.2 of our [Terms of Service](/terms)).
+- **Other Copies**: PocketHost may keep backup, snapshot or archived copies of an instance with one of its [sub-processors](/sub-processors), in the same country as the instance's region. They are deleted when no longer needed; backup retention is in section 5.2 of our [Terms of Service](/terms).
 
 - **Control Server**: Our control server is backed up nightly to IDrive e2 in Oregon, USA.
 

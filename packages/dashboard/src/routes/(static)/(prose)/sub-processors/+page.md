@@ -2,7 +2,7 @@
 
 # Sub-processors
 
-**Last updated: December 12, 2026**
+**Last updated: December 20, 2026**
 
 PocketHost uses the companies below to run your instances. They may process data stored in your instances on our
 behalf. Each one is bound by written data protection terms, and PocketHost stays responsible for them under our
@@ -13,15 +13,16 @@ behalf. Each one is bound by written data protection terms, and PocketHost stays
 | The Constant Company, LLC (Vultr) | Servers for every region except San Francisco, and our control server | The region you choose, any region a request passes through on the way to your instance, and the United States for our control server |
 | DigitalOcean, LLC | Servers and volume snapshots for the San Francisco region | United States |
 | Cloudflare, Inc. | DNS, TLS, network protection and routing of requests to your app | Global network |
-| IDrive Inc. (IDrive e2) | Storage for older backups, backups of our control server, and file storage we set up for some instances | United States |
+| IDrive Inc. (IDrive e2) | Storage for backups and archived copies | United States |
 | Google LLC (Google Workspace) | Support email | United States and Google's other data centre locations |
 | Anthropic, PBC | AI assistance with support and operations | United States |
 
 ## Where your data lives
 
-Your instance's database, uploaded files and backups are stored in the region where your instance runs. These are
-kept in the United States wherever your instance runs: your account and instance settings (including environment
-variables) on our control server and in its backups, and older backups in cold storage.
+Your instance's data stays in the region where you put it. PocketHost may keep backup or archived copies of it with
+one of the companies above, in the same country as that region. Your account and instance settings, including
+environment variables, are kept on our control server in the United States. Requests to your app pass through
+Cloudflare's network, and may pass through another PocketHost region, on the way to it.
 
 ## Payments
 

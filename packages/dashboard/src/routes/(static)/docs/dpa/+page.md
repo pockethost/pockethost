@@ -22,11 +22,8 @@ When the DPA changes, the Data Processing page asks you to accept the new versio
 
 ## Where your data is stored
 
-Your instance's database, uploaded files and backups are stored in the region where your instance runs. To keep that data in the EU, your instance needs to run in an EU region. [Contact support](/support) to ask about moving it.
+Your instance's data stays in the region where you put it. Backup or archived copies stay in the same country. To keep your data in the EU, run your instance in an EU region.
 
-These are kept in the United States wherever your instance runs:
-
-- Your account and instance settings, including environment variables ([Secrets](/docs/secrets)).
-- Older backups moved to cold storage.
+Your account and instance settings, including environment variables ([Secrets](/docs/secrets)), are kept on our control server in the United States wherever your instance runs.
 
 The [sub-processors](/sub-processors) page lists every company that may handle your instance data and where.
