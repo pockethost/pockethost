@@ -147,21 +147,23 @@ export const startMoveBilling = async (item: string) => {
   window.location.href = url
 }
 
-/** Whether the signed-in account can take the Hacker thank-you offer (the mothership's GET /api/billing/hacker-offer). */
-export type HackerOffer = { eligible: boolean; endsAt: string; reason?: string }
+/**
+ * Whether the signed-in account can buy Lifetime Lite (the mothership's GET /api/billing/lifetime-lite), and why:
+ * `hacker` (the free Hacker plan retires February 6, 2027) or `comeback` (paid before).
+ */
+export type LifetimeLite = { eligible: boolean; audience?: 'hacker' | 'comeback'; endsAt: string; reason?: string }
 
 /**
- * The Hacker thank-you offer: PocketHost retires the free Hacker plan on February 6, 2027, and until the end of
- * February 6, 2027 an account still on it can buy one lifetime instance for $99 (6 instances with the loyalty bonus).
- * The mothership decides who qualifies; the dashboard only asks.
+ * Lifetime Lite: one lifetime instance for $99 (6 instances with the loyalty bonus), not on the pricing page, until the
+ * end of February 6, 2027. The mothership decides who qualifies; the dashboard only asks.
  */
-export const hackerOffer = async (): Promise<HackerOffer> =>
-  client().client.send<HackerOffer>(`/api/billing/hacker-offer`, { method: 'GET' })
+export const lifetimeLite = async (): Promise<LifetimeLite> =>
+  client().client.send<LifetimeLite>(`/api/billing/lifetime-lite`, { method: 'GET' })
 
-/** Start the offer's Stripe checkout. The mothership adds the discount and refuses an account that doesn't qualify. */
-export const startHackerOffer = async () => {
+/** Start the Lifetime Lite Stripe checkout. The mothership refuses an account that doesn't qualify. */
+export const startLifetimeLite = async () => {
   const origin = window.location.origin
-  const { url } = await post<{ url: string }>(`/api/billing/hacker-offer`, {
+  const { url } = await post<{ url: string }>(`/api/billing/lifetime-lite`, {
     successUrl: `${origin}${AFTER_CHECKOUT_PATH}`,
     cancelUrl: `${origin}/dashboard`,
   })

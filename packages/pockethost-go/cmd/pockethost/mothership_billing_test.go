@@ -117,7 +117,8 @@ func billingApp(t *testing.T) (core.App, *core.Record) {
 	v1.Fields.Add(&core.NumberField{Name: "quantity"}, &core.DateField{Name: "ends_at"}, &core.JSONField{Name: "data"},
 		&core.AutodateField{Name: "created", OnCreate: true})
 	skus := core.NewBaseCollection("_billing_skus")
-	skus.Fields.Add(&core.TextField{Name: "key"}, &core.TextField{Name: "name"}, &core.JSONField{Name: "grants"})
+	skus.Fields.Add(&core.TextField{Name: "key"}, &core.TextField{Name: "name"}, &core.JSONField{Name: "grants"},
+		&core.BoolField{Name: "active"})
 	for _, c := range []*core.Collection{users, old, v1, skus} {
 		if err := app.Save(c); err != nil {
 			t.Fatal(err)

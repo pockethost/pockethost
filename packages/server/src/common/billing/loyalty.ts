@@ -5,8 +5,8 @@ import type { ProductSku } from './types'
  * Loyalty bonus instances (pocketbrain plans/loyalty-bonus-instances-plan.md, decided with Ben 2026-11-11, chain rule
  * 2026-11-14).
  *
- * - Up front while the purchase is active (`LOYALTY_UPFRONT_BONUS`): lifetime (`hosting.slot.lifetime`) 10, annual 5
- *   (Ben, 2026-12-20: lifetime is 11 instances).
+ * - Up front while the purchase is active (`LOYALTY_UPFRONT_BONUS`): lifetime (`hosting.slot.lifetime`) 10, Lifetime Lite
+ *   (`hosting.slot.lifetime.lite`) and annual 5 (Ben, 2026-12-20: the full lifetime is 11 instances, Lite 6).
  * - Monthly: counted on the account's **chain**, its paid subscriptions laid end to end. A subscription that starts
  *   before the previous one ends (or within `LOYALTY_COMEBACK_DAYS` of it) continues the chain, so the bonus keeps
  *   counting from the chain's first start. Gap days don't count. A longer gap starts a new chain from 0. Overlapping
@@ -30,6 +30,7 @@ export const LOYALTY_COMEBACK_DAYS = 30
  */
 export const LOYALTY_UPFRONT_BONUS: Partial<Record<ProductSku, number>> = {
   'hosting.slot.lifetime': 10,
+  'hosting.slot.lifetime.lite': 5,
   'hosting.slot.recurring.year': 5,
 }
 
@@ -204,13 +205,14 @@ export const loyaltyRenewalEmail = (r: LoyaltyResult): LoyaltyEmail | null => {
 }
 
 /**
- * The email on a new purchase: annual and lifetime get their up-front bonus once, here. A monthly subscription that
- * starts a new chain gets the welcome with the date its first bonus lands; one that joins an existing chain (a second
- * instance, or an account already on annual) gets nothing.
+ * The email on a new purchase: annual and lifetime (Lite too) get their up-front bonus once, here. A monthly
+ * subscription that starts a new chain gets the welcome with the date its first bonus lands; one that joins an existing
+ * chain (a second instance, or an account already on annual) gets nothing.
  */
 export const loyaltyPurchaseEmail = (r: LoyaltyResult, sku: ProductSku, ref: string): LoyaltyEmail | null => {
   if (r.basis === 'excluded') return null
-  if (sku === 'hosting.slot.lifetime') return { template: LOYALTY_TEMPLATES.welcomeLifetime, ref, vars: emailVars(r) }
+  if (sku === 'hosting.slot.lifetime' || sku === 'hosting.slot.lifetime.lite')
+    return { template: LOYALTY_TEMPLATES.welcomeLifetime, ref, vars: emailVars(r) }
   if (sku === 'hosting.slot.recurring.year')
     return { template: LOYALTY_TEMPLATES.welcomeAnnual, ref, vars: emailVars(r) }
   if (!LOYALTY_MONTHLY_SKUS.includes(sku) || r.basis === 'upfront' || r.renewals > 0 || !r.chainStart) return null

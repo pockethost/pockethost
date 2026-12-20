@@ -9,6 +9,7 @@ export type ProductSku =
   | 'hosting.slot.recurring.year'
   | 'hosting.slot.lifetime.legacy_flounder'
   | 'hosting.slot.lifetime'
+  | 'hosting.slot.lifetime.lite'
   | 'hosting.legacy.unlimited.month'
   | 'hosting.legacy.unlimited.year'
   | 'hosting.legacy.founder.year'

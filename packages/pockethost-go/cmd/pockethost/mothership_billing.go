@@ -27,6 +27,7 @@ var billingSKUs = map[string]billingSKU{
 	"hosting.slot.recurring.year":           {"premium", "year", true},
 	"hosting.slot.lifetime.legacy_flounder": {"flounder", "life", true},
 	"hosting.slot.lifetime":                 {"flounder", "life", true},
+	"hosting.slot.lifetime.lite":            {"premium", "life", true}, // $99 offer; per-instance storage
 	"hosting.legacy.unlimited.month":        {"premium", "month", true},
 	"hosting.legacy.unlimited.year":         {"premium", "year", true},
 	"hosting.legacy.founder.year":           {"founder", "year", true},
@@ -47,6 +48,7 @@ var billingSKUPriority = []string{
 	"hosting.legacy.founder.year",
 	"hosting.legacy.flounder.year",
 	"hosting.slot.lifetime",
+	"hosting.slot.lifetime.lite",
 	"hosting.slot.lifetime.legacy_flounder",
 	"hosting.legacy.founder",
 	"hosting.legacy.legacy",

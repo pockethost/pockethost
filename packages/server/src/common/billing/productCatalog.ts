@@ -58,6 +58,15 @@ export const PRODUCT_CATALOG: Record<ProductSku, EntitlementTemplate> = {
     statusWhenActive: 'active',
     cancelable: false,
   },
+  // Lifetime Lite: $99, sold only through the dashboard offer until the end of Feb 6, 2027 (Pacific). Premium, not
+  // Flounder, so storage is per paid instance (10 GB) where the full lifetime gets the flat 25 GB.
+  'hosting.slot.lifetime.lite': {
+    legacySubscription: SubscriptionType.Premium,
+    interval: SubscriptionInterval.Life,
+    quantityFromCheckout: true,
+    statusWhenActive: 'active',
+    cancelable: false,
+  },
   // Retired "unlimited"-era LS products (2023 Pro/Founder/Flounder plans and the 2026 Paywall Pro "idkfa"). They
   // grant 250 slots, which is what the old handlers set (or what holders were migrated to). Still billed by LS; not
   // sold anymore, and not cancelable from the dashboard (LS customer portal only).

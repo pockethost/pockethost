@@ -23,11 +23,12 @@ const (
 	loyaltyRefTimeLayout = "2006-01-02T15:04:05.000Z" // JS toISOString, so refs match the JS ones
 )
 
-// Lifetime and annual get their bonus up front while active (lifetime 10, annual 5; Ben, 2026-12-20); monthly plans
-// earn it on the chain, capped at loyaltyMaxBonus.
+// Lifetime and annual get their bonus up front while active (the full lifetime 10, Lifetime Lite and annual 5; Ben,
+// 2026-12-20); monthly plans earn it on the chain, capped at loyaltyMaxBonus.
 var (
-	loyaltyUpfrontBonus = map[string]int{"hosting.slot.lifetime": 10, "hosting.slot.recurring.year": 5}
-	loyaltyMonthlySKUs  = map[string]bool{"hosting.slot.recurring.month": true,
+	loyaltyUpfrontBonus = map[string]int{"hosting.slot.lifetime": 10, "hosting.slot.lifetime.lite": 5,
+		"hosting.slot.recurring.year": 5}
+	loyaltyMonthlySKUs = map[string]bool{"hosting.slot.recurring.month": true,
 		"hosting.slot.recurring.month.legacy": true}
 )
 
@@ -190,7 +191,7 @@ func loyaltyPurchaseEmail(r loyaltyResult, sku, ref string) *loyaltyEmail {
 	switch {
 	case r.Basis == "excluded":
 		return nil
-	case sku == "hosting.slot.lifetime":
+	case sku == "hosting.slot.lifetime" || sku == "hosting.slot.lifetime.lite":
 		return &loyaltyEmail{loyaltyTplWelcomeLifetime, ref, loyaltyEmailVars(r)}
 	case sku == "hosting.slot.recurring.year":
 		return &loyaltyEmail{loyaltyTplWelcomeAnnual, ref, loyaltyEmailVars(r)}
