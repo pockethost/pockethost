@@ -174,7 +174,7 @@ func mothership(args []string) {
 			registerPublicRoutes(e)     // /stats.json, /api/unsubscribe, /api/user/trusted-ips
 			registerMailRoutes(e)       // POST /api/mail
 			registerSignupRoutes(e)     // GET/POST /api/signup
-			registerDownloadRoutes(e)   // signed backup links under /_ph/
+			registerDownloadRoutes(e)   // signed archive and backup links under /_ph/
 			registerCloudflareRoutes(e) // custom hostname register, sweep, daily sweep cron
 			registerInstanceRoutes(e)   // the dashboard's instance create, update, duplicate, delete
 			guardInstanceValues(e)      // tokens limited to some instances see only those in the records API

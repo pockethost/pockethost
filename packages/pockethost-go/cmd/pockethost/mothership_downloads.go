@@ -18,9 +18,20 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
-// registerDownloadRoutes is the signed download link sfo-2's `edge archive backups` job puts in cold-storage stubs:
-// GET /_ph/backup/{id}/{zip} (a cold-stored backup). A valid link redirects to a one-hour signed URL on object storage, so the file never streams through PocketHost.
+// registerDownloadRoutes is the signed download links sfo-2's `edge archive` commands print or put in cold-storage
+// stubs: GET /_ph/archive/{id} (an instance archived by hand) and GET /_ph/backup/{id}/{zip} (a cold-stored backup). A valid
+// link redirects to a one-hour signed URL on object storage, so the file never streams through PocketHost.
 func registerDownloadRoutes(e *core.ServeEvent) {
+	e.Router.GET("/_ph/archive/{id}", func(re *core.RequestEvent) error {
+		id := re.Request.PathValue("id")
+		q := re.Request.URL.Query()
+		if status, reason := verifyArchiveLink(id, q.Get("exp"), q.Get("sig"), downloadLinkSecret(), time.Now()); status != 0 {
+			re.App.Logger().Info("downloads: rejected archive link", "instance", id, "reason", reason)
+			return downloadFailure(re, status)
+		}
+		bucket, prefix := parseRemote(envOr("PH_ARCHIVE_REMOTE", "sfo-2-data:sfo-2-data/archive"))
+		return redirectToObject(re, id, bucket, joinPrefix(prefix, id+".tar.zst"))
+	})
 	e.Router.GET("/_ph/backup/{id}/{zip}", func(re *core.RequestEvent) error {
 		id, zip := re.Request.PathValue("id"), re.Request.PathValue("zip")
 		q := re.Request.URL.Query()
@@ -52,8 +63,8 @@ func joinPrefix(prefix, key string) string {
 var downloadMessages = map[int]string{
 	400: "This download link is malformed.",
 	403: "This download link is not valid.",
-	404: "This backup is no longer available.",
-	410: "This download link has expired, and the backup has been deleted.",
+	404: "This archive is no longer available.",
+	410: "This download link has expired, and the archive has been deleted.",
 	500: "Something went wrong preparing your download. Please try again or contact support.",
 }
 
@@ -67,7 +78,17 @@ var (
 	downloadExpRe        = regexp.MustCompile(`^\d+$`)
 )
 
-// verifyBackupLink returns 0 for a good link, or the HTTP status and why not.
+// verifyArchiveLink returns 0 for a good link, or the HTTP status and why not.
+func verifyArchiveLink(id, exp, sig, secret string, now time.Time) (int, string) {
+	if secret == "" {
+		return 403, "link signing is not configured"
+	}
+	if !downloadInstanceIDRe.MatchString(id) {
+		return 400, "bad instance id"
+	}
+	return checkDownloadLink("archive:"+id, exp, sig, secret, now)
+}
+
 func verifyBackupLink(id, zip, exp, sig, secret string, now time.Time) (int, string) {
 	if secret == "" {
 		return 403, "link signing is not configured"
@@ -102,7 +123,7 @@ func signDownloadLink(payload, exp, secret string) string {
 	return base64.RawURLEncoding.EncodeToString(m.Sum(nil))
 }
 
-// parseRemote turns an rclone-style `remote:bucket/prefix` (as in PH_BACKUP_ICEBOX_REMOTE) into a bucket and key prefix.
+// parseRemote turns an rclone-style `remote:bucket/prefix` (as in PH_ARCHIVE_REMOTE) into a bucket and key prefix.
 func parseRemote(remote string) (bucket, prefix string) {
 	if i := strings.Index(remote, ":"); i >= 0 {
 		remote = remote[i+1:]
