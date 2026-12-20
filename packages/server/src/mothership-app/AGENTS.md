@@ -4,6 +4,13 @@ The mothership's PocketBase JS app. Source: `src/lib/handlers/` and `src/hooks/`
 `pb_hooks/mothership.js` (plus `mothership.pb.js`); `packages/pockethost-go/mothershipapp/app/` embeds a copy in the Go
 binary. The hooks run in PocketBase's Goja JSVM, not Node; tsdown targets Node for bundling only.
 
+## New behavior goes in Go
+
+New mothership behavior goes in Go (`packages/pockethost-go`, `cmd/pockethost/mothership_*.go`), not in new JS hooks
+(`routerAdd`, `onRecord*`, `cronAdd`): the mothership runs one JS VM, so JS hooks queue behind each other. Changing an
+existing JS hook means porting it to Go and deleting the JS one in the same change. Exception: the billing hooks
+(`src/lib/handlers/lemon/`) stay JS until the Lemon Squeezy code is removed.
+
 ## Imports
 
 | OK | Not OK |

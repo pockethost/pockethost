@@ -68,7 +68,7 @@ PocketBase does not mandate a folder name. Common layouts:
 pb_hooks/admin_plugins.pb.js
 pb_admin_ext/{pluginName}/main.js
 
-# B — under pb_hooks (works with phio/FTP)
+# B — under pb_hooks
 pb_hooks/extensions.pb.js
 pb_hooks/_ext/{pluginName}/main.js
 ```
@@ -80,12 +80,12 @@ Pick one layout per app and reference it consistently in `$os.dirFS(...)`.
 - Hook registration code can live in `mothership-app/src/lib/handlers/…/hooks.ts` (bundled by tsdown into `pb_hooks/mothership.pb.js`).
 - **Static extension assets are not bundled by tsdown.** Ship `pb_admin_ext/` as real files beside `pb_hooks/` in the mothership app directory on the host.
 - Use `$os.dirFS(\`${__hooks}/../pb_admin_ext/…\`)` so paths resolve whether hooks run from `pb_hooks/mothership.pb.js` or the bundle.
-- Stop mothership before swapping hook bundles (PocketBase hot-reloads hook files on disk; see the `pocketbase-jsvm` skill).
+- The production mothership embeds `pb_hooks/` and `pb_admin_ext/` in the Go binary (`pnpm sync:mothership-embed`); a deploy swaps the binary.
 
 ## Customer instances (PocketHost)
 
-- Deploy via phio/FTP: upload `pb_hooks/*.pb.js` + `pb_admin_ext/**` together.
-- Instance container restart reloads hooks from a consistent tree.
+- Deploy with `pockethost deploy`: `pb_hooks/*.pb.js` and `pb_admin_ext/**` go up together.
+- The instance restarts when `pb_hooks` change, so hooks reload from a consistent tree.
 - Instance must run PocketBase **≥0.37**.
 
 ## Debugging

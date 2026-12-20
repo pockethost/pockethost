@@ -1,18 +1,18 @@
 # PocketHost
 
-PocketHost is a multi-tenant PocketBase hosting platform. This monorepo holds the platform code, the customer CLI and
-the website. Instructions here are for coding agents and contributors; read them before changing code.
+PocketHost is a multi-tenant PocketBase hosting platform. This monorepo holds the platform code and the website.
+Instructions here are for coding agents and contributors; read them before changing code.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `packages/pockethost-go` | The `pockethost` Go binary, built on [PocketOne](https://github.com/pockethost/pocketone) plugins. Roles: `pockethost edge serve --config pocketone.yaml` (edges) and `pockethost mothership` (control plane). See its README. |
-| `packages/server` | The legacy Node stack (mothership, edge daemon, firewall, instance lifecycle). Still runs one edge; edge-facing changes here must also land in `packages/pockethost-go`. |
+| `packages/pockethost-go` | The `pockethost` Go binary, built on [PocketOne](https://github.com/pocketonehq/pocketone) and its extensions. It is a full PocketOne binary (`serve`, `link`, `dev`, `deploy`, `logs`, ...) and the customer CLI, plus operator commands: `pockethost edge serve --config pocketone.yaml` (every edge; Pocker runs instances in-process, docker runs one container per instance) and `pockethost mothership` (control plane). See its README. |
+| `packages/server` | The legacy Node stack. No edge runs it. A few of its commands still run as pm2 jobs (`ecosystem.config.cjs`: the SFTP server, over-limit, backup archiving, orphan purge and others), and its mothership app is the source of the mothership's JS hooks. |
 | `packages/server/src/mothership-app` | The mothership's PocketBase app: TS handlers bundled by tsdown into `pb_hooks/`, plus migrations. Runs in PocketBase's Goja JSVM, not Node. |
 | `packages/dashboard` | SvelteKit site: marketing, docs (`src/routes/(static)/docs/`), blog, customer dashboard. |
-| `packages/cli` | The customer CLI, published to npm as `pockethost` (formerly `phio`). |
-| `packages/pockethost-instance` | Docker image for per-instance containers on the Node edge. |
+| `packages/cli` | The retired npm `pockethost` package (formerly `phio`): every command prints how to install the Go `pockethost` binary and exits. |
+| `packages/pockethost-instance` | Docker image the legacy Node edge used for per-instance containers. The Go docker runtime uses its own base image (`docker.image` in `pocketone.yaml`). |
 
 Stack: TypeScript (ESM), pnpm workspaces, Commander, PocketBase JS SDK; Go 1.27 for `packages/pockethost-go`.
 
@@ -35,6 +35,7 @@ Stack: TypeScript (ESM), pnpm workspaces, Commander, PocketBase JS SDK; Go 1.27 
 - Some dashboard tests need `pnpm --filter @pockethost/dashboard exec svelte-kit sync` in a fresh checkout.
 - If a change alters anything a customer sees or does (dashboard, CLI, instance behavior, limits, billing, policy),
   update the end-user docs under `packages/dashboard/src/routes/(static)/docs/` in the same change.
+- Before a push, decide whether its user-facing changes need a docs update and a blog post.
 
 ## Conventions
 
@@ -42,8 +43,7 @@ Stack: TypeScript (ESM), pnpm workspaces, Commander, PocketBase JS SDK; Go 1.27 
   existing conventions (`@` imports in `packages/server`).
 - Customer-facing copy (UI strings, docs, blog): no em dashes and no semicolon-joined clauses. Audience and wording:
   "Customer docs and copy" below.
-- Keep compatibility with what the legacy Node edge sends and expects; there is no compatibility promise for older Go
-  edge configs or commands.
+- Every edge runs `pockethost edge serve`. There is no compatibility promise for older Go edge configs or commands.
 
 ## Guardrails
 
@@ -70,8 +70,9 @@ Blog posts, `/docs`, dashboard copy and marketing are for people who host Pocket
   PocketBase** is the product name.
 - The model is pay per instance: a customer can have as many instances as they pay for, all of them can run, and
   powered-off instances still count. Never write "unlimited instances" or describe a cap on powered-on instances.
-- PocketHost has no free hosting tier. Don't write "free tier", "Free plan", "Hacker tier", Pro or Agency tiers, or
-  "Pro subscribers" (say "subscribers"). Third-party free tiers are fine to mention. Prices live on `/pricing`
+- New accounts pay per instance; there is no free tier for new signups. Older accounts may still be on the legacy free
+  Hacker plan: call it "the Hacker plan". Don't write "free tier", "Free plan", Pro or Agency tiers, or "Pro
+  subscribers" (say "subscribers"). Third-party free tiers are fine to mention. Prices live on `/pricing`
   (`packages/dashboard/src/routes/(static)/pricing/`); disk storage policy on `/docs/limits`.
 
 Bad: `Self-hosters can preview with: pockethost edge purge-orphans --dry-run`
@@ -81,9 +82,16 @@ removes them. That hold is not a backup.`
 
 ## When editing billing code
 
-(`packages/server/src/common/billing/`, `packages/server/src/mothership-app/src/lib/handlers/lemon/`, dashboard
-`pricing/` and `account/`)
+(`packages/server/src/common/billing/`, `packages/server/src/mothership-app/src/lib/handlers/lemon/`,
+`packages/pockethost-go/cmd/pockethost/mothership_billing*.go`, `mothership_ls_*.go`, `mothership_hacker_ltd.go`,
+dashboard `pricing/` and `account/`)
 
+- Two payment providers: Lemon Squeezy and Stripe. Each `billing_items` row records its provider; Lemon Squeezy
+  subscriptions can move to Stripe (`account/move-billing`, `mothership_ls_move.go`), and the moved Lemon Squeezy item
+  stops counting when the Stripe subscription starts. Instance counts sum the mothership's `billing_items` and
+  PocketOne Billing's `_billing_items` (`mothership_billing.go`).
+- The Hacker LTD offer is its own SKU (`hosting.slot.lifetime.hacker`); eligibility and the offer window are in
+  `mothership_hacker_ltd.go`.
 - `SubscriptionType.Premium` / `'premium'` = an active Pay Per PocketBase subscriber (monthly or annual); the enum name is
   historical. `users.subscription === 'free'` is a legacy DB value, not a product tier.
 - `subscription_interval`: `month`, `year` or `life` (lifetime and legacy Flounder).
@@ -95,7 +103,8 @@ removes them. That hold is not a backup.`
   storage policy, and nothing meters or enforces disk storage in code.
 - Feature gates: check an active hosting entitlement, not bare `subscription !== 'free'`, unless the gate only blocks
   lapsed accounts.
-- Lemon Squeezy wiring: the `lemon-squeezy-integration` skill (`pockethost.md`).
+- Lemon Squeezy wiring: the `lemon-squeezy-integration` skill (`pockethost.md`). Stripe: the Go files above and
+  PocketOne Billing.
 
 ## When editing the customer CLI or the file access it depends on
 
@@ -103,17 +112,17 @@ removes them. That hold is not a backup.`
 `packages/server/src/services/InstanceFileAccess/**`, `packages/server/src/cli/commands/SftpCommand/**`,
 `packages/server/src/cli/commands/EdgeCommand/FtpCommand/**`)
 
-- `packages/cli` is the customer CLI, npm `pockethost` (3.0 and up; formerly `phio`). It deploys over SFTP (port 2222,
-  Ed25519 deploy key) with the vendored Kirkland sync engine (`packages/cli/vendor/ftp-deploy/`) against `InstanceVfs`.
-  Treat it as the compatibility contract for customer deploy tooling.
-- Before landing changes to file access, VFS guards, SFTP key auth or instance paths, read the `pockethost-cli` skill
-  and confirm `pockethost deploy` and `dev` still work, especially instance-root writes such as
-  `.ftp-deploy-sync-state.json`. Legacy FTPS (`edge ftp`) changes don't affect the CLI unless it re-enables FTPS.
-- The CLI bundles with esbuild to `dist/cli.js` (plain Node >=20, no tsx at runtime). The hosting stack
-  (`@pockethost/server`) needs Node 24.
-- User-facing CLI changes (commands, flags, behavior) ship in the same change with docs in both
-  `packages/cli/README.md` and `packages/dashboard/src/routes/(static)/docs/cli/+page.md`, kept aligned (same command
-  names, flags, defaults). Skip for internal-only work. A blog post doesn't replace either.
+- The customer CLI is the Go `pockethost` binary (`packages/pockethost-go`). `deploy`, `dev`, `clone` and `pull` use
+  PocketOne's deploy API (`deploy/v1`) on the edge, not SFTP; see the pockethost-go README's Deploy API section.
+- `packages/cli` is the retired npm `pockethost` package (retired 2026-11-21): every command prints how to move to the
+  Go binary and exits with an error. Keep its README and that message accurate; it gets no new features.
+- SFTP (`sftp serve`, `InstanceFileAccess`, port 2222, Ed25519 deploy keys) is served by the Node stack as a pm2 job
+  and retires Feb 6, 2027. Changes there affect customers who still use SFTP clients. Legacy FTPS (`edge ftp`) is
+  separate.
+- The hosting stack (`@pockethost/server`) needs Node 24.
+- User-facing CLI changes (commands, flags, behavior) ship in the same change with docs in
+  `packages/dashboard/src/routes/(static)/docs/cli/+page.md` (same command names, flags, defaults). Skip for
+  internal-only work. A blog post doesn't replace it.
 
 ## Scoped instructions and skills
 

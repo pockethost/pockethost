@@ -57,7 +57,7 @@ Two migration systems:
 | Type | Location | Language | Use for |
 |------|----------|----------|---------|
 | Go migrations | `pb_migrations/` | Go (compiled into binary) | Core schema shipped with PocketBase |
-| JS migrations | `pb_migrations/*.js` | JSVM (sync) | User/instance schema changes via FTP |
+| JS migrations | `pb_migrations/*.js` | JSVM (sync) | User/instance schema changes, deployed with `pockethost deploy` |
 
 JS migrations run in the JSVM — see **pocketbase-jsvm** for constraints.
 
@@ -100,7 +100,7 @@ Do **not** instantiate the JS SDK inside hooks to call the same server — use `
 
 ## PocketHost context
 
-This monorepo is the PocketHost platform. For hosting-specific details (FTP dirs, instance URLs, limits), see [pockethost-hosting.md](pockethost-hosting.md).
+This monorepo is the PocketHost platform. For hosting-specific details (instance folders, CLI, instance URLs, runtimes), see [pockethost-hosting.md](pockethost-hosting.md).
 
 ## Official reference links
 

@@ -73,8 +73,8 @@ PocketBase **watches hook JS on disk** (`pb_hooks/*.pb.js` and files loaded via 
 Operational implications:
 
 - Do not `git checkout`, rsync, or deploy while PocketBase is running if the operation swaps hook files incrementally. A mid-checkout tree can be picked up and loaded as a torn mix of old and new code.
-- **Mothership:** stop before branch switches or bulk hook deploys (e.g. `v39.sh --forward` keeps mothership stopped until checkout finishes, then `pm2 reload`).
-- **Customer instances on PocketHost:** FTP/phio deploy restarts the instance container so hooks reload from a consistent tree — different mechanism, same “don’t run torn hooks” goal.
+- **Mothership:** a Go binary under systemd with its hooks embedded (`packages/pockethost-go/mothershipapp/app/`). It is deployed by building the binary and swapping it, so there is no hook tree on disk to tear.
+- **Customer instances on PocketHost:** `pockethost deploy` uploads the files and commits them in one step; the edge restarts the instance when its `pb_hooks` change, so hooks load from a consistent tree.
 
 ## Hook categories
 
@@ -229,7 +229,7 @@ const log = mkLog('main')
 
 ## PocketHost specifics
 
-- User hooks: upload to `pb_hooks/` via FTP; changes restart the instance.
+- User hooks: deploy `pb_hooks/` with `pockethost deploy`; changes restart the instance.
 - Instance templates: `packages/server/src/instance-app/`, one set for every version. Files detect the API at runtime (`typeof onBootstrap`, migration arg type). See `pb_hooks/_ph_lib.js` `adminSync` for a side-by-side API diff.
 - Mothership hooks (≥ v0.23 / v0.39): `packages/server/src/mothership-app/pb_hooks/` — port guide in [v023-upgrade.md](v023-upgrade.md). **Source** is `src/lib/handlers/`; see [`packages/server/src/mothership-app/AGENTS.md`](../../../packages/server/src/mothership-app/AGENTS.md)
 - Typings: `instance-app/types/types.d.ts` (legacy instances); `mothership-app/src/types/types.d.ts` (control plane)

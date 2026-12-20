@@ -142,11 +142,9 @@ Extensions run with **full superuser privileges** in the browser and serve from 
 
 ## PocketHost
 
-Mothership (0.39) and customer instances (≥0.37) differ in deploy path. See [pockethost.md](pockethost.md).
+The mothership and customer instances (≥0.37) differ in deploy path. See [pockethost.md](pockethost.md).
 
 Typical mothership use case: **Live operator dashboard** (`pb_admin_ext/live/`) — platform SSE topics, edge collection subscribe, Leaflet heatmaps. See [realtime-and-sse.md](realtime-and-sse.md) and [shablon-reactivity-and-dom.md](shablon-reactivity-and-dom.md).
-
-Other use cases (backlog): operator stats pages replacing legacy SQL views — view collections + admin plugin charts/tables.
 
 ## Reference files
 
@@ -157,7 +155,7 @@ Other use cases (backlog): operator stats pages replacing legacy SQL views — v
 | [shablon-reactivity-and-dom.md](shablon-reactivity-and-dom.md) | Reactive stores, ticks, CSP, imperative DOM / Leaflet |
 | [realtime-and-sse.md](realtime-and-sse.md) | Collection subscribe, custom SSE topics, server broadcast |
 | [examples.md](examples.md) | Copy-paste patterns |
-| [pockethost.md](pockethost.md) | Mothership tsdown, phio/FTP deploy, dev workflow |
+| [pockethost.md](pockethost.md) | Mothership tsdown and embed, `pockethost deploy`, dev workflow |
 
 ## Official links
 

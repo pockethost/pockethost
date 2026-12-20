@@ -2,9 +2,11 @@
 
 PocketHost provisions and runs PocketBase instances at `*.pockethost.io`.
 
-## Instance layout (via SFTP)
+## Instance files
 
-Connect via SFTP at `ftp.pockethost.io:2222` with your PocketHost email and an Ed25519 SSH key registered under **Account → Keys**. Each instance folder at `/` is named by **subdomain**. Inside:
+Use the `pockethost` CLI (`link`, `deploy`, `dev`, `clone`, `pull`, `logs`) to work with an instance's files. It talks
+to the edge's deploy API. SFTP at `ftp.pockethost.io:2222` still works for older setups and retires Feb 6, 2027.
+An instance folder holds:
 
 | Directory | Purpose |
 |-----------|---------|
@@ -31,17 +33,21 @@ Use the instance subdomain URL, not localhost, for production apps.
 
 | Path | Role |
 |------|------|
-| `packages/server/` | Platform CLI, instance orchestration, mothership |
-| `packages/server/src/mothership-app/` | Mothership PocketBase (accounts, instances) |
-| `packages/server/src/instance-app/` | Template files baked into user instances |
+| `packages/pockethost-go/` | The `pockethost` Go binary: customer CLI, edges (instance orchestration) and the mothership |
+| `packages/server/` | Legacy Node stack: a few pm2 jobs (SFTP server and maintenance commands) |
+| `packages/server/src/mothership-app/` | Mothership JS hooks and migrations (TS source, bundled and embedded in the Go binary) |
+| `packages/server/src/instance-app/` | Platform hooks mounted into docker-runtime instances (Go embeds a copy in `packages/pockethost-go/edge/instanceapp/`) |
 | `packages/dashboard/` | PocketHost web dashboard (SvelteKit) |
 
-Mothership hooks live in `packages/server/src/mothership-app/pb_hooks/`.
-Instance template hooks live in `packages/server/src/instance-app/pb_hooks/`.
+Mothership hook source lives in `packages/server/src/mothership-app/src/`; `pb_hooks/` there is generated.
 
-## Pocker sandbox
+## Runtimes and sandbox
 
-PocketHost runs instances in a custom container (Pocker). Some JSVM APIs are restricted for security — notably `$os` functions that expose OS-level access. Prefer `$app`, `$http`, and record APIs.
+Edges run instances with one of two runtimes. Pocker runs every instance in-process in the `pockethost` binary, each
+confined by PocketOne's `ext/sandbox`: file access stays in the instance folder, `$os.cmd`, `$os.exec`, `$os.exit`
+and `$filesystem.local` fail, `$os.args` is empty, and `$os.getenv` sees only the instance's own secrets. Every JS
+call has a time limit. The docker runtime runs each instance in its own container on the PocketBase release its
+`version` picks. Prefer `$app`, `$http` and record APIs over `$os`.
 
 ## Docs in this repo
 

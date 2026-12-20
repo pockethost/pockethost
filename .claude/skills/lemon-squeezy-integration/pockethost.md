@@ -28,7 +28,7 @@ POST /api/ls
 POST /api/ls/checkout
 ```
 
-Body: `{ "pvId": "1192400-1864333" }` (see `common/lemonSqueezy.ts`). Returns `{ "url": "..." }` from Lemon Squeezy API.
+Body: `{ "pvId": "<product_id>-<variant_id>" }` (IDs in `common/lemonSqueezy.ts`). Returns `{ "url": "..." }` from Lemon Squeezy API.
 
 ## Cancel endpoint (auth required)
 
@@ -123,13 +123,8 @@ Shared constants: `packages/server/src/common/lemonSqueezy.ts`
 
 Handler key format: `{product_id}-{variant_id}`
 
-| pv_id | Plan | SKU | `subscription` | `subscription_interval` | `subscription_quantity` |
-|-------|------|-----|----------------|-------------------------|-------------------------|
-| `1192400-1864333` | Pay Per PocketBase monthly ($9.99) | `hosting.slot.recurring.month` | `premium` | `month` | from `quantity` |
-| `1192404-1864339` | Pay Per PocketBase annual ($59.99) | `hosting.slot.recurring.year` | `premium` | `year` | from `quantity` |
-| `1192406-1864341` | Pay Per PocketBase lifetime ($149.99) | `hosting.slot.lifetime` | `flounder` | `life` | from `quantity` |
-| `424532-651625` | Legacy monthly ($5) — webhook only | `hosting.slot.recurring.month.legacy` | `premium` | `month` | from `quantity` |
-| `424532-651627` | Legacy Flounder ($359) — webhook only | `hosting.slot.lifetime.legacy_flounder` | `flounder` | `life` | 250 (fixed) |
+Each Lemon Squeezy product and variant maps to a SKU (`hosting.slot.*`, `hosting.legacy.*`) and the `users` fields it
+sets. The IDs and that mapping live in code; read them there rather than copying them into docs.
 
 Mappings live in `common/billing/providerMappings.ts`. Resolved via `entitlementFromPvId()` inside `billingItemFromLsSubscription()` / `billingItemFromLsOrder()`. Unknown `pv_id` on a webhook returns 500 (`LS_ERR` audit).
 
