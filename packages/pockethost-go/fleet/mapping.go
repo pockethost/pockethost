@@ -31,7 +31,9 @@ type instanceRec struct {
 	DuplicateOf     string `json:"duplicateOf"`
 	DuplicateStatus string `json:"duplicateStatus"`
 	DuplicateToken  string `json:"duplicateToken"`
-	Updated         string `json:"updated"`
+	// DuplicateCheck is "requested" while the owner waits for the copy to be checked again (pocketone check).
+	DuplicateCheck string `json:"duplicateCheck"`
+	Updated        string `json:"updated"`
 
 	// What the instance gets from its owner, resolved by the mothership (cmd/pockethost/mothership_owners.go).
 	Blocked    *pocker.Blocked    `json:"blocked"`     // the owner's account blocks it (suspended, no paid instances, not verified)
@@ -66,7 +68,14 @@ const (
 	// mothership about before it hands the files over
 	PrivateDuplicateFrom  = "duplicate_from"
 	PrivateDuplicateToken = "duplicate_token"
+	// the original's PocketBase version, which gates the move checks ("" when the original is gone)
+	PrivateDuplicateSourceVersion = "duplicate_source_version"
+	// "requested" on a finished copy whose owner asked for the move checks to run again
+	PrivateDuplicateCheck = "duplicate_check"
 )
+
+// DuplicateCheckRequested is instances.duplicateCheck while a check is wanted.
+const DuplicateCheckRequested = "requested"
 
 // Duplicate statuses (instances.duplicateStatus).
 const (

@@ -82,6 +82,7 @@ func TestStanding(t *testing.T) {
 		"duplicateOf": "away11111111111", "duplicateStatus": fleet.DuplicateCopying})
 	m.Save(t, "instances", "done11111111111", map[string]any{"subdomain": "done", "power": true, "edge": sgp.Id,
 		"duplicateOf": "orig11111111111", "duplicateStatus": fleet.DuplicateReady})
+	m.Save(t, "instances", "orig11111111111", map[string]any{"version": "0.22.10"})
 	r := &fleet.Resolver{App: m.App, Cfg: cfg}
 	st, err := r.Standing(context.Background(), "sgp-1")
 	if err != nil {
@@ -97,6 +98,9 @@ func TestStanding(t *testing.T) {
 	if c := got["copy11111111111"]; c.Private[fleet.PrivateDuplicateOf] != "orig11111111111" || c.Private[fleet.PrivateDuplicateProblem] != "" || c.Blocked == nil {
 		t.Errorf("copy: %+v", c)
 	}
+	if c := got["copy11111111111"]; c.Private[fleet.PrivateDuplicateSourceVersion] != "0.22.10" || c.Private[fleet.PrivateDuplicateCheck] != "" {
+		t.Errorf("copy carries the original's version for the checks: %+v", c.Private)
+	}
 	if _, isCopy := got["orig11111111111"].Private[fleet.PrivateDuplicateOf]; isCopy {
 		t.Error("the original is no copy")
 	}
@@ -105,6 +109,22 @@ func TestStanding(t *testing.T) {
 	}
 	if st, _ := r.Standing(context.Background(), "ams-1"); len(st.Instances) != 0 {
 		t.Errorf("ams-1 has no copies: %+v", st.Instances)
+	}
+
+	// the owner asks for a finished copy to be checked again: it rejoins the set, unblocked, without its original
+	m.Save(t, "instances", "copy11111111111", map[string]any{"duplicateStatus": fleet.DuplicateReady})
+	m.Save(t, "instances", "copy22222222222", map[string]any{"duplicateStatus": fleet.DuplicateFailed})
+	m.Save(t, "instances", "done11111111111", map[string]any{"duplicateCheck": fleet.DuplicateCheckRequested})
+	st, err = r.Standing(context.Background(), "sgp-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(st.Instances) != 1 || st.Instances[0].ID != "done11111111111" {
+		t.Fatalf("want only the copy to check: %+v", st.Instances)
+	}
+	if c := st.Instances[0]; c.Private[fleet.PrivateDuplicateCheck] != fleet.DuplicateCheckRequested ||
+		c.Private[fleet.PrivateDuplicateSourceVersion] != "0.22.10" || c.Blocked != nil {
+		t.Errorf("copy to check: %+v %+v", c.Private, c.Blocked)
 	}
 }
 

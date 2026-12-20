@@ -2,6 +2,7 @@ package edge
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/pockethost/pockethost/packages/pockethost-go/fleet"
@@ -14,12 +15,19 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"pocketone.dev/ext/check"
 )
 
 // Duplicate: the mothership makes a new instance with duplicateOf = the source's id and duplicateStatus = "copying".
 // On the source's edge, that edge copies the source's folder into the new instance's folder (both held stopped
 // meanwhile); in another region, the copy's edge pulls the folder from the source's edge (duplicate_remote.go). Then it
 // reports "ready" or "failed". Until then the copy is blocked (see mapInstance), so it never starts on an empty folder.
+//
+// Before it reports "ready", it runs the move checks (pocketone check, ext/check) on the copy's folder and database,
+// still held stopped, and sends the findings with the report (instances.duplicateFindings). The owner sees them in the
+// move wizard; after fixing the copy they ask for a check again (duplicateCheck requested), which this job runs the
+// same way on the finished copy.
 
 const (
 	duplicateReady  = fleet.DuplicateReady
@@ -61,7 +69,12 @@ func (d *Duplicator) Run(ctx context.Context) {
 
 // pendingCopy is a copy to make: from a local original (source), or, when from is set, from an original on the edge
 // `from`, pulled with token.
-type pendingCopy struct{ id, source, problem, from, token string }
+// sourceVersion is the original's PocketBase version, which gates the checks; checkOnly is a finished copy whose
+// owner asked for the checks to run again.
+type pendingCopy struct {
+	id, source, problem, from, token, sourceVersion string
+	checkOnly                                       bool
+}
 
 // pending lists this edge's instances still waiting for their copy, oldest first: the copies in the standing set the
 // mothership sends (local originals come with them, so the runtime has both).
@@ -73,10 +86,13 @@ func (d *Duplicator) pending() []pendingCopy {
 		if !isCopy {
 			continue // an original
 		}
-		copying[inst.ID] = true
-		if !d.finished[inst.ID] {
-			out = append(out, pendingCopy{id: inst.ID, source: src, problem: inst.Private[fleet.PrivateDuplicateProblem],
-				from: inst.Private[fleet.PrivateDuplicateFrom], token: inst.Private[fleet.PrivateDuplicateToken]})
+		p := pendingCopy{id: inst.ID, source: src, problem: inst.Private[fleet.PrivateDuplicateProblem],
+			from: inst.Private[fleet.PrivateDuplicateFrom], token: inst.Private[fleet.PrivateDuplicateToken],
+			sourceVersion: inst.Private[fleet.PrivateDuplicateSourceVersion],
+			checkOnly:     inst.Private[fleet.PrivateDuplicateCheck] == fleet.DuplicateCheckRequested}
+		copying[p.key()] = true
+		if !d.finished[p.key()] {
+			out = append(out, p)
 		}
 	}
 	for id := range d.finished {
@@ -98,8 +114,12 @@ func (d *Duplicator) Sweep(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		if p.checkOnly {
+			d.recheck(ctx, m, p)
+			continue
+		}
 		if why := p.problem; why != "" {
-			d.finish(ctx, p.id, duplicateFailed, why)
+			d.finish(ctx, p, duplicateFailed, why, nil)
 			continue
 		}
 		if _, ok := m.InstanceDir(p.id); !ok {
@@ -111,43 +131,134 @@ func (d *Duplicator) Sweep(ctx context.Context) {
 		}
 		start := time.Now()
 		var copied int64
+		var findings json.RawMessage
 		err := m.WithInstanceStopped(ctx, p.id, func(dst string) error {
+			var err error
 			if remote {
-				n, err := d.pull(ctx, p, dst)
-				copied = n
-				return err
+				copied, err = d.pull(ctx, p, dst)
+			} else {
+				err = m.WithInstanceStopped(ctx, p.source, func(src string) error {
+					n, err := copyInstanceDir(src, dst)
+					copied = n
+					return err
+				})
 			}
-			return m.WithInstanceStopped(ctx, p.source, func(src string) error {
-				n, err := copyInstanceDir(src, dst)
-				copied = n
-				return err
-			})
+			if err == nil {
+				findings = d.runChecks(ctx, p, dst)
+			}
+			return err
 		})
 		if err != nil && strings.Contains(err.Error(), "already being updated") {
 			continue // a deploy or vacuum has one of them: next sweep
 		}
 		if err != nil {
 			d.s.log.Error("pockethost: duplicate failed", "instance", p.id, "source", p.source, "error", err)
-			d.finish(ctx, p.id, duplicateFailed, err.Error())
+			d.finish(ctx, p, duplicateFailed, err.Error(), nil)
 			continue
 		}
 		d.s.log.Info("pockethost: duplicated", "instance", p.id, "source", p.source, "from", p.from, "bytes", copied, "ms", time.Since(start).Milliseconds())
-		d.finish(ctx, p.id, duplicateReady, "")
+		d.finish(ctx, p, duplicateReady, "", findings)
 	}
+}
+
+// key names a pending job in finished: a copy, or a check of a finished copy (asked for after the copy's report).
+func (p pendingCopy) key() string {
+	if p.checkOnly {
+		return p.id + ":check"
+	}
+	return p.id
+}
+
+// checkBudget bounds one run of the move checks; a check that runs out reports an error, never fails the copy.
+const checkBudget = 60 * time.Second
+
+// maxFindings and maxFindingsBytes cap what's stored on the copy; the rest are counted per check id in `more`.
+const (
+	maxFindings      = 100
+	maxFindingsBytes = 64 << 10
+)
+
+// runChecks runs the move checks on dir (the copy's folder, held stopped) and returns the report as stored in
+// instances.duplicateFindings. A check that fails or times out is reported in the report's `error`.
+func (d *Duplicator) runChecks(ctx context.Context, p pendingCopy, dir string) json.RawMessage {
+	ctx, cancel := context.WithTimeout(ctx, checkBudget)
+	defer cancel()
+	opts := check.Options{From: p.sourceVersion, DB: true, Checker: "pockethost"}
+	r, err := check.Run(ctx, dir, opts)
+	if err != nil && ctx.Err() == nil {
+		// the database couldn't be read: keep the code findings and say the database wasn't checked
+		opts.DB = false
+		if r2, err2 := check.Run(ctx, dir, opts); err2 == nil {
+			r2.Error = "The database wasn't checked: " + err.Error()
+			r, err = r2, nil
+		}
+	}
+	if err != nil {
+		r = check.Report{Checker: "pockethost", From: p.sourceVersion, At: time.Now().UTC(), Error: err.Error(),
+			Findings: []check.Finding{}}
+	}
+	return encodeFindings(r)
+}
+
+// encodeFindings caps r to maxFindings and maxFindingsBytes and encodes it.
+func encodeFindings(r check.Report) json.RawMessage {
+	if r.Findings == nil {
+		r.Findings = []check.Finding{}
+	}
+	for n := maxFindings; ; n /= 2 {
+		r.Cap(n)
+		b, err := json.Marshal(r)
+		if err != nil {
+			return nil
+		}
+		if len(b) <= maxFindingsBytes || n == 0 {
+			return b
+		}
+	}
+}
+
+// recheck runs the move checks again on a finished copy whose owner asked for it: held stopped (a running copy stops
+// for a moment and starts on its next request), then reports the findings and clears the request.
+func (d *Duplicator) recheck(ctx context.Context, m Instances, p pendingCopy) {
+	if _, ok := m.InstanceDir(p.id); !ok {
+		return // the runtime doesn't have it yet: next sweep
+	}
+	var findings json.RawMessage
+	err := m.WithInstanceStopped(ctx, p.id, func(dir string) error {
+		findings = d.runChecks(ctx, p, dir)
+		return nil
+	})
+	if err != nil && strings.Contains(err.Error(), "already being updated") {
+		return // a deploy or vacuum has it: next sweep
+	}
+	if err != nil {
+		findings = encodeFindings(check.Report{Checker: "pockethost", From: p.sourceVersion, At: time.Now().UTC(),
+			Error: err.Error()})
+	}
+	body := map[string]any{"duplicateFindings": findings, "duplicateCheck": ""}
+	if err := d.s.c.do(ctx, http.MethodPatch, "/api/collections/instances/records/"+p.id, body, nil); err != nil {
+		d.s.log.Error("pockethost: duplicate check report failed", "instance", p.id, "error", err)
+		return
+	}
+	d.s.log.Info("pockethost: duplicate checked again", "instance", p.id)
+	d.finished[p.key()] = true
 }
 
 // finish reports a copy's outcome to the mothership. A failed report is retried on the next sweep (copying again is
 // safe: the folder is replaced as a whole).
-func (d *Duplicator) finish(ctx context.Context, id, status, msg string) {
+func (d *Duplicator) finish(ctx context.Context, p pendingCopy, status, msg string, findings json.RawMessage) {
 	if len(msg) > 500 {
 		msg = msg[:500]
 	}
-	body := map[string]string{"duplicateStatus": status, "duplicateError": msg}
-	if err := d.s.c.do(ctx, http.MethodPatch, "/api/collections/instances/records/"+id, body, nil); err != nil {
-		d.s.log.Error("pockethost: duplicate report failed", "instance", id, "status", status, "error", err)
+	body := map[string]any{"duplicateStatus": status, "duplicateError": msg}
+	if findings != nil {
+		body["duplicateFindings"] = findings
+	}
+	if err := d.s.c.do(ctx, http.MethodPatch, "/api/collections/instances/records/"+p.id, body, nil); err != nil {
+		d.s.log.Error("pockethost: duplicate report failed", "instance", p.id, "status", status, "error", err)
 		return
 	}
-	d.finished[id] = true
+	d.finished[p.key()] = true
 }
 
 // copyInstanceDir replaces dst with a copy of src: it copies into a sibling folder, then swaps it in, so dst is never

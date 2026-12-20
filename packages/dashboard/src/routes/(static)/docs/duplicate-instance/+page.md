@@ -12,8 +12,17 @@ The copy counts as one of your instances, like any other.
 ## Make a copy
 
 1. Open the instance, go to **Duplicate**, choose a name for the copy, and select **Duplicate Instance**. If the instance is running, the button says **Power Off and Duplicate**: Duplicate needs it off so the copy is consistent and your hooks never run in two places. It stays off until you [power it on](/docs/power) again.
-2. PocketHost copies the files. The copy can't be powered on until that's done, and its page shows when it's ready.
+2. PocketHost copies the files. The copy can't be powered on until that's done, and its page shows when it's ready. It also checks the copy for code and data that won't work on the new version (see below).
 3. Power the copy on. When it starts, PocketBase upgrades the copied data to the new version on its own. Check the copy's logs and its admin panel, and test your app against it.
+
+## Checks on the copy
+
+Before the copy is ready, PocketHost reads its files and database and looks for things that won't work on the newest PocketBase: hooks written for PocketBase 0.22, PocketPages 0.9 and older, JSON values over 1 MB, and calls that PocketHost's regions don't allow. The copy's page and the region move list each finding with the file and line, what to change, and a **How to fix this** link.
+
+- **Must change**: the copy won't start, or that part of your app fails every time, until you change it. When you move an instance into a region, the move waits at this step until nothing must change.
+- **Look at this**: it might work differently. Check it when you test the copy.
+
+To fix a finding, change your project's code, deploy it to the copy, and select **Check again**. The copy stops for a few seconds while it's checked. To see every finding on your own computer first, run `pocketone check` in your project folder ([PocketOne](https://pocketone.dev)). The checks look for known patterns only, so test the copy too.
 
 ## Instances without a region
 
@@ -54,6 +63,6 @@ A refresh that works also extends the session. A `401` means the saved token is 
 
 ## If the copy doesn't work
 
-Delete the copy, fix what failed (often a hook written for an older PocketBase), and duplicate again. You can repeat this as often as you like. The original is never changed.
+Fix what failed in the copy and select **Check again**, or delete the copy, fix your project, and duplicate again. You can repeat this as often as you like. The original is never changed.
 
 If you're stuck, ask on [Discord](https://discord.gg/nVTxCMEcGT).

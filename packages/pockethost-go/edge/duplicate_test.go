@@ -3,6 +3,7 @@ package edge
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -111,15 +112,17 @@ func (d *dirInstances) WithInstanceStopped(_ context.Context, id string, fn func
 
 func TestDuplicatorSweep(t *testing.T) {
 	var mu sync.Mutex
-	patches := map[string]map[string]string{}
+	patches := map[string]map[string]any{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/auth-with-password"):
 			_, _ = io.WriteString(w, `{"token":"t"}`)
 		case r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, "/api/collections/instances/records/"):
-			var body map[string]string
-			_ = json.NewDecoder(r.Body).Decode(&body)
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Errorf("patch body: %v", err)
+			}
 			mu.Lock()
 			patches[strings.TrimPrefix(r.URL.Path, "/api/collections/instances/records/")] = body
 			mu.Unlock()
@@ -135,7 +138,7 @@ func TestDuplicatorSweep(t *testing.T) {
 	// originals it can copy from
 	f := &fakeFleet{self: "E1", standing: []pocker.Instance{
 		{ID: "orig"},
-		{ID: "copy", Private: map[string]string{"duplicate_of": "orig"}},
+		{ID: "copy", Private: map[string]string{"duplicate_of": "orig", "duplicate_source_version": "0.22.10"}},
 		{ID: "orphan", Private: map[string]string{"duplicate_of": "gone", "duplicate_problem": "the original instance no longer exists"}},
 		{ID: "away", Private: map[string]string{"duplicate_of": "other", "duplicate_problem": "the original instance moved to another server"}},
 	}}
@@ -143,6 +146,7 @@ func TestDuplicatorSweep(t *testing.T) {
 
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "orig", "pb_data", "data.db"), "db")
+	writeFile(t, filepath.Join(root, "orig", "pb_hooks", "main.pb.js"), "onAfterBootstrap((e) => {})\n")
 	rt := &dirInstances{root: root}
 	d := s.NewDuplicator(func() Instances { return rt })
 	ctx := context.Background()
@@ -154,10 +158,17 @@ func TestDuplicatorSweep(t *testing.T) {
 	if p := patches["copy"]; p["duplicateStatus"] != duplicateReady || p["duplicateError"] != "" {
 		t.Fatalf("copy: %+v", p)
 	}
-	if p := patches["orphan"]; p["duplicateStatus"] != duplicateFailed || !strings.Contains(p["duplicateError"], "no longer exists") {
+	// the move checks ran on the copy, gated on the original's version, and came with the report
+	if ids := findingIDs(t, patches["copy"]["duplicateFindings"]); !strings.Contains(ids, "hooks-0.22-api") {
+		t.Fatalf("copy findings: %v (%+v)", ids, patches["copy"]["duplicateFindings"])
+	}
+	if _, ok := patches["orphan"]["duplicateFindings"]; ok {
+		t.Fatal("a failed copy has no findings")
+	}
+	if p := patches["orphan"]; p["duplicateStatus"] != duplicateFailed || !strings.Contains(fmt.Sprint(p["duplicateError"]), "no longer exists") {
 		t.Fatalf("orphan: %+v", p)
 	}
-	if p := patches["away"]; p["duplicateStatus"] != duplicateFailed || !strings.Contains(p["duplicateError"], "another server") {
+	if p := patches["away"]; p["duplicateStatus"] != duplicateFailed || !strings.Contains(fmt.Sprint(p["duplicateError"]), "another server") {
 		t.Fatalf("away: %+v", p)
 	}
 	if _, ok := patches["theirs"]; ok {
@@ -173,4 +184,47 @@ func TestDuplicatorSweep(t *testing.T) {
 	if _, again := patches["copy"]; again {
 		t.Fatal("copied twice")
 	}
+
+	// the owner fixed the copy and asked for a check again: the copy is held stopped, checked, and the request cleared;
+	// the original isn't touched and nothing is copied
+	writeFile(t, filepath.Join(root, "copy", "pb_hooks", "main.pb.js"), "onBootstrap((e) => { e.next() })\n")
+	f.standing = []pocker.Instance{{ID: "copy", Private: map[string]string{"duplicate_of": "orig",
+		"duplicate_source_version": "0.22.10", "duplicate_check": "requested"}}}
+	rt.stopped = nil
+	d.Sweep(ctx)
+	p := patches["copy"]
+	if p == nil || p["duplicateCheck"] != "" || p["duplicateStatus"] != nil {
+		t.Fatalf("check again: %+v", p)
+	}
+	if ids := findingIDs(t, p["duplicateFindings"]); strings.Contains(ids, "hooks-0.22-api") {
+		t.Fatalf("fixed copy still flagged: %v", ids)
+	}
+	if strings.Join(rt.stopped, ",") != "copy" {
+		t.Fatalf("only the copy held stopped: %v", rt.stopped)
+	}
+	delete(patches, "copy")
+	d.Sweep(ctx)
+	if _, again := patches["copy"]; again {
+		t.Fatal("checked twice")
+	}
+}
+
+// findingIDs is the ids of a duplicateFindings report, comma-separated.
+func findingIDs(t *testing.T, v any) string {
+	t.Helper()
+	b, _ := json.Marshal(v)
+	var r struct {
+		Error    string `json:"error"`
+		Findings []struct {
+			ID string `json:"id"`
+		} `json:"findings"`
+	}
+	if err := json.Unmarshal(b, &r); err != nil || r.Findings == nil {
+		t.Fatalf("not a report: %s", b)
+	}
+	var ids []string
+	for _, f := range r.Findings {
+		ids = append(ids, f.ID)
+	}
+	return strings.Join(ids, ",") + " error=" + r.Error
 }

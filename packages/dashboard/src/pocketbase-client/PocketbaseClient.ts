@@ -154,6 +154,13 @@ export const createPocketbaseClient = (config: PocketbaseClientConfig) => {
   const getDuplicateOptions = (id: InstanceId): Promise<{ region: string; regions: Record<string, boolean> }> =>
     client.send(`/api/instance/${encodeURIComponent(id)}/duplicate`, { method: 'GET' })
 
+  /**
+   * Asks the copy's edge to run the move checks on a copy again (POST /api/instance/{id}/duplicate/check). The copy's
+   * duplicateCheck is 'requested' until the new findings are stored.
+   */
+  const requestDuplicateCheck = (id: InstanceId): Promise<CreateInstanceResult> =>
+    client.send(`/api/instance/${encodeURIComponent(id)}/duplicate/check`, { method: 'POST' })
+
   const deleteInstance = mkRest<DeleteInstancePayload, DeleteInstanceResult>(
     RestCommands.Instance,
     RestMethods.Delete,
@@ -358,6 +365,7 @@ export const createPocketbaseClient = (config: PocketbaseClientConfig) => {
     updateInstance,
     duplicateInstance,
     getDuplicateOptions,
+    requestDuplicateCheck,
     deleteInstance,
     getTrustedIps,
     updateTrustedIps,

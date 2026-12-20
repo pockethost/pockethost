@@ -1,7 +1,9 @@
 <script lang="ts">
   import { goto } from '$app/navigation'
   import { page } from '$app/stores'
+  import DuplicateFindings from '$components/DuplicateFindings.svelte'
   import RegionSelect from '$components/RegionSelect.svelte'
+  import { findingsState, fixedInAdmin, sortedFindings } from '$lib/duplicateFindings'
   import { INSTANCE_BARE_HOST, PUBLIC_HTTP_PROTOCOL } from '$lib/appEnv'
   import { migratedTo } from '$lib/regionMove'
   import { client } from '$src/pocketbase-client'
@@ -21,10 +23,11 @@
 
   /**
    * Choose a region for an instance on sfo-2 (the Docker server), step by step: name the copy, power the original off,
-   * copy it into the region, power both on, check both answer /api/health, test the copy by hand, then migrate (the
-   * original is powered off and renamed <name>-legacy; the copy takes the original's name and custom domain) and check
-   * it answers under that name. Progress is kept in the URL, so a reload picks up where it was: copy=<copy id>,
-   * tested=1, as=<the original's name>, legacy=<its new name>, cname=<its custom domain>, live=1.
+   * copy it into the region, check what the move checks found in the copy (fixing the copy until nothing blocks), power
+   * both on, check both answer /api/health, test the copy by hand, then migrate (the original is powered off and
+   * renamed <name>-legacy; the copy takes the original's name and custom domain) and check it answers under that name.
+   * Progress is kept in the URL, so a reload picks up where it was: copy=<copy id>, checked=1, tested=1, as=<the
+   * original's name>, legacy=<its new name>, cname=<its custom domain>, live=1.
    */
 
   const { deleteInstance, duplicateInstance, getDuplicateOptions, updateInstance } = client()
@@ -90,7 +93,7 @@
   let live = param('live') === '1'
   /** The copy's name before it takes the original's. */
   let copyTempName = param('tmp')
-  /** The parts of step 7 that have run in this visit (all of them once live). */
+  /** The parts of step 8 that have run in this visit (all of them once live). */
   type Part = 'offOriginal' | 'offCopy' | 'renameOriginal' | 'renameCopy' | 'onCopy'
   let parts: Partial<Record<Part, 'running' | 'done'>> = {}
   const part = async (key: Part, f: () => Promise<unknown>) => {
@@ -105,8 +108,8 @@
     parts = { ...parts, [key]: 'done' }
   }
   /**
-   * The original's name when the copy was tested (orig=). Step 7 works from it, so renaming the original by hand while
-   * step 7 is on screen doesn't change what it says or does.
+   * The original's name when the copy was tested (orig=). Step 8 works from it, so renaming the original by hand while
+   * step 8 is on screen doesn't change what it says or does.
    */
   let origName = param('orig')
   $: if (tested && !origName && original) origName = original.subdomain
@@ -156,10 +159,24 @@
   $: copyDone = copy?.duplicateStatus === 'ready'
   $: copyFailed = copy?.duplicateStatus === 'failed'
 
-  // Step 4: power both on
+  // Step 4: the move checks the copy's edge ran (pocketone check). Done once nothing blocks and the owner pressed
+  // Continue (checked=1); a copy made before the checks shipped has no report and skips it.
+  let checked = param('checked') === '1'
+  $: checkState = findingsState(copy)
+  $: checkDone =
+    copyDone && (checkState === 'none' || (checked && checkState !== 'blocks' && checkState !== 'checking'))
+  /** The copy has to run for findings fixed in its Admin. */
+  $: adminFix = sortedFindings(copy?.duplicateFindings).some(fixedInAdmin)
+  const markChecked = async () => {
+    checked = true
+    await saveParams({ checked: '1' })
+  }
+  const powerOnCopy = () => run(() => setPower(copy!, true))
+
+  // Step 5: power both on
   $: onDone = copyDone && !!original?.power && !!copy?.power
 
-  // Step 5: both answer /api/health (keys: instance id; 'live' for the copy under its new name in step 8)
+  // Step 6: both answer /api/health (keys: instance id; 'live' for the copy under its new name in step 9)
   type Health = 'checking' | 'ok' | 'failed'
   let health: Record<string, Health> = {}
   /** Per health check: the region the edge says runs the instance (X-PocketHost-Origin-Region; '' when not sent). */
@@ -182,31 +199,33 @@
     health[copy.id] === 'ok' &&
     inRegion(copy, copy.id, $regionMap, originRegion)
 
-  // Step 8: the copy answers under the original's name
+  // Step 9: the copy answers under the original's name
   $: liveDone = health.live === 'ok' && inRegion(copy, 'live', $regionMap, originRegion)
 
-  // Steps 6 and 7 are the manual test and making the copy live. Steps 1 to 5 are read from the instances' live state only
+  // Steps 7 and 8 are the manual test and making the copy live. Steps 1 to 6 are read from the instances' live state only
   // until the copy is tested: after that (tested= or as= is set) they stay done, so powering off or renaming an
-  // instance by hand while step 7 is on screen doesn't send the customer back to an earlier step.
+  // instance by hand while step 8 is on screen doesn't send the customer back to an earlier step.
   $: step = !asName
     ? tested
-      ? 7
+      ? 8
       : !nameDone
         ? 1
         : !offDone
           ? 2
           : !copyDone
             ? 3
-            : !onDone
+            : !checkDone
               ? 4
-              : !healthDone
+              : !onDone
                 ? 5
-                : 6
+                : !healthDone
+                  ? 6
+                  : 7
     : !live
-      ? 7
+      ? 8
       : !liveDone
-        ? 8
-        : 9
+        ? 9
+        : 10
 
   let busy = false
   let error = ''
@@ -278,13 +297,13 @@
     await saveParams({ tested: '1', orig: origName })
   }
 
-  /** Step 7 runs only once the customer types the original's name. */
+  /** Step 8 runs only once the customer types the original's name. */
   let typedName = ''
 
-  /** The name the original gets in step 7, shown before it runs. */
+  /** The name the original gets in step 8, shown before it runs. */
   let legacyPreview = ''
   let previewFor = ''
-  $: if (step === 7 && !asName && origName && previewFor !== origName) {
+  $: if (step === 8 && !asName && origName && previewFor !== origName) {
     previewFor = origName
     freeSuffixedName(origName, 'legacy').then((n) => (legacyPreview = n))
   }
@@ -306,6 +325,7 @@
       }
       copyId = ''
       tested = false
+      checked = false
       origName = ''
       chosen = false
       touched = false
@@ -378,31 +398,32 @@
     health = { ...health, [key]: 'failed' }
   }
   let bothStarted = false
-  $: if (step === 5 && !bothStarted && original && copy) {
+  $: if (step === 6 && !bothStarted && original && copy) {
     bothStarted = true
     void check(original)
     void check(copy)
   }
   let liveStarted = false
-  $: if (step === 8 && !liveStarted && copy && copy.subdomain === asName) {
+  $: if (step === 9 && !liveStarted && copy && copy.subdomain === asName) {
     liveStarted = true
     void check(copy, 'live')
   }
   /** The copy answered, but not (or not provably) from its region. */
   $: wrongRegion =
     !!copy &&
-    ((step === 5 && health[copy.id] === 'ok' && !inRegion(copy, copy.id, $regionMap, originRegion)) ||
-      (step === 8 && health.live === 'ok' && !inRegion(copy, 'live', $regionMap, originRegion)))
+    ((step === 6 && health[copy.id] === 'ok' && !inRegion(copy, copy.id, $regionMap, originRegion)) ||
+      (step === 9 && health.live === 'ok' && !inRegion(copy, 'live', $regionMap, originRegion)))
   const recheck = () => {
-    if (step === 8 && copy && (health.live === 'failed' || wrongRegion)) return void check(copy, 'live')
+    if (step === 9 && copy && (health.live === 'failed' || wrongRegion)) return void check(copy, 'live')
     for (const i of [original, copy]) if (i && health[i.id] === 'failed') void check(i)
-    if (step === 5 && copy && wrongRegion) void check(copy)
+    if (step === 6 && copy && wrongRegion) void check(copy)
   }
 
   const steps = [
     'Choose a region and a name for the copy',
     'Power off the original',
     'Copy it into the new region',
+    'Check the copy',
     'Power both on',
     'Check that both are running',
     'Test the copy',
@@ -519,7 +540,16 @@
                   : ($regions ?? []).find((r) => r.id === region)?.name || region}
               </p>
             {/if}
-            {#if n === 5 && n < step}
+            {#if n === 4 && n < step && checkState !== 'none'}
+              <p class="text-sm text-white/60 mt-2 ml-9">
+                {checkState === 'clear'
+                  ? 'No known problems found.'
+                  : checkState === 'error'
+                    ? "The check didn't finish."
+                    : 'Nothing that must change. Some findings to look at when you test.'}
+              </p>
+            {/if}
+            {#if n === 6 && n < step}
               <div class="mt-2 ml-9 flex flex-col gap-1">
                 {#if copy && health[copy.id]}
                   {@render healthLine(original, original.id, `${asName || original.subdomain} (original)`)}
@@ -530,13 +560,13 @@
                 {/if}
               </div>
             {/if}
-            {#if n === 8 && n < step}
+            {#if n === 9 && n < step}
               <div class="mt-2 ml-9 flex flex-col gap-1">
                 {@render healthLine(copy, 'live', `${asName} (in its new region)`)}
                 {@render regionLine(copy, 'live')}
               </div>
             {/if}
-            {#if n === 7 && n < step}
+            {#if n === 8 && n < step}
               <p class="text-sm text-white/60 mt-2 ml-9">
                 {asName} is the copy now{movedCname ? `, with ${movedCname}` : ''}. The original is {legacyName},
                 powered off.
@@ -580,7 +610,7 @@
                   {#if original.power}
                     <p class="text-sm text-white/70">
                       {original.subdomain} has to be off while it's copied. It stops answering requests until you power it
-                      on again in step 4.
+                      on again in step 5.
                     </p>
                     <wa-button variant="brand" loading={busy} disabled={busy} onclick={powerOff}
                       >Power off {original.subdomain}</wa-button
@@ -612,16 +642,42 @@
                       leave this page and come back.
                     </p>
                   {/if}
-                {:else if n === 4}
+                {:else if n === 4 && copy}
+                  <DuplicateFindings {copy} adminUrl={instanceUrl(copy)} />
+                  {#if checkState === 'blocks'}
+                    <p class="text-sm text-white/70">
+                      Change your project's code, run <code>pocketone check</code> in its folder until nothing is left
+                      to change, deploy it to {copy.subdomain}, then press Check again. The next step can't start until
+                      nothing here says "Must change".
+                    </p>
+                    {#if adminFix}
+                      <p class="text-sm text-white/70">
+                        Fixes in the Admin need {copy.subdomain} running. Power it on, make the change, then press Check again.
+                      </p>
+                      {#if !copy.power}
+                        <wa-button variant="neutral" loading={busy} disabled={busy} onclick={powerOnCopy}
+                          >Power on {copy.subdomain}</wa-button
+                        >
+                      {/if}
+                    {/if}
+                    <p class="text-sm text-white/60">
+                      {original.subdomain} stays off meanwhile. You can power it on from
+                      <a href="/instances/{original.id}" class="text-primary hover:underline">its page</a>; the next
+                      step powers it on anyway.
+                    </p>
+                  {:else if checkState !== 'checking'}
+                    <wa-button variant="brand" onclick={markChecked}>Continue</wa-button>
+                  {/if}
+                {:else if n === 5}
                   <p class="text-sm text-white/70">
                     Turns {original.subdomain} back on (unchanged, where it was) and {copy?.subdomain} (in its new region).
                   </p>
                   <wa-button variant="brand" loading={busy} disabled={busy} onclick={powerOn}>Power both on</wa-button>
-                {:else if n === 5}
+                {:else if n === 6}
                   {@render healthLine(original, original.id, `${original.subdomain} (original)`)}
                   {@render healthLine(copy, copy?.id ?? '', `${copy?.subdomain} (copy)`)}
                   {@render regionLine(copy, copy?.id ?? '')}
-                {:else if n === 6 && copy}
+                {:else if n === 7 && copy}
                   <p class="text-sm text-white/70">
                     Test {copy.subdomain} the way you use {original.subdomain}: sign in to its Admin, check your data
                     and files, and point your app at it. {original.subdomain} keeps running, unchanged. Come back here when
@@ -635,7 +691,7 @@
                     >
                   </div>
                   <wa-button variant="brand" onclick={markTested}>I've tested it</wa-button>
-                {:else if n === 7 && copy}
+                {:else if n === 8 && copy}
                   {@const legacy = legacyName || legacyPreview || `${displayName}-legacy`}
                   {@const tmp = copyTempName || copy.subdomain}
                   {@const domain = asName ? movedCname : original.cname}
@@ -652,7 +708,7 @@
                     )}
                     {@render partLine('onCopy', `Power on ${displayName} in its new region`)}
                   </ul>
-                  <p class="text-sm text-white/60">Anything written to {displayName} since step 4 isn't in the copy.</p>
+                  <p class="text-sm text-white/60">Anything written to {displayName} since step 5 isn't in the copy.</p>
                   <div class="rounded-lg border border-red-500/50 bg-red-500/10 p-3 flex flex-col gap-3">
                     <p class="text-sm text-red-300">
                       <strong>This step can't be undone.</strong> Test the copy first.
@@ -676,17 +732,17 @@
                       onclick={makeLive}>{asName ? 'Try again' : 'Complete Migration'}</wa-button
                     >
                   </div>
-                {:else if n === 8}
+                {:else if n === 9}
                   {@render healthLine(copy, 'live', `${asName} (in its new region)`)}
                   {@render regionLine(copy, 'live')}
                 {/if}
-                {#if (n === 5 || n === 8) && wrongRegion}
+                {#if (n === 6 || n === 9) && wrongRegion}
                   <p class="text-sm text-white/70">
                     If this doesn't clear when you check again,
                     <a href="/support" class="text-primary hover:underline">contact support</a>.
                   </p>
                   <wa-button variant="neutral" onclick={recheck}>Check again</wa-button>
-                {:else if (n === 5 || n === 8) && Object.values(health).includes('failed')}
+                {:else if (n === 6 || n === 9) && Object.values(health).includes('failed')}
                   <p class="text-sm text-white/70">
                     Check its Logs tab, then try again. If it still doesn't answer,
                     <a href="/support" class="text-primary hover:underline">contact support</a>.
@@ -712,7 +768,7 @@
         {/each}
       </ol>
 
-      {#if step === 9 && copy}
+      {#if step === 10 && copy}
         <div class="mt-6 flex flex-col gap-3">
           <p class="text-sm text-white/70">
             {asName} now runs in its new region. The original is {legacyName}, powered off: delete it when you no longer

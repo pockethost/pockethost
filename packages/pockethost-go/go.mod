@@ -17,6 +17,7 @@ require (
 	pocketone.dev/ext/bulkmail v0.0.0-20261220003547-d21bbe4b8c89
 	pocketone.dev/ext/bundle v0.0.0-20261220003547-d21bbe4b8c89
 	pocketone.dev/ext/cache v0.0.0-20261220003547-d21bbe4b8c89
+	pocketone.dev/ext/check v0.0.0-20261220003547-d21bbe4b8c89
 	pocketone.dev/ext/config v0.0.0-20261220003547-d21bbe4b8c89
 	pocketone.dev/ext/contracts v0.0.0-20261220003547-d21bbe4b8c89
 	pocketone.dev/ext/deploy v0.0.0-20261220003547-d21bbe4b8c89
@@ -127,7 +128,6 @@ require (
 	pocketone.dev/ext/access v0.0.0-20261220003547-d21bbe4b8c89 // indirect
 	pocketone.dev/ext/autotls v0.0.0-20261220003547-d21bbe4b8c89 // indirect
 	pocketone.dev/ext/backups v0.0.0-20261220003547-d21bbe4b8c89 // indirect
-	pocketone.dev/ext/check v0.0.0-20261220003547-d21bbe4b8c89 // indirect
 	pocketone.dev/ext/desktop v0.0.0-20261220003547-d21bbe4b8c89 // indirect
 	pocketone.dev/ext/kv v0.0.0-20261220003547-d21bbe4b8c89 // indirect
 	pocketone.dev/ext/llm v0.0.0-20261220003547-d21bbe4b8c89 // indirect

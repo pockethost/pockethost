@@ -234,7 +234,9 @@ func edgeRef(inst instanceRec) string { return ownerEdge(inst) }
 // edge, their originals, so the edge copies the files without waiting for traffic. Each copy carries
 // Private[duplicate_of] and, when the original can't be copied here, Private[duplicate_problem]. A copy made on another
 // edge than its original's (it has a duplicateToken) carries Private[duplicate_from] and [duplicate_token] instead,
-// and its original stays off this edge's set: this edge pulls the files from that one.
+// and its original stays off this edge's set: this edge pulls the files from that one. Every copy carries
+// Private[duplicate_source_version] for the move checks. A finished copy whose owner asked to check it again
+// (duplicateCheck requested) carries Private[duplicate_check] and comes without its original.
 func (r *Resolver) Standing(_ context.Context, edgeID string) (resolvev1.Standing, error) {
 	myEdge := r.edgeRecord(edgeID)
 	refs := []string{}
@@ -251,7 +253,8 @@ func (r *Resolver) Standing(_ context.Context, edgeID string) (resolvev1.Standin
 	if len(refs) == 0 {
 		return out, nil
 	}
-	cond := dbx.HashExp{"duplicateStatus": DuplicateCopying}
+	cond := dbx.Or(dbx.HashExp{"duplicateStatus": DuplicateCopying},
+		dbx.And(dbx.HashExp{"duplicateStatus": DuplicateReady}, dbx.HashExp{"duplicateCheck": DuplicateCheckRequested}))
 	var recs []*core.Record
 	q := r.App.RecordQuery("instances").AndWhere(cond)
 	if myEdge != "" && edgeID == legacyEdgeID {
@@ -294,6 +297,16 @@ func (r *Resolver) Standing(_ context.Context, edgeID string) (resolvev1.Standin
 				src = &s
 			}
 		}
+		if src != nil {
+			extra[PrivateDuplicateSourceVersion] = src.Version
+		}
+		if cp.DuplicateStatus != DuplicateCopying { // a check requested on a finished copy: no files to copy
+			extra[PrivateDuplicateCheck] = DuplicateCheckRequested
+			if err := add(cp, extra); err != nil {
+				return out, err
+			}
+			continue
+		}
 		local := src != nil && isMine(*src, myEdge, edgeID)
 		switch {
 		case src == nil:
@@ -333,7 +346,7 @@ func (r *Resolver) Edges(context.Context) (resolvev1.EdgeList, error) {
 }
 
 // Touches implements [resolvev1.Resolver]: an instance claims its three names (before and after the write) and,
-// while it's an unfinished copy, its edge's standing set; an edge names its
+// while it's an unfinished copy or waits for a check, its edge's standing set; an edge names its
 // record when its edge_id changes.
 func (r *Resolver) Touches(_ context.Context, rec *core.Record) ([]string, error) {
 	orig := rec.Original()
@@ -348,7 +361,7 @@ func (r *Resolver) Touches(_ context.Context, rec *core.Record) ([]string, error
 			for _, h := range hosts(inst, r.Cfg.ApexDomain) {
 				out = append(out, resolvev1.Host(strings.ToLower(h)))
 			}
-			if inst.DuplicateStatus == DuplicateCopying {
+			if inst.DuplicateStatus == DuplicateCopying || inst.DuplicateCheck == DuplicateCheckRequested {
 				out = append(out, standingKey(edgeRef(inst)))
 			}
 		}

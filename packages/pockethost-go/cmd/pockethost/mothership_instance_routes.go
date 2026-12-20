@@ -17,12 +17,14 @@ import (
 // registerInstanceRoutes is the dashboard's instance endpoints, for the signed-in user who owns the instance:
 // POST /api/instance (create, placed on the least busy healthy edge in the chosen region), PUT /api/instance/{id}
 // (update; `secretsPatch` changes one secret without sending the rest), POST /api/instance/{id}/duplicate and
-// DELETE /api/instance/{id}. The instances record rules (versions, custom domains, ...) still run on every save.
+// DELETE /api/instance/{id}. POST /api/instance/{id}/duplicate/check asks the copy's edge to run the move checks on a
+// copy again (duplicate.go in edge). The instances record rules (versions, custom domains, ...) still run on every save.
 func registerInstanceRoutes(e *core.ServeEvent) {
 	e.Router.POST("/api/instance", handleInstanceCreate)
 	e.Router.PUT("/api/instance/{id}", handleInstanceUpdate)
 	e.Router.GET("/api/instance/{id}/duplicate", handleDuplicateOptions)
 	e.Router.POST("/api/instance/{id}/duplicate", handleInstanceDuplicate)
+	e.Router.POST("/api/instance/{id}/duplicate/check", handleDuplicateCheck)
 	e.Router.DELETE("/api/instance/{id}", handleInstanceDelete)
 }
 
@@ -95,26 +97,28 @@ var duplicateCopied = []string{
 // duplicateNotCopied are the other instances fields, and why a copy doesn't take them from its source. Every field of
 // the instances collection is in exactly one of the two lists (TestDuplicateCoversEveryField).
 var duplicateNotCopied = map[string]string{
-	"id":              "the copy's own",
-	"subdomain":       "the name the owner chose for the copy",
-	"status":          "the copy starts idle",
-	"power":           "the copy starts off",
-	"version":         "the copy runs the newest selectable version",
-	"edge":            "placed by duplicatePlacement",
-	"suspension":      "a suspended instance can't be duplicated",
-	"cname":           "unique: the region move moves it to the copy at the swap",
-	"cname_active":    "nothing reads it",
-	"idleTtl":         "nothing reads it (the Node edge's per-instance idle time)",
-	"duplicateOf":     "set to the source",
-	"duplicateStatus": "the copy's own copy state",
-	"duplicateError":  "the copy's own copy state",
-	"duplicateToken":  "the copy's own copy state",
-	"blocked":         "owner-derived: written in the copy's own save (mothership_owners.go)",
-	"superusers":      "owner-derived: written in the copy's own save",
-	"trusted_ips":     "owner-derived: the owner's trusted IPs, written in the copy's own save",
-	"owners":          "owner-derived: written in the copy's own save",
-	"created":         "autodate",
-	"updated":         "autodate",
+	"id":                "the copy's own",
+	"subdomain":         "the name the owner chose for the copy",
+	"status":            "the copy starts idle",
+	"power":             "the copy starts off",
+	"version":           "the copy runs the newest selectable version",
+	"edge":              "placed by duplicatePlacement",
+	"suspension":        "a suspended instance can't be duplicated",
+	"cname":             "unique: the region move moves it to the copy at the swap",
+	"cname_active":      "nothing reads it",
+	"idleTtl":           "nothing reads it (the Node edge's per-instance idle time)",
+	"duplicateOf":       "set to the source",
+	"duplicateStatus":   "the copy's own copy state",
+	"duplicateError":    "the copy's own copy state",
+	"duplicateToken":    "the copy's own copy state",
+	"duplicateFindings": "the copy's own move checks",
+	"duplicateCheck":    "the copy's own move checks",
+	"blocked":           "owner-derived: written in the copy's own save (mothership_owners.go)",
+	"superusers":        "owner-derived: written in the copy's own save",
+	"trusted_ips":       "owner-derived: the owner's trusted IPs, written in the copy's own save",
+	"owners":            "owner-derived: written in the copy's own save",
+	"created":           "autodate",
+	"updated":           "autodate",
 }
 
 // copyDuplicateFields sets the duplicateCopied fields of dst from src.
@@ -479,6 +483,44 @@ func handleInstanceDuplicate(re *core.RequestEvent) error {
 	}
 	re.App.Logger().Info("instance: duplicated", "source", src.Id, "copy", rec.Id, "subdomain", name, "version", vs[0], "region", body.Region, "edge", edge)
 	return re.JSON(http.StatusOK, map[string]any{"instance": rec})
+}
+
+// handleDuplicateCheck is POST /api/instance/{id}/duplicate/check: the owner fixed a finished copy and wants the move
+// checks run again. It marks the copy duplicateCheck requested; the copy's edge runs the checks (stopping the copy for
+// a moment) and stores the new findings.
+func handleDuplicateCheck(re *core.RequestEvent) error {
+	uid, err := instanceCaller(re, re.Request.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	rec, err := ownedInstance(re.App, uid, re.Request.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	if msg := duplicateCheckError(rec.GetString("duplicateOf"), rec.GetString("duplicateStatus"), rec.GetString("suspension")); msg != "" {
+		return apis.NewBadRequestError(msg, nil)
+	}
+	rec.Set("duplicateCheck", "requested")
+	if err := re.App.Save(rec); err != nil {
+		return err
+	}
+	re.App.Logger().Info("instance: duplicate check requested", "instance", rec.Id)
+	return re.JSON(http.StatusOK, map[string]any{"instance": rec})
+}
+
+// duplicateCheckError is why the move checks can't run again on this instance now, or "".
+func duplicateCheckError(duplicateOf, duplicateStatus, suspension string) string {
+	switch {
+	case duplicateOf == "":
+		return "Only a copy made with Duplicate can be checked."
+	case duplicateStatus == "copying":
+		return "This copy is still being made. It's checked when it's ready."
+	case duplicateStatus == "failed":
+		return "This copy failed, so there's nothing to check. Delete it and duplicate again."
+	case suspension != "":
+		return "This instance is suspended."
+	}
+	return ""
 }
 
 // handleDuplicateOptions is GET /api/instance/{id}/duplicate: the source's region (`region`) and, per other region,

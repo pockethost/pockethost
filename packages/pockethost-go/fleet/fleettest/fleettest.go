@@ -58,7 +58,7 @@ func New(t testing.TB, cfg fleet.Config, routes func(se *core.ServeEvent)) *Moth
 		&core.TextField{Name: "version"}, &core.JSONField{Name: "secrets"}, &core.JSONField{Name: "firewall"},
 		&core.JSONField{Name: "webhooks"}, &core.BoolField{Name: "autoVacuum"},
 		&core.TextField{Name: "duplicateOf"}, &core.TextField{Name: "duplicateStatus"}, &core.TextField{Name: "duplicateError"},
-		&core.TextField{Name: "duplicateToken", Hidden: true},
+		&core.TextField{Name: "duplicateToken", Hidden: true}, &core.TextField{Name: "duplicateCheck"},
 		&core.TextField{Name: "status"},
 		&core.JSONField{Name: "blocked"}, &core.JSONField{Name: "superusers"}, &core.JSONField{Name: "trusted_ips"},
 		&core.JSONField{Name: "owners"},

@@ -70,7 +70,41 @@ export type InstanceFields<TExtra = {}> = BaseFields & {
   /** '' (not a copy), 'copying' (files not copied yet), 'ready' or 'failed' (see duplicateError). */
   duplicateStatus?: '' | 'copying' | 'ready' | 'failed'
   duplicateError?: string
+  /**
+   * The move checks (pocketone check) the copy's edge ran on a copy before reporting it ready, and again on request.
+   * Missing on copies made before the checks shipped.
+   */
+  duplicateFindings?: DuplicateFindings | null
+  /** 'requested' while the owner waits for the move checks to run again on the copy. */
+  duplicateCheck?: '' | 'requested'
 } & TExtra
+
+/** One thing to change (or look at) before the copy works on the newest PocketBase (pocketone check). */
+export type DuplicateFinding = {
+  id: string
+  /** 'blocks': the copy won't start, or something fails every time; 'check': might break. */
+  severity: 'blocks' | 'check'
+  file?: string
+  line?: number
+  what: string
+  fix: string
+  /** The guide section that says how to fix it. */
+  doc: string
+  startErrors?: string[]
+}
+
+/** The report pocketone check makes (`--json`), as stored on a copy. */
+export type DuplicateFindings = {
+  checker: string
+  /** The original's PocketBase version the checks were gated on ('' unknown). */
+  from: string
+  at: string
+  /** Set when the check (or part of it) couldn't run. */
+  error?: string
+  findings: DuplicateFinding[]
+  /** Per check id, findings left out of the list. */
+  more?: Record<string, number>
+}
 
 /** Who owns an instance (the mothership's `instance_owners`; one row per owned instance). */
 export type InstanceOwnerFields = BaseFields & {

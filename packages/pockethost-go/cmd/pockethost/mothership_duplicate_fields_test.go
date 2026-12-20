@@ -10,14 +10,14 @@ import (
 )
 
 // liveInstanceFields is the mothership's instances collection as it is live (GET /api/collections/instances,
-// 2026-12-19). A migration that adds a field adds it here and to duplicateCopied or duplicateNotCopied.
+// 2026-12-19, plus duplicateFindings and duplicateCheck). A migration that adds a field adds it here and to duplicateCopied or duplicateNotCopied.
 var liveInstanceFields = map[string]string{
 	"id": "text", "subdomain": "text", "status": "text", "version": "text", "secrets": "json", "power": "bool",
 	"dev": "bool", "suspension": "text", "idleTtl": "number", "cname": "text", "cname_active": "bool",
 	"webhooks": "json", "notes": "text", "created": "autodate", "updated": "autodate", "autoVacuum": "bool",
 	"firewall": "json", "edge": "relation", "duplicateOf": "text", "duplicateStatus": "text",
 	"duplicateError": "text", "blocked": "json", "superusers": "json", "trusted_ips": "json", "owners": "json",
-	"duplicateToken": "text",
+	"duplicateToken": "text", "duplicateFindings": "json", "duplicateCheck": "text",
 }
 
 func TestDuplicateCoversEveryField(t *testing.T) {
@@ -101,6 +101,24 @@ func TestDuplicateCopiesFields(t *testing.T) {
 			}
 		} else if got != zero {
 			t.Errorf("%s: copy has %s, want it unset (%s)", name, got, duplicateNotCopied[name])
+		}
+	}
+}
+
+// Check again runs only on a finished copy.
+func TestDuplicateCheckError(t *testing.T) {
+	for _, c := range []struct {
+		of, status, suspension string
+		ok                     bool
+	}{
+		{"", "", "", false},
+		{"src", "copying", "", false},
+		{"src", "failed", "", false},
+		{"src", "ready", "suspended", false},
+		{"src", "ready", "", true},
+	} {
+		if got := duplicateCheckError(c.of, c.status, c.suspension); (got == "") != c.ok {
+			t.Errorf("%+v: %q", c, got)
 		}
 	}
 }

@@ -2,6 +2,8 @@
   import InstanceVersion from '$components/InstanceVersion.svelte'
   import { page } from '$app/stores'
   import AlertBar from '$components/AlertBar.svelte'
+  import DuplicateFindings from '$components/DuplicateFindings.svelte'
+  import { findingsState } from '$lib/duplicateFindings'
   import InstanceDevModeBadge from '$components/InstanceDevModeBadge.svelte'
   import InstanceRegionBadge from '$components/InstanceRegionBadge.svelte'
   import InstanceDiskBadge from '$components/InstanceDiskBadge.svelte'
@@ -64,6 +66,10 @@
   $: isFullyOff = $instance ? isInstanceFullyOff($instance) : false
   $: copyStatus = $instance?.duplicateStatus || ''
   $: isUnfinishedCopy = copyStatus === 'copying' || copyStatus === 'failed'
+  // A finished copy shows what the move checks found, until nothing is left to change or look at.
+  $: checkState = copyStatus === 'ready' ? findingsState($instance) : 'none'
+  $: showFindings =
+    checkState === 'blocks' || checkState === 'check' || checkState === 'error' || checkState === 'checking'
 
   const { updateInstance } = client()
 
@@ -191,6 +197,16 @@
           <AlertBar message="This instance is turned off and will not respond to requests." type="warning" />
         {/if}
       </div>
+    {/if}
+
+    {#if showFindings && $instance}
+      <section class="mb-6 max-w-3xl rounded-xl border border-white/10 bg-black/20 p-4 flex flex-col gap-2">
+        <h2 class="font-semibold">Move checks</h2>
+        <p class="text-sm text-white/60">
+          What PocketHost found when it copied this instance onto the newest PocketBase. Fix the copy, then check again.
+        </p>
+        <DuplicateFindings copy={$instance} adminUrl={INSTANCE_URL($instance).replace(/\/$/, '')} />
+      </section>
     {/if}
 
     <div class:max-w-3xl={!sectionActive('logs')}>
