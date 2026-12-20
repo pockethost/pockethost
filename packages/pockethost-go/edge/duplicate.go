@@ -39,8 +39,13 @@ type Duplicator struct {
 	s       *Source
 	manager func() Instances
 	every   time.Duration
-	// finished holds the copies this edge has reported, until the mirror shows the new status (no second copy).
-	finished map[string]bool
+	// finished holds the copies and checks this edge has reported (with when), until the mirror shows the new status
+	// (no second copy).
+	finished map[string]time.Time
+	// recheckAfter is how long a reported check may stay requested in the standing set before the edge asks the
+	// mothership whether the owner asked again (see stillRequested).
+	recheckAfter time.Duration
+	now          func() time.Time
 	// for copies whose original is on another edge
 	client    *http.Client
 	freeFn    func(dir string) (int64, bool)
@@ -49,7 +54,8 @@ type Duplicator struct {
 
 // NewDuplicator creates the duplicate job; manager returns the running Instances (nil until started).
 func (s *Source) NewDuplicator(manager func() Instances) *Duplicator {
-	return &Duplicator{s: s, manager: manager, every: 5 * time.Second, finished: map[string]bool{},
+	return &Duplicator{s: s, manager: manager, every: 5 * time.Second, finished: map[string]time.Time{},
+		recheckAfter: 30 * time.Second, now: time.Now,
 		client: remoteClient(), freeFn: freeDisk, exportURL: s.exportURL}
 }
 
@@ -78,7 +84,13 @@ type pendingCopy struct {
 
 // pending lists this edge's instances still waiting for their copy, oldest first: the copies in the standing set the
 // mothership sends (local originals come with them, so the runtime has both).
-func (d *Duplicator) pending() []pendingCopy {
+//
+// A reported check is skipped while the standing set still asks for it (the mirror lags the report by a moment). The
+// edge forgets the report when the copy leaves the set, but the owner can ask again before the edge sees it leave
+// (the set the edge holds then never changes, or changes only for something else, like a power-off). So once a
+// reported check has stayed requested for recheckAfter, the edge reads the copy's duplicateCheck from the mothership
+// and runs the check again if it's still requested.
+func (d *Duplicator) pending(ctx context.Context) []pendingCopy {
 	var out []pendingCopy
 	copying := map[string]bool{}
 	for _, inst := range d.s.standing() {
@@ -91,7 +103,16 @@ func (d *Duplicator) pending() []pendingCopy {
 			sourceVersion: inst.Private[fleet.PrivateDuplicateSourceVersion],
 			checkOnly:     inst.Private[fleet.PrivateDuplicateCheck] == fleet.DuplicateCheckRequested}
 		copying[p.key()] = true
-		if !d.finished[p.key()] {
+		at, done := d.finished[p.key()]
+		if done && p.checkOnly && d.now().Sub(at) >= d.recheckAfter {
+			if d.stillRequested(ctx, p.id) {
+				delete(d.finished, p.key())
+				done = false
+			} else {
+				d.finished[p.key()] = d.now() // the mirror is behind: ask again later
+			}
+		}
+		if !done {
 			out = append(out, p)
 		}
 	}
@@ -110,7 +131,7 @@ func (d *Duplicator) Sweep(ctx context.Context) {
 	if m == nil {
 		return
 	}
-	for _, p := range d.pending() {
+	for _, p := range d.pending(ctx) {
 		if ctx.Err() != nil {
 			return
 		}
@@ -241,7 +262,26 @@ func (d *Duplicator) recheck(ctx context.Context, m Instances, p pendingCopy) {
 		return
 	}
 	d.s.log.Info("pockethost: duplicate checked again", "instance", p.id)
-	d.finished[p.key()] = true
+	d.finished[p.key()] = d.now()
+}
+
+// stillRequested reports whether the mothership's record of the copy still asks for a check (false when it can't be
+// read: the next try is recheckAfter later).
+func (d *Duplicator) stillRequested(ctx context.Context, id string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	var rec struct {
+		DuplicateCheck string `json:"duplicateCheck"`
+	}
+	if err := d.s.c.do(ctx, http.MethodGet, "/api/collections/instances/records/"+id+"?fields=duplicateCheck", nil, &rec); err != nil {
+		d.s.log.Warn("pockethost: duplicate check status unreadable", "instance", id, "error", err)
+		return false
+	}
+	if rec.DuplicateCheck == fleet.DuplicateCheckRequested {
+		d.s.log.Info("pockethost: duplicate check asked again", "instance", id)
+		return true
+	}
+	return false
 }
 
 // finish reports a copy's outcome to the mothership. A failed report is retried on the next sweep (copying again is
@@ -258,7 +298,7 @@ func (d *Duplicator) finish(ctx context.Context, p pendingCopy, status, msg stri
 		d.s.log.Error("pockethost: duplicate report failed", "instance", p.id, "status", status, "error", err)
 		return
 	}
-	d.finished[p.key()] = true
+	d.finished[p.key()] = d.now()
 }
 
 // copyInstanceDir replaces dst with a copy of src: it copies into a sibling folder, then swaps it in, so dst is never

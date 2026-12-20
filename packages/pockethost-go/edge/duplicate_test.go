@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 func writeFile(t *testing.T, p, body string) {
@@ -227,4 +228,90 @@ func findingIDs(t *testing.T, v any) string {
 		ids = append(ids, f.ID)
 	}
 	return strings.Join(ids, ",") + " error=" + r.Error
+}
+
+// TestDuplicatorRecheckAskedAgain: the owner asks for a check again before this edge sees the copy leave its standing
+// set (so the set it holds never drops the copy; here the copy is also powered off meanwhile). Once the reported check
+// has stayed requested for recheckAfter, the edge reads the copy's record and checks it again; while the record says
+// the request was cleared (the mirror is behind), it waits.
+func TestDuplicatorRecheckAskedAgain(t *testing.T) {
+	var mu sync.Mutex
+	patches, gets := 0, 0
+	recordCheck := ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		mu.Lock()
+		defer mu.Unlock()
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/auth-with-password"):
+			_, _ = io.WriteString(w, `{"token":"t"}`)
+		case r.Method == http.MethodPatch && r.URL.Path == "/api/collections/instances/records/copy":
+			patches++
+			recordCheck = ""
+			_, _ = io.WriteString(w, `{}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/api/collections/instances/records/copy":
+			gets++
+			_ = json.NewEncoder(w).Encode(map[string]string{"duplicateCheck": recordCheck})
+		default:
+			t.Errorf("unexpected %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	checkReq := map[string]string{"duplicate_of": "orig", "duplicate_source_version": "0.22.10", "duplicate_check": "requested", "power": "true"}
+	f := &fakeFleet{self: "E1", standing: []pocker.Instance{{ID: "copy", Private: checkReq}}}
+	s := fakeSource(Config{MothershipURL: srv.URL, AdminUser: "a@b.c", AdminPassword: "x", EdgeID: "e1"}, f)
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "copy", "pb_hooks", "main.pb.js"), "onBootstrap((e) => { e.next() })\n")
+	rt := &dirInstances{root: root}
+	d := s.NewDuplicator(func() Instances { return rt })
+	now := time.Date(2026, 12, 20, 5, 8, 19, 0, time.UTC)
+	d.now = func() time.Time { return now }
+	ctx := context.Background()
+	counts := func() (int, int) { mu.Lock(); defer mu.Unlock(); return patches, gets }
+
+	recordCheck = "requested"
+	d.Sweep(ctx)
+	if p, g := counts(); p != 1 || g != 0 {
+		t.Fatalf("first check: patches=%d gets=%d", p, g)
+	}
+
+	// the owner asks again before the edge sees the copy leave the set, then powers it off: the set changes, the copy
+	// never leaves it
+	mu.Lock()
+	recordCheck = "requested"
+	mu.Unlock()
+	off := map[string]string{}
+	for k, v := range checkReq {
+		off[k] = v
+	}
+	off["power"] = "false"
+	f.standing = []pocker.Instance{{ID: "copy", Private: off,
+		Blocked: &pocker.Blocked{Status: http.StatusServiceUnavailable, Message: "powered off"}}}
+	now = now.Add(5 * time.Second)
+	d.Sweep(ctx)
+	if p, g := counts(); p != 1 || g != 0 {
+		t.Fatalf("within recheckAfter nothing runs: patches=%d gets=%d", p, g)
+	}
+	now = now.Add(d.recheckAfter)
+	d.Sweep(ctx)
+	if p, g := counts(); p != 2 || g != 1 {
+		t.Fatalf("asked again: the powered-off copy is checked again: patches=%d gets=%d", p, g)
+	}
+	if strings.Join(rt.stopped, ",") != "copy,copy" {
+		t.Fatalf("checked with the copy held stopped, never started: %v", rt.stopped)
+	}
+
+	// the mirror is behind: the record says the request was cleared, so the edge waits and asks again later
+	now = now.Add(d.recheckAfter)
+	d.Sweep(ctx)
+	if p, g := counts(); p != 2 || g != 2 {
+		t.Fatalf("cleared on the mothership: no second run: patches=%d gets=%d", p, g)
+	}
+	now = now.Add(time.Second)
+	d.Sweep(ctx)
+	if p, g := counts(); p != 2 || g != 2 {
+		t.Fatalf("asks at most once per recheckAfter: patches=%d gets=%d", p, g)
+	}
 }
