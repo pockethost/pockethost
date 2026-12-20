@@ -3,12 +3,12 @@
 #
 # Builds a small 0.x app from npm (pocketpages 0.22.6 with the ejs, js-sdk and auth plugins), then starts it as a
 # Pocker instance with the edge's egress policy on, using the TestPocketPages0xOnPocker harness in a PocketOne checkout
-# (ext/standard/pocketpages0x_repro_test.go, branch claude/pocketpages-0x-on-pocker).
+# (ext/standard/pocketpages0x_repro_test.go, on PocketOne main since f97d7347e).
 #
 #   packages/pockethost-go/scripts/repro-pocketpages-0x-on-pocker.sh /path/to/pocketone [workdir]
 #
-# On PocketOne without that branch's fixes, GET /sdk answers 500 ("not a constructor": require() picks the SDK's ES
-# build) and, past that, the SDK's call to http://localhost:8090 is refused. With them, every request answers 200.
+# On PocketOne before f97d7347e, GET /sdk answers 500 ("not a constructor": require() picks the SDK's ES
+# build) and, past that, the SDK's call to http://localhost:8090 is refused. From f97d7347e on, every request answers 200.
 set -euo pipefail
 
 P1=${1:?usage: $0 /path/to/pocketone [workdir]}
