@@ -15,8 +15,8 @@ func hackerItem() billingItem {
 	return billingItem{Provider: "manual", Kind: "manual", SKU: "hosting.grandfathered.hacker", Quantity: 1, Status: "active"}
 }
 
-// Who qualifies: no active paid plan, never took Hacker LTD, and on the Hacker plan or paid before; until the end of Feb 6
-// Pacific.
+// Who qualifies: no active paid plan, never took Hacker LTD, and on the Hacker plan (now or before it retired) or paid
+// before; until March 1 Pacific.
 func TestLtdEligible(t *testing.T) {
 	_, u := billingApp(t)
 	fields := func(sub string, qty int) { u.Set("subscription", sub); u.Set("subscription_quantity", qty) }
@@ -35,9 +35,9 @@ func TestLtdEligible(t *testing.T) {
 	}{
 		{"hacker row", "free", 1, []billingItem{hackerItem()}, ltdNow, ltdAudienceHacker, nil},
 		{"hacker fields, no rows", "free", 1, nil, ltdNow, ltdAudienceHacker, nil},
-		{"lapsed monthly, before come-back opens", "free", 0, []billingItem{monthlySub(1, "expired")}, ltdNow, "", errLtdNoMatch},
-		{"lapsed monthly", "free", 0, []billingItem{monthlySub(1, "expired")}, ltdComebackOpens, ltdAudienceComeback, nil},
-		{"refunded full lifetime", "free", 0, []billingItem{refunded}, ltdComebackOpens, ltdAudienceComeback, nil},
+		{"hacker after the plan retired", "free", 0, []billingItem{{Provider: "manual", Kind: "manual", SKU: "hosting.grandfathered.hacker", Quantity: 0, Status: "ended"}}, ltdEnds.Add(-time.Hour), ltdAudienceHacker, nil},
+		{"lapsed monthly", "free", 0, []billingItem{monthlySub(1, "expired")}, ltdNow, ltdAudienceComeback, nil},
+		{"refunded full lifetime", "free", 0, []billingItem{refunded}, ltdNow, ltdAudienceComeback, nil},
 		{"lapsed hacker that paid once", "free", 1, []billingItem{hackerItem(), monthlySub(1, "expired")}, ltdNow, ltdAudienceHacker, nil},
 		{"never paid, not hacker", "free", 0, nil, ltdNow, "", errLtdNoMatch},
 		{"active monthly", "premium", 1, []billingItem{monthlySub(1, "active")}, ltdNow, "", errLtdPaying},
@@ -45,8 +45,8 @@ func TestLtdEligible(t *testing.T) {
 		{"bought Hacker LTD", "premium", 1, []billingItem{hackerItem(), ltd("paid")}, ltdNow, "", errLtdBought},
 		{"refunded Hacker LTD: once per account", "free", 1, []billingItem{hackerItem(), ltd("refunded")}, ltdNow, "", errLtdBought},
 		{"legacy founder", "founder", 250, []billingItem{{Provider: "manual", Kind: "manual", SKU: "hosting.legacy.founder", Quantity: 250, Status: "active"}}, ltdNow, "", errLtdNoMatch},
-		{"last minute of Feb 6 Pacific", "free", 1, []billingItem{hackerItem()}, ltdEnds.Add(-time.Minute), ltdAudienceHacker, nil},
-		{"after Feb 6 Pacific", "free", 1, []billingItem{hackerItem()}, ltdEnds, "", errLtdEnded},
+		{"last minute of Feb 28 Pacific", "free", 1, []billingItem{hackerItem()}, ltdEnds.Add(-time.Minute), ltdAudienceHacker, nil},
+		{"March 1 Pacific", "free", 1, []billingItem{hackerItem()}, ltdEnds, "", errLtdEnded},
 	}
 	for _, c := range cases {
 		fields(c.sub, c.qty)
@@ -91,7 +91,7 @@ func TestLtdCheckout(t *testing.T) {
 		t.Error("signed out passed")
 	}
 	if err := ltdCheckout(app, a, in(ltdSKU, 1, ""), ltdEnds); err == nil {
-		t.Error("after Feb 6 passed")
+		t.Error("March 1 passed")
 	}
 
 	// once the account has Hacker LTD it no longer qualifies

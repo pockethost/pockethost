@@ -179,7 +179,7 @@ func mothership(args []string) {
 			registerInstanceRoutes(e)   // the dashboard's instance create, update, duplicate, delete
 			guardInstanceValues(e)      // tokens limited to some instances see only those in the records API
 			registerLSMoveRoutes(e)     // GET/POST /api/billing/ls-move: a Lemon Squeezy PayPal subscription to Stripe
-			registerHackerLtdRoutes(e)  // GET/POST /api/billing/hacker-ltd: the $99 offer until Feb 6
+			registerHackerLtdRoutes(e)  // GET/POST /api/billing/hacker-ltd: the $99 offer until March 1
 			live.serve(e)               // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
 			scheduleUsage(e.App)        // owners' disk use from the edges' instance_stats
 			schedulePolicy(e.App)       // a dry run of the over-limit policy, logged hourly

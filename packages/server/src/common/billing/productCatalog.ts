@@ -58,7 +58,7 @@ export const PRODUCT_CATALOG: Record<ProductSku, EntitlementTemplate> = {
     statusWhenActive: 'active',
     cancelable: false,
   },
-  // Hacker LTD: $99, sold only through the dashboard offer until the end of Feb 6, 2027 (Pacific). Premium, not
+  // Hacker LTD: $99, sold only through the dashboard offer until March 1, 2027 (Pacific). Premium, not
   // Flounder, so storage is per paid instance (10 GB) where the full lifetime gets the flat 25 GB.
   'hosting.slot.lifetime.hacker': {
     legacySubscription: SubscriptionType.Premium,

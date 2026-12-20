@@ -154,8 +154,8 @@ export const startMoveBilling = async (item: string) => {
 export type HackerLtd = { eligible: boolean; audience?: 'hacker' | 'comeback'; endsAt: string; reason?: string }
 
 /**
- * Hacker LTD: one lifetime instance for $99 (6 instances with the loyalty bonus), not on the pricing page, until the
- * end of February 6, 2027. The mothership decides who qualifies; the dashboard only asks.
+ * Hacker LTD: one lifetime instance for $99 (6 instances with the loyalty bonus), not on the pricing page, until March
+ * 1, 2027 (Pacific). The mothership decides who qualifies; the dashboard only asks.
  */
 export const hackerLtd = async (): Promise<HackerLtd> =>
   client().client.send<HackerLtd>(`/api/billing/hacker-ltd`, { method: 'GET' })

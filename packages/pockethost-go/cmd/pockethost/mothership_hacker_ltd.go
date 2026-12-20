@@ -14,12 +14,12 @@ import (
 )
 
 // Hacker LTD: one lifetime instance for $99 (1 + 5 loyalty bonus = 6 instances, 10 GB), its own SKU, hidden from
-// the pricing page and sold only here until the end of Feb 6, 2027 (Pacific), the day the free Hacker plan retires
-// (PocketCon 2027). The full lifetime ($149.99) stays on the pricing page with 11 instances and 25 GB (Ben, 2026-12-20;
+// the pricing page and sold only here until March 1, 2027 (Pacific): past Feb 6, the day the free Hacker plan retires
+// (PocketCon 2027), so PocketCon attendees can get it too (Ben, 2026-12-19). The full lifetime ($149.99) stays on the pricing page with 11 instances and 25 GB (Ben, 2026-12-20;
 // pocketbrain plans/ltd-99.md).
 //
-// Who qualifies, once per account: no active paid plan, and either on the Hacker plan or, from ltdComebackOpens, paid
-// before (come back). Hacker accounts go first (Ben, 2026-12-20); come-back opens with the regions email.
+// Who qualifies, once per account: no active paid plan, and either on the Hacker plan (now or before it retired) or paid
+// before (come back).
 // The offer is on while the Hacker LTD SKU is on sale in Billing (`_billing_skus`, active) and the date hasn't passed.
 //
 //	GET  /api/billing/hacker-ltd                         → {"eligible", "audience", "endsAt", "reason"}
@@ -27,17 +27,13 @@ import (
 
 const ltdSKU = "hosting.slot.lifetime.hacker"
 
-// ltdEnds is the end of Feb 6, 2027 in Pacific time (PST, UTC-8).
-var ltdEnds = time.Date(2027, 2, 7, 8, 0, 0, 0, time.UTC)
-
-// ltdComebackOpens is when accounts that paid before (and aren't on the Hacker plan) start to qualify: the start of
-// Tue Jan 12, 2027 Pacific, the planned regions email (pocketbrain plans/regions-blast.md). Move it with that send.
-var ltdComebackOpens = time.Date(2027, 1, 12, 8, 0, 0, 0, time.UTC)
+// ltdEnds is the start of March 1, 2027 in Pacific time (PST, UTC-8): the offer is open through Feb 28.
+var ltdEnds = time.Date(2027, 3, 1, 8, 0, 0, 0, time.UTC)
 
 // Why an account doesn't qualify (shown to it as is).
 var (
 	errLtdOff     = errors.New("This offer isn't available.")
-	errLtdEnded   = errors.New("This offer ended on February 6, 2027.")
+	errLtdEnded   = errors.New("This offer ended on March 1, 2027.")
 	errLtdBought  = errors.New("This account already took this offer.")
 	errLtdPaying  = errors.New("This offer is for accounts without a paid plan, and this account has one.")
 	errLtdNoMatch = errors.New("This offer is for accounts on the free Hacker plan and accounts that paid before.")
@@ -60,13 +56,14 @@ func ltdEligible(user *core.Record, items []billingItem, now time.Time) (string,
 		if i.SKU == ltdSKU && i.Provider != "manual" {
 			return "", errLtdBought
 		}
+		// a Hacker row counts in any state: after Feb 6 the plan is retired, and those accounts still qualify
+		hacker = hacker || i.SKU == "hosting.grandfathered.hacker"
 		active := billingItemActive(i, now) && i.Quantity > 0
 		switch {
 		case active && loyaltyPaid(i):
 			return "", errLtdPaying
 		case active:
 			anyActive = true
-			hacker = hacker || i.SKU == "hosting.grandfathered.hacker"
 		case loyaltyPaid(i):
 			paidBefore = true
 		}
@@ -76,7 +73,7 @@ func ltdEligible(user *core.Record, items []billingItem, now time.Time) (string,
 	switch {
 	case hacker:
 		return ltdAudienceHacker, nil
-	case paidBefore && !now.Before(ltdComebackOpens):
+	case paidBefore:
 		return ltdAudienceComeback, nil
 	}
 	return "", errLtdNoMatch
