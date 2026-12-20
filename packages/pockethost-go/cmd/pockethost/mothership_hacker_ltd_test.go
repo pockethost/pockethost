@@ -29,28 +29,31 @@ func TestLtdEligible(t *testing.T) {
 		sub      string
 		qty      int
 		items    []billingItem
+		owns     bool
 		now      time.Time
 		audience string
 		want     error
 	}{
-		{"hacker row", "free", 1, []billingItem{hackerItem()}, ltdNow, ltdAudienceHacker, nil},
-		{"hacker fields, no rows", "free", 1, nil, ltdNow, ltdAudienceHacker, nil},
-		{"hacker after the plan retired", "free", 0, []billingItem{{Provider: "manual", Kind: "manual", SKU: "hosting.grandfathered.hacker", Quantity: 0, Status: "ended"}}, ltdEnds.Add(-time.Hour), ltdAudienceHacker, nil},
-		{"lapsed monthly", "free", 0, []billingItem{monthlySub(1, "expired")}, ltdNow, ltdAudienceComeback, nil},
-		{"refunded full lifetime", "free", 0, []billingItem{refunded}, ltdNow, ltdAudienceComeback, nil},
-		{"lapsed hacker that paid once", "free", 1, []billingItem{hackerItem(), monthlySub(1, "expired")}, ltdNow, ltdAudienceHacker, nil},
-		{"never paid, not hacker", "free", 0, nil, ltdNow, "", errLtdNoMatch},
-		{"active monthly", "premium", 1, []billingItem{monthlySub(1, "active")}, ltdNow, "", errLtdPaying},
-		{"hacker that subscribed", "free", 1, []billingItem{hackerItem(), monthlySub(1, "active")}, ltdNow, "", errLtdPaying},
-		{"bought Hacker LTD", "premium", 1, []billingItem{hackerItem(), ltd("paid")}, ltdNow, "", errLtdBought},
-		{"refunded Hacker LTD: once per account", "free", 1, []billingItem{hackerItem(), ltd("refunded")}, ltdNow, "", errLtdBought},
-		{"legacy founder", "founder", 250, []billingItem{{Provider: "manual", Kind: "manual", SKU: "hosting.legacy.founder", Quantity: 250, Status: "active"}}, ltdNow, "", errLtdNoMatch},
-		{"last minute of Feb 28 Pacific", "free", 1, []billingItem{hackerItem()}, ltdEnds.Add(-time.Minute), ltdAudienceHacker, nil},
-		{"March 1 Pacific", "free", 1, []billingItem{hackerItem()}, ltdEnds, "", errLtdEnded},
+		{"hacker row", "free", 1, []billingItem{hackerItem()}, false, ltdNow, ltdAudienceHacker, nil},
+		{"hacker fields, no rows", "free", 1, nil, false, ltdNow, ltdAudienceHacker, nil},
+		{"hacker after the plan retired", "free", 0, []billingItem{{Provider: "manual", Kind: "manual", SKU: "hosting.grandfathered.hacker", Quantity: 0, Status: "ended"}}, false, ltdEnds.Add(-time.Hour), ltdAudienceHacker, nil},
+		{"lapsed monthly", "free", 0, []billingItem{monthlySub(1, "expired")}, false, ltdNow, ltdAudienceComeback, nil},
+		{"refunded full lifetime", "free", 0, []billingItem{refunded}, false, ltdNow, ltdAudienceComeback, nil},
+		{"lapsed hacker that paid once", "free", 1, []billingItem{hackerItem(), monthlySub(1, "expired")}, false, ltdNow, ltdAudienceHacker, nil},
+		{"never paid, not hacker, no instance", "free", 0, nil, false, ltdNow, "", errLtdNoMatch},
+		{"never paid, not hacker, owns an instance", "free", 0, nil, true, ltdNow, ltdAudienceHacker, nil},
+		{"paying, owns an instance", "premium", 1, []billingItem{monthlySub(1, "active")}, true, ltdNow, "", errLtdPaying},
+		{"active monthly", "premium", 1, []billingItem{monthlySub(1, "active")}, false, ltdNow, "", errLtdPaying},
+		{"hacker that subscribed", "free", 1, []billingItem{hackerItem(), monthlySub(1, "active")}, false, ltdNow, "", errLtdPaying},
+		{"bought Hacker LTD", "premium", 1, []billingItem{hackerItem(), ltd("paid")}, false, ltdNow, "", errLtdBought},
+		{"refunded Hacker LTD: once per account", "free", 1, []billingItem{hackerItem(), ltd("refunded")}, false, ltdNow, "", errLtdBought},
+		{"legacy founder", "founder", 250, []billingItem{{Provider: "manual", Kind: "manual", SKU: "hosting.legacy.founder", Quantity: 250, Status: "active"}}, false, ltdNow, "", errLtdNoMatch},
+		{"last minute of Feb 28 Pacific", "free", 1, []billingItem{hackerItem()}, false, ltdEnds.Add(-time.Minute), ltdAudienceHacker, nil},
+		{"March 1 Pacific", "free", 1, []billingItem{hackerItem()}, false, ltdEnds, "", errLtdEnded},
 	}
 	for _, c := range cases {
 		fields(c.sub, c.qty)
-		got, err := ltdEligible(u, c.items, c.now)
+		got, err := ltdEligible(u, c.items, c.owns, c.now)
 		if !errors.Is(err, c.want) || got != c.audience {
 			t.Errorf("%s: got %q %v, want %q %v", c.name, got, err, c.audience, c.want)
 		}
