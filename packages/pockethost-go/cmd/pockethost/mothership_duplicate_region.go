@@ -24,6 +24,9 @@ const (
 	dockerRegion = "sfo"
 	// copyUnmeasured is the size assumed for an instance whose disk use hasn't been measured yet.
 	copyUnmeasured = int64(1 << 30)
+	// copyDiskFloor is left free on an edge after a copy lands, for the edge's other instances and the copy's own
+	// growth (backups, upgrade migrations, WAL). The edge keeps the same floor (copyDiskMargin in edge).
+	copyDiskFloor = int64(4 << 30)
 )
 
 // regionOfInstance is the region of the edge an instance runs on (instances without an edge predate edges: sfo).
@@ -51,7 +54,7 @@ func sourceEdgeOf(app core.App, rec *core.Record) string {
 }
 
 // copyNeed is the free disk an edge must report to take a copy of the instance: its measured size plus a fifth, plus
-// 512 MB.
+// copyDiskFloor.
 func copyNeed(app core.App, instanceID string) int64 {
 	size := copyUnmeasured
 	var row struct {
@@ -63,7 +66,7 @@ func copyNeed(app core.App, instanceID string) int64 {
 	if err == nil && row.Measured != "" {
 		size = row.Bytes
 	}
-	return size + size/5 + 512<<20
+	return size + size/5 + copyDiskFloor
 }
 
 // edgeDiskFree is the free disk an edge reported in its last heartbeat (stats.disk_free); false when it hasn't.

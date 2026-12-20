@@ -42,8 +42,9 @@ const (
 	// copyMarker is written into a received folder with the token, so a retry after a lost report knows the copy
 	// already arrived.
 	copyMarker = ".pb_copied"
-	// copyDiskMargin is kept free on the target beyond the original's size.
-	copyDiskMargin = 256 << 20
+	// copyDiskMargin is kept free on the target beyond the original's size: room for the edge's other instances and
+	// the copy's own growth. The mothership places copies with the same floor (copyDiskFloor).
+	copyDiskMargin = 4 << 30
 )
 
 // instanceIDRe is a PocketBase record id, the only name an export serves.
