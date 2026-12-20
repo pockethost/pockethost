@@ -22,7 +22,7 @@ When the DPA changes, the Data Processing page asks you to accept the new versio
 
 ## Where your data is stored
 
-Your instance's data stays in the region where you put it. Backup or archived copies stay in the same country. To keep your data in the EU, run your instance in an EU region.
+Your instance's data is stored in the region where you put it. Backup or archived copies are stored in the same country. To keep your data in the EU, run your instance in an EU region.
 
 Your account and instance settings, including environment variables ([Secrets](/docs/secrets)), are kept on our control server in the United States wherever your instance runs.
 

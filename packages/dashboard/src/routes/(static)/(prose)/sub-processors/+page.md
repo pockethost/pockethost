@@ -19,10 +19,9 @@ behalf. Each one is bound by written data protection terms, and PocketHost stays
 
 ## Where your data lives
 
-Your instance's data stays in the region where you put it. PocketHost may keep backup or archived copies of it with
+Your instance's data is stored in the region where you put it. PocketHost may keep backup or archived copies of it with
 one of the companies above, in the same country as that region. Your account and instance settings, including
-environment variables, are kept on our control server in the United States. Requests to your app pass through
-Cloudflare's network, and may pass through another PocketHost region, on the way to it.
+environment variables, are kept on our control server in the United States.
 
 ## Payments
 

@@ -76,7 +76,7 @@ On PocketHost's newer servers, each instance runs in a sandbox that separates it
 
 - **Point-in-Time History**: On PocketHost's newer servers, each instance has 72 hours of point-in-time history. It is kept on the same server as the instance.
 
-- **Other Copies**: PocketHost may keep backup, snapshot or archived copies of an instance with one of its [sub-processors](/sub-processors), in the same country as the instance's region. They are deleted when no longer needed; backup retention is in section 5.2 of our [Terms of Service](/terms).
+- **Other Copies**: PocketHost may keep backup, snapshot or archived copies of an instance with one of its [sub-processors](/sub-processors), stored in the same country as the instance's region. They are deleted when no longer needed; backup retention is in section 5.2 of our [Terms of Service](/terms).
 
 - **Control Server**: Our control server is backed up nightly to IDrive e2 in Oregon, USA.
 
