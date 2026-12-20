@@ -87,8 +87,8 @@ PocketHost limits are simple: **you pay per instance**.
 
 - **Instances**: You can have as many instances as you pay for, and all of them can run. Powered-off instances still count, so to make room for a new one, delete an instance or [add another](/pricing). Archived instances don't count. See [When your plan goes down](#when-your-plan-goes-down).
 - **Bonus instances**: Some accounts get extra instances on top of the ones they pay for. Your [account page](/account) shows them with a bonus badge (for example "4 allowed (2 paid + 2 bonus)"). Bonus instances work like paid ones and can all run, but they don't add disk storage, and they count only while you have at least one paid instance.
-  - **Loyalty bonus**: annual and lifetime plans get 5 bonus instances. Monthly plans earn them over time: 1 after your first month, then 1 more every 3 months, up to 5 (at months 1, 4, 7, 10 and 13). Months count from when you started paying, even if you switch plans, as long as there's no gap. Extra subscriptions at the same time don't earn faster. If you cancel, you keep them until your paid period ends. If your subscription ends and you subscribe again within 30 days, they come back and you keep earning. After that, a new subscription starts again from 0. Accounts with more than 5 paid instances, including Founder, Flounder and other legacy plans, don't get a loyalty bonus.
-- **Disk storage**: **10 GB per paid instance**, pooled across your account. Legacy plans get a flat 25 GB, and accounts with no paid instances get 1 GB. See [Disk storage](#disk-storage).
+  - **Loyalty bonus**: lifetime plans get 10 bonus instances and annual plans get 5. Monthly plans earn them over time: 1 after your first month, then 1 more every 3 months, up to 5 (at months 1, 4, 7, 10 and 13). Months count from when you started paying, even if you switch plans, as long as there's no gap. Extra subscriptions at the same time don't earn faster. If you cancel, you keep them until your paid period ends. If your subscription ends and you subscribe again within 30 days, they come back and you keep earning. After that, a new subscription starts again from 0. Accounts with more than 5 paid instances, including Founder, Flounder and other legacy plans, don't get a loyalty bonus.
+- **Disk storage**: **10 GB per paid instance**, pooled across your account. Lifetime and legacy plans get a flat 25 GB, and accounts with no paid instances get 1 GB. See [Disk storage](#disk-storage).
 
 We also monitor bandwidth, storage, and CPU under fair use. We think fair means using about the same resources as the average active app on the platform. See [Pricing Ethos](/docs/pricing-ethos) for how we balance scale and indie-friendly hosting.
 
@@ -115,6 +115,7 @@ Disk storage is **everything your instances keep on PocketHost's servers**: data
 | Plan                                      | Disk storage                |
 | ----------------------------------------- | --------------------------- |
 | Pay Per PocketBase                        | **10 GB per paid instance** |
+| Lifetime ($149.99)                        | **25 GB** total             |
 | Flounder, Founder, and other legacy plans | **25 GB** total             |
 | No paid instances                         | **1 GB** total              |
 

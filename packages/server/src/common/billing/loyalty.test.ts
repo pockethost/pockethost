@@ -127,9 +127,9 @@ describe('chain', () => {
 })
 
 describe('upfront and exclusions', () => {
-  it('annual and lifetime get 5', () => {
+  it('lifetime gets 10, annual 5', () => {
     expect(loyaltyBonus([annual(`y`, `2026-11-01T00:00:00Z`)], NOW)).toMatchObject({ bonus: 5, basis: `upfront` })
-    expect(loyaltyBonus([lifetime(`2026-11-01T00:00:00Z`)], NOW)).toMatchObject({ bonus: 5, basis: `upfront` })
+    expect(loyaltyBonus([lifetime(`2026-11-01T00:00:00Z`)], NOW)).toMatchObject({ bonus: 10, basis: `upfront` })
   })
   it('legacy Flounder lifetime gets nothing', () => {
     expect(loyaltyBonus([lifetime(`2024-01-01T00:00:00Z`, `hosting.slot.lifetime.legacy_flounder`)], NOW).bonus).toBe(0)

@@ -23,10 +23,11 @@ const (
 	loyaltyRefTimeLayout = "2006-01-02T15:04:05.000Z" // JS toISOString, so refs match the JS ones
 )
 
-// Lifetime and annual get the full bonus while active; monthly plans earn it on the chain.
+// Lifetime and annual get their bonus up front while active (lifetime 10, annual 5; Ben, 2026-12-20); monthly plans
+// earn it on the chain, capped at loyaltyMaxBonus.
 var (
-	loyaltyUpfrontSKUs = map[string]bool{"hosting.slot.lifetime": true, "hosting.slot.recurring.year": true}
-	loyaltyMonthlySKUs = map[string]bool{"hosting.slot.recurring.month": true,
+	loyaltyUpfrontBonus = map[string]int{"hosting.slot.lifetime": 10, "hosting.slot.recurring.year": 5}
+	loyaltyMonthlySKUs  = map[string]bool{"hosting.slot.recurring.month": true,
 		"hosting.slot.recurring.month.legacy": true}
 )
 
@@ -83,7 +84,7 @@ func loyaltyChainStart(items []billingItem, now time.Time) (time.Time, bool) {
 	type span struct{ start, end int64 } // unix ms; end math.MaxInt64 while active
 	var spans []span
 	for _, i := range items {
-		if !loyaltyPaid(i) || !(loyaltyMonthlySKUs[i.SKU] || loyaltyUpfrontSKUs[i.SKU]) || i.StartsAt.IsZero() {
+		if !loyaltyPaid(i) || !(loyaltyMonthlySKUs[i.SKU] || loyaltyUpfrontBonus[i.SKU] > 0) || i.StartsAt.IsZero() {
 			continue
 		}
 		s := span{start: i.StartsAt.UnixMilli()}
@@ -126,11 +127,15 @@ func loyaltyBonus(items []billingItem, now time.Time, paidInstances int) loyalty
 		// a month counts a day early, so a renewal webhook just before the anniversary still sees it
 		r.ChainStart, r.Renewals = start, wholeMonthsBetween(start, now.Add(loyaltyDay))
 	}
+	upfront := 0
 	for _, i := range items {
-		if loyaltyPaid(i) && loyaltyUpfrontSKUs[i.SKU] && billingItemActive(i, now) {
-			r.Bonus, r.Basis = loyaltyMaxBonus, "upfront"
-			return r
+		if loyaltyPaid(i) && billingItemActive(i, now) {
+			upfront = max(upfront, loyaltyUpfrontBonus[i.SKU])
 		}
+	}
+	if upfront > 0 {
+		r.Bonus, r.Basis = upfront, "upfront"
+		return r
 	}
 	if r.Bonus = bonusForRenewals(r.Renewals); r.Bonus > 0 {
 		r.Basis = "renewals"
@@ -141,7 +146,7 @@ func loyaltyBonus(items []billingItem, now time.Time, paidInstances int) loyalty
 // loyaltyNote is the grant note customers see in the dashboard tooltip.
 func loyaltyNote(r loyaltyResult) string {
 	if r.Basis == "upfront" {
-		return fmt.Sprintf("Loyalty bonus: %d instances with your annual or lifetime plan", loyaltyMaxBonus)
+		return fmt.Sprintf("Loyalty bonus: %d instances with your annual or lifetime plan", r.Bonus)
 	}
 	s := "s"
 	if r.Renewals == 1 {
@@ -171,7 +176,11 @@ func loyaltyEmailVars(r loyaltyResult) map[string]any {
 	case date != "":
 		next = "On your " + date + " renewal"
 	}
-	return map[string]any{"current": fmt.Sprint(r.Bonus), "max": fmt.Sprint(loyaltyMaxBonus), "date": date,
+	top := loyaltyMaxBonus
+	if r.Basis == "upfront" {
+		top = r.Bonus
+	}
+	return map[string]any{"current": fmt.Sprint(r.Bonus), "max": fmt.Sprint(top), "date": date,
 		"next": next}
 }
 

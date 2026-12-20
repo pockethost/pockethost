@@ -547,7 +547,8 @@ const isRecurringLsOrder = (order) => {
 * Loyalty bonus instances (pocketbrain plans/loyalty-bonus-instances-plan.md, decided with Ben 2026-11-11, chain rule
 * 2026-11-14).
 *
-* - Lifetime (`hosting.slot.lifetime`) and annual plans: 5 bonus instances while the purchase is active.
+* - Up front while the purchase is active (`LOYALTY_UPFRONT_BONUS`): lifetime (`hosting.slot.lifetime`) 10, annual 5
+*   (Ben, 2026-12-20: lifetime is 11 instances).
 * - Monthly: counted on the account's **chain**, its paid subscriptions laid end to end. A subscription that starts
 *   before the previous one ends (or within `LOYALTY_COMEBACK_DAYS` of it) continues the chain, so the bonus keeps
 *   counting from the chain's first start. Gap days don't count. A longer gap starts a new chain from 0. Overlapping
@@ -562,8 +563,15 @@ const isRecurringLsOrder = (order) => {
 const LOYALTY_MAX_BONUS = 5;
 /** A gap up to this long between subscriptions doesn't break the chain (the gap itself doesn't count). */
 const LOYALTY_COMEBACK_DAYS = 30;
-/** Plans that get the full bonus up front, while active. Legacy Flounder lifetime already has 250 instances. */
-const LOYALTY_UPFRONT_SKUS = ["hosting.slot.lifetime", "hosting.slot.recurring.year"];
+/**
+* Plans that get their bonus up front, while active, and how many. Legacy Flounder lifetime already has 250 instances.
+* `LOYALTY_MAX_BONUS` caps only the monthly chain.
+*/
+const LOYALTY_UPFRONT_BONUS = {
+	"hosting.slot.lifetime": 10,
+	"hosting.slot.recurring.year": 5
+};
+const LOYALTY_UPFRONT_SKUS = Object.keys(LOYALTY_UPFRONT_BONUS);
 /** Monthly per-instance plans. */
 const LOYALTY_MONTHLY_SKUS = ["hosting.slot.recurring.month", "hosting.slot.recurring.month.legacy"];
 /** Bonus earned after `months` whole months on the chain: 0, then 1 at month 1, +1 every 3rd after, capped at 5. */
@@ -625,8 +633,8 @@ const loyaltyChainStart = (items, now) => {
 };
 /** More paid instances than the bonus cap: no loyalty bonus at all. */
 const isLoyaltyExcluded = (paidInstances) => Math.floor(paidInstances) > 5;
-/** True when an active lifetime or annual purchase gives the full bonus. */
-const hasUpfrontLoyalty = (items, now) => items.some((i) => isPaid(i) && LOYALTY_UPFRONT_SKUS.includes(i.sku) && isBillingItemActive(i, now));
+/** The largest up-front bonus among the account's active lifetime and annual purchases (0 without one). */
+const upfrontLoyaltyBonus = (items, now) => items.reduce((best, i) => isPaid(i) && isBillingItemActive(i, now) ? Math.max(best, LOYALTY_UPFRONT_BONUS[i.sku] ?? 0) : best, 0);
 /** The account's loyalty bonus. `paidInstances` is `users.subscription_quantity`; above the cap the account is excluded. */
 const loyaltyBonus = (items, now, paidInstances = 0) => {
 	if (isLoyaltyExcluded(paidInstances)) return {
@@ -637,8 +645,9 @@ const loyaltyBonus = (items, now, paidInstances = 0) => {
 	const start = loyaltyChainStart(items, now);
 	const renewals = start ? wholeMonthsBetween(start, new Date(now.getTime() + DAY)) : 0;
 	const chainStart = start?.toISOString();
-	if (hasUpfrontLoyalty(items, now)) return {
-		bonus: 5,
+	const upfront = upfrontLoyaltyBonus(items, now);
+	if (upfront > 0) return {
+		bonus: upfront,
 		basis: "upfront",
 		renewals,
 		chainStart
@@ -652,7 +661,7 @@ const loyaltyBonus = (items, now, paidInstances = 0) => {
 	};
 };
 /** The grant note customers see in the dashboard tooltip. */
-const loyaltyNote = (r) => r.basis === "upfront" ? `Loyalty bonus: ${5} instances with your annual or lifetime plan` : `Loyalty bonus: ${r.renewals} month${r.renewals === 1 ? `` : `s`} subscribed`;
+const loyaltyNote = (r) => r.basis === "upfront" ? `Loyalty bonus: ${r.bonus} instances with your annual or lifetime plan` : `Loyalty bonus: ${r.renewals} month${r.renewals === 1 ? `` : `s`} subscribed`;
 /** A paid (not refunded) renewal invoice. Initial and plan-change invoices don't count. */
 const isPaidRenewalInvoice = (a) => !!a && a.billing_reason === "renewal" && a.status === "paid" && !a.refunded;
 const MONTHS = [
@@ -684,7 +693,7 @@ const emailVars = (r) => {
 	const date = r.chainStart && at !== null ? formatShortDate(addMonths(new Date(r.chainStart), at)) : ``;
 	return {
 		current: `${r.bonus}`,
-		max: `${5}`,
+		max: `${r.basis === "upfront" ? r.bonus : 5}`,
 		date,
 		next: at === null ? `You're at the max` : date ? `On your ${date} renewal` : `Soon`
 	};
@@ -705,9 +714,9 @@ const loyaltyRenewalEmail = (r) => {
 	};
 };
 /**
-* The email on a new purchase: annual and lifetime get their 5 once, here. A monthly subscription that starts a new
-* chain gets the welcome with the date its first bonus lands; one that joins an existing chain (a second instance, or
-* an account already on annual) gets nothing.
+* The email on a new purchase: annual and lifetime get their up-front bonus once, here. A monthly subscription that
+* starts a new chain gets the welcome with the date its first bonus lands; one that joins an existing chain (a second
+* instance, or an account already on annual) gets nothing.
 */
 const loyaltyPurchaseEmail = (r, sku, ref) => {
 	if (r.basis === "excluded") return null;
