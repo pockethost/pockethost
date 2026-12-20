@@ -1,0 +1,113 @@
+package main
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	billingv1 "pocketone.dev/ext/contracts/billing/v1"
+	"pocketone.dev/ext/extkit"
+)
+
+var ltdNow = time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+
+func hackerItem() billingItem {
+	return billingItem{Provider: "manual", Kind: "manual", SKU: "hosting.grandfathered.hacker", Quantity: 1, Status: "active"}
+}
+
+// Who qualifies: no active paid plan, never took Hacker LTD, and on the Hacker plan or paid before; until the end of Feb 6
+// Pacific.
+func TestLtdEligible(t *testing.T) {
+	_, u := billingApp(t)
+	fields := func(sub string, qty int) { u.Set("subscription", sub); u.Set("subscription_quantity", qty) }
+	ltd := func(status string) billingItem {
+		return billingItem{Provider: "stripe", Kind: "order", SKU: ltdSKU, Quantity: 1, Status: status}
+	}
+	refunded := billingItem{Provider: "stripe", Kind: "order", SKU: "hosting.slot.lifetime", Quantity: 1, Status: "refunded"}
+	cases := []struct {
+		name     string
+		sub      string
+		qty      int
+		items    []billingItem
+		now      time.Time
+		audience string
+		want     error
+	}{
+		{"hacker row", "free", 1, []billingItem{hackerItem()}, ltdNow, ltdAudienceHacker, nil},
+		{"hacker fields, no rows", "free", 1, nil, ltdNow, ltdAudienceHacker, nil},
+		{"lapsed monthly, before come-back opens", "free", 0, []billingItem{monthlySub(1, "expired")}, ltdNow, "", errLtdNoMatch},
+		{"lapsed monthly", "free", 0, []billingItem{monthlySub(1, "expired")}, ltdComebackOpens, ltdAudienceComeback, nil},
+		{"refunded full lifetime", "free", 0, []billingItem{refunded}, ltdComebackOpens, ltdAudienceComeback, nil},
+		{"lapsed hacker that paid once", "free", 1, []billingItem{hackerItem(), monthlySub(1, "expired")}, ltdNow, ltdAudienceHacker, nil},
+		{"never paid, not hacker", "free", 0, nil, ltdNow, "", errLtdNoMatch},
+		{"active monthly", "premium", 1, []billingItem{monthlySub(1, "active")}, ltdNow, "", errLtdPaying},
+		{"hacker that subscribed", "free", 1, []billingItem{hackerItem(), monthlySub(1, "active")}, ltdNow, "", errLtdPaying},
+		{"bought Hacker LTD", "premium", 1, []billingItem{hackerItem(), ltd("paid")}, ltdNow, "", errLtdBought},
+		{"refunded Hacker LTD: once per account", "free", 1, []billingItem{hackerItem(), ltd("refunded")}, ltdNow, "", errLtdBought},
+		{"legacy founder", "founder", 250, []billingItem{{Provider: "manual", Kind: "manual", SKU: "hosting.legacy.founder", Quantity: 250, Status: "active"}}, ltdNow, "", errLtdNoMatch},
+		{"last minute of Feb 6 Pacific", "free", 1, []billingItem{hackerItem()}, ltdEnds.Add(-time.Minute), ltdAudienceHacker, nil},
+		{"after Feb 6 Pacific", "free", 1, []billingItem{hackerItem()}, ltdEnds, "", errLtdEnded},
+	}
+	for _, c := range cases {
+		fields(c.sub, c.qty)
+		got, err := ltdEligible(u, c.items, c.now)
+		if !errors.Is(err, c.want) || got != c.audience {
+			t.Errorf("%s: got %q %v, want %q %v", c.name, got, err, c.audience, c.want)
+		}
+	}
+}
+
+// Hacker LTD checks out only for a signed-in account that qualifies, one instance, while the SKU is on sale; no checkout
+// takes a discount; other SKUs pass.
+func TestLtdCheckout(t *testing.T) {
+	app, u := billingApp(t)
+	u.Set("subscription", "free")
+	u.Set("subscription_quantity", 1)
+	if err := app.Save(u); err != nil {
+		t.Fatal(err)
+	}
+	a := extkit.Auth{Kind: "record", ID: u.Id, Collection: "users", RecordID: u.Id}
+	in := func(sku string, qty int, discount string) *billingv1.CheckoutInput {
+		return &billingv1.CheckoutInput{SKU: sku, Quantity: qty, Discount: discount}
+	}
+	if err := ltdCheckout(app, a, in(ltdSKU, 1, ""), ltdNow); err == nil {
+		t.Error("Hacker LTD passed before it is on sale")
+	}
+	sku := saveItem(t, app, "_billing_skus", map[string]any{"key": ltdSKU, "name": "Hacker LTD", "active": true})
+
+	if err := ltdCheckout(app, a, in("hosting.slot.lifetime", 1, ""), ltdNow); err != nil {
+		t.Errorf("full lifetime refused: %v", err)
+	}
+	if err := ltdCheckout(app, a, in(ltdSKU, 1, ""), ltdNow); err != nil {
+		t.Errorf("qualifying checkout refused: %v", err)
+	}
+	if err := ltdCheckout(app, a, in("hosting.slot.lifetime", 1, "coupon_any"), ltdNow); err == nil {
+		t.Error("a discount passed")
+	}
+	if err := ltdCheckout(app, a, in(ltdSKU, 2, ""), ltdNow); err == nil {
+		t.Error("two Hacker LTD instances passed")
+	}
+	if err := ltdCheckout(app, extkit.Auth{}, in(ltdSKU, 1, ""), ltdNow); err == nil {
+		t.Error("signed out passed")
+	}
+	if err := ltdCheckout(app, a, in(ltdSKU, 1, ""), ltdEnds); err == nil {
+		t.Error("after Feb 6 passed")
+	}
+
+	// once the account has Hacker LTD it no longer qualifies
+	users, _ := app.FindCollectionByNameOrId("users")
+	saveItem(t, app, "_billing_items", map[string]any{"owner_collection": users.Id, "owner": u.Id, "processor": "stripe",
+		"kind": "order", "sku": ltdSKU, "quantity": 1, "status": "paid", "external_id": "pi_1"})
+	if err := ltdCheckout(app, a, in(ltdSKU, 1, ""), ltdNow); err == nil {
+		t.Error("bought twice")
+	}
+
+	// off sale: off for everyone
+	sku.Set("active", false)
+	if err := app.Save(sku); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ltdFor(app, u.Id, ltdNow); !errors.Is(err, errLtdOff) {
+		t.Errorf("off sale: %v", err)
+	}
+}

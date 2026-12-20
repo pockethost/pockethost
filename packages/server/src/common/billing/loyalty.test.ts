@@ -127,10 +127,10 @@ describe('chain', () => {
 })
 
 describe('upfront and exclusions', () => {
-  it('lifetime gets 10, Lifetime Lite and annual get 5', () => {
+  it('lifetime gets 10, Hacker LTD and annual get 5', () => {
     expect(loyaltyBonus([annual(`y`, `2026-11-01T00:00:00Z`)], NOW)).toMatchObject({ bonus: 5, basis: `upfront` })
     expect(loyaltyBonus([lifetime(`2026-11-01T00:00:00Z`)], NOW)).toMatchObject({ bonus: 10, basis: `upfront` })
-    expect(loyaltyBonus([lifetime(`2026-11-01T00:00:00Z`, `hosting.slot.lifetime.lite`)], NOW)).toMatchObject({
+    expect(loyaltyBonus([lifetime(`2026-11-01T00:00:00Z`, `hosting.slot.lifetime.hacker`)], NOW)).toMatchObject({
       bonus: 5,
       basis: `upfront`,
     })

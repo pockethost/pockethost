@@ -107,7 +107,7 @@ func TestLoyaltyBonus(t *testing.T) {
 		{"skips items without a start", []billingItem{monthly("")}, 0, 0, "none", -1},
 		{"annual gets 5", []billingItem{annual("2026-11-01T00:00:00Z")}, 0, 5, "upfront", -1},
 		{"lifetime gets 10", []billingItem{lifetime("2026-11-01T00:00:00Z", "hosting.slot.lifetime")}, 0, 10, "upfront", -1},
-		{"lifetime lite gets 5", []billingItem{lifetime("2026-11-01T00:00:00Z", "hosting.slot.lifetime.lite")}, 0, 5, "upfront", -1},
+		{"Hacker LTD gets 5", []billingItem{lifetime("2026-11-01T00:00:00Z", "hosting.slot.lifetime.hacker")}, 0, 5, "upfront", -1},
 		{"lifetime beats annual", []billingItem{annual("2026-11-01T00:00:00Z"), lifetime("2026-11-01T00:00:00Z", "hosting.slot.lifetime")}, 0, 10, "upfront", -1},
 		{"legacy Flounder lifetime gets nothing", []billingItem{
 			lifetime("2024-01-01T00:00:00Z", "hosting.slot.lifetime.legacy_flounder")}, 0, 0, "none", -1},

@@ -81,7 +81,7 @@ const SKU_PRIORITY: ProductSku[] = [
   'hosting.legacy.founder.year',
   'hosting.legacy.flounder.year',
   'hosting.slot.lifetime',
-  'hosting.slot.lifetime.lite',
+  'hosting.slot.lifetime.hacker',
   'hosting.slot.lifetime.legacy_flounder',
   'hosting.legacy.founder',
   'hosting.legacy.legacy',

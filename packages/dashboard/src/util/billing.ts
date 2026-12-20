@@ -148,22 +148,22 @@ export const startMoveBilling = async (item: string) => {
 }
 
 /**
- * Whether the signed-in account can buy Lifetime Lite (the mothership's GET /api/billing/lifetime-lite), and why:
- * `hacker` (the free Hacker plan retires February 6, 2027) or `comeback` (paid before).
+ * Whether the signed-in account can buy Hacker LTD (the mothership's GET /api/billing/hacker-ltd), and why: `hacker`
+ * (the free Hacker plan retires February 6, 2027) or `comeback` (paid before).
  */
-export type LifetimeLite = { eligible: boolean; audience?: 'hacker' | 'comeback'; endsAt: string; reason?: string }
+export type HackerLtd = { eligible: boolean; audience?: 'hacker' | 'comeback'; endsAt: string; reason?: string }
 
 /**
- * Lifetime Lite: one lifetime instance for $99 (6 instances with the loyalty bonus), not on the pricing page, until the
+ * Hacker LTD: one lifetime instance for $99 (6 instances with the loyalty bonus), not on the pricing page, until the
  * end of February 6, 2027. The mothership decides who qualifies; the dashboard only asks.
  */
-export const lifetimeLite = async (): Promise<LifetimeLite> =>
-  client().client.send<LifetimeLite>(`/api/billing/lifetime-lite`, { method: 'GET' })
+export const hackerLtd = async (): Promise<HackerLtd> =>
+  client().client.send<HackerLtd>(`/api/billing/hacker-ltd`, { method: 'GET' })
 
-/** Start the Lifetime Lite Stripe checkout. The mothership refuses an account that doesn't qualify. */
-export const startLifetimeLite = async () => {
+/** Start the Hacker LTD Stripe checkout. The mothership refuses an account that doesn't qualify. */
+export const startHackerLtd = async () => {
   const origin = window.location.origin
-  const { url } = await post<{ url: string }>(`/api/billing/lifetime-lite`, {
+  const { url } = await post<{ url: string }>(`/api/billing/hacker-ltd`, {
     successUrl: `${origin}${AFTER_CHECKOUT_PATH}`,
     cancelUrl: `${origin}/dashboard`,
   })
