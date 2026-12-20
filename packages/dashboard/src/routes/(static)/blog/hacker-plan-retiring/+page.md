@@ -1,8 +1,8 @@
-PocketHost is retiring the free Hacker plan on **Saturday, February 6, 2027**. We've offered it for a long time, but with GDPR and DPA support on the way and a big launch into global regions, we need to make some changes to secure the future of PocketHost.
+PocketHost is retiring the free Hacker plan on **Saturday, February 6, 2027**. We've offered it for a long time, but with GDPR and DPA support now live and a big launch into global regions, we need to make some changes to secure the future of PocketHost.
 
 ### A $99 lifetime price, as a thank you
 
-As a thank you, I've made a special $99 lifetime price for Hacker accounts, available from now through February 6. You keep your instance forever, plus 5 bonus instances. That's 6 in total.
+As a thank you, I've made a special lifetime deal, Hacker LTD: $99 one time for lifetime access, for any account without a paid plan, available from now until March 1. You keep your instance forever, plus 5 bonus instances. That's 6 in total.
 
 Sign in to see it on your [dashboard](/dashboard). Payment goes through Stripe, and each account can use it once.
 
