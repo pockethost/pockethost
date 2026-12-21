@@ -168,6 +168,10 @@
                 Cancel membership
               </a>
             {/if}
+            <a href="/account/delete" class="account-btn account-btn--outline">
+              <wa-icon name="trash"></wa-icon>
+              Delete account
+            </a>
           </div>
         </div>
       </div>
