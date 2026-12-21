@@ -1355,6 +1355,7 @@ async function ensureFleetMap() {
 }
 
 function updateFleetMap() {
+  syncFleetSidebar()
   const now = Date.now()
   const edges = Object.values(edgeRecordsById).sort((a, b) => edgeDisplayName(a).localeCompare(edgeDisplayName(b)))
   const counts = { ok: 0, risk: 0, down: 0 }
@@ -1437,34 +1438,36 @@ function startFleetTimer() {
 }
 
 // selectFleetEdge shows an edge's card under the map; clicking the shown edge again hides it.
+let fleetSelected = '' // selectedEdgeId, readable while rendering without re-rendering on every click
+
+// selectFleetEdge opens the sidebar with an edge's card; clicking the shown edge again closes it.
 function selectFleetEdge(id) {
   const data = livePage?.data
   if (!data) return
-  data.selectedEdgeId = data.selectedEdgeId === id ? '' : id
+  const next = data.selectedEdgeId === id ? '' : id
+  fleetSelected = next
+  data.selectedEdgeId = next
+  if (next) data.shownEdgeId = next
   updateFleetMap()
-  if (data.selectedEdgeId) setTimeout(scheduleLiveMapSync, 0) // mount its heatmap once the card is in the page
+  if (next) setTimeout(scheduleLiveMapSync, 0) // mount its heatmap once the card is in the page
 }
 
-// renderSelectedEdge is the sidebar over the map with the clicked edge's card.
-function renderSelectedEdge(id) {
+// syncFleetSidebar slides the sidebar open or shut to match the selection.
+function syncFleetSidebar() {
+  document.querySelector('.live-fleet-sidebar')?.classList.toggle('open', !!fleetSelected)
+}
+
+// After the sidebar slides, the map (and the card's heatmap) changed size: Leaflet has to measure again.
+function onFleetSidebarSlid(e) {
+  if (e.target !== e.currentTarget) return
+  fleetMap?.map.invalidateSize({ pan: false })
+  const shown = livePage?.data?.shownEdgeId
+  if (shown) countryMapsByEdgeId[shown]?.map?.invalidateSize(false)
+}
+
+function renderSidebarBody(id) {
   const edge = id && edgeRecordsById[id]
-  if (!edge) return null
-  return t.div(
-    { className: 'live-fleet-sidebar', key: id },
-    t.button(
-      {
-        type: 'button',
-        className: 'btn btn-sm btn-circle btn-transparent live-fleet-sidebar-close',
-        title: 'Close',
-        onclick: (e) => {
-          e.preventDefault()
-          selectFleetEdge(id)
-        },
-      },
-      t.i({ className: 'ri-close-line' })
-    ),
-    renderEdgePanel(edge)
-  )
+  return edge ? renderEdgePanel(edge) : null
 }
 
 const LIVE_TABS = [
@@ -1493,13 +1496,35 @@ function renderLiveTabs(data) {
   )
 }
 
-// renderMapTab is the full-size fleet map with the legend and, when an edge is clicked, its sidebar over the map.
+// renderMapTab is the full-size fleet map with its legend, and a sidebar that slides in from the right with the
+// clicked edge's card, narrowing the map.
 function renderMapTab(data) {
   return t.div(
     { className: 'live-fleet-wrap' },
-    t.div({ id: FLEET_MAP_ID, className: 'live-leaflet-host live-fleet-map' }),
-    t.div({ id: FLEET_SUMMARY_ID, className: 'live-fleet-legend' }, 'Waiting for edges…'),
-    () => renderSelectedEdge(data.selectedEdgeId)
+    t.div(
+      { className: 'live-fleet-mapcol' },
+      t.div({ id: FLEET_MAP_ID, className: 'live-leaflet-host live-fleet-map' }),
+      t.div({ id: FLEET_SUMMARY_ID, className: 'live-fleet-legend' }, 'Waiting for edges…')
+    ),
+    t.aside(
+      { className: `live-fleet-sidebar${fleetSelected ? ' open' : ''}`, ontransitionend: onFleetSidebarSlid },
+      t.div(
+        { className: 'live-fleet-sidebar-inner' },
+        t.button(
+          {
+            type: 'button',
+            className: 'btn btn-sm btn-circle btn-transparent live-fleet-sidebar-close',
+            title: 'Close',
+            onclick: (e) => {
+              e.preventDefault()
+              if (fleetSelected) selectFleetEdge(fleetSelected)
+            },
+          },
+          t.i({ className: 'ri-close-line' })
+        ),
+        t.div({ className: 'live-fleet-sidebar-body' }, () => renderSidebarBody(data.shownEdgeId))
+      )
+    )
   )
 }
 
@@ -1509,7 +1534,8 @@ app.routes.superuserOnly('#/live', () => {
       data: store({
         edges: [],
         error: '',
-        selectedEdgeId: '', // the edge whose card shows under the map (clicked on the map)
+        selectedEdgeId: '', // the edge clicked on the map; the sidebar is open while it's set
+        shownEdgeId: '', // the edge whose card the sidebar holds (kept while it slides shut)
         tab: 'map', // map, platform or stats
         edgesSubscribed: false,
         platformSubscribed: false,

@@ -666,14 +666,27 @@
   border-bottom-color: var(--accentColor);
 }
 
-/* Map tab: the map fills the window below the tabs; the legend and the clicked edge's card float over it */
+/* Map tab: the map fills the window below the tabs, its legend floats over it, and the clicked edge's card slides in
+   from the right as a sidebar that narrows the map. The close button sits outside the sidebar's scrolling body. */
 .live-fleet-wrap {
+  display: flex;
+  height: calc(100vh - 210px);
+  min-height: 420px;
+  border: 1px solid color-mix(in srgb, var(--accentColor) 12%, var(--surfaceAlt2Color));
+  border-radius: var(--borderRadius);
+  overflow: hidden;
+}
+
+.live-fleet-mapcol {
   position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .live-leaflet-host.live-fleet-map {
-  height: calc(100vh - 210px);
-  min-height: 420px;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
 }
 
 .live-fleet-legend {
@@ -691,31 +704,46 @@
 }
 
 .live-fleet-sidebar {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  bottom: 12px;
-  z-index: 1000;
-  width: min(460px, calc(100% - 24px));
-  overflow-y: auto;
-  border-radius: var(--lgBorderRadius);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+  flex: 0 0 auto;
+  width: 0;
+  overflow: hidden;
+  background: var(--surfaceAlt1Color);
+  border-left: 0 solid var(--surfaceAlt2Color);
+  transition: width 0.25s ease;
 }
 
-.live-fleet-sidebar .live-edge-panel {
+.live-fleet-sidebar.open {
+  width: 460px;
+  border-left-width: 1px;
+}
+
+.live-fleet-sidebar-inner {
+  position: relative;
+  width: 460px;
+  height: 100%;
+}
+
+.live-fleet-sidebar-body {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.live-fleet-sidebar-body .live-edge-panel {
   height: auto;
   min-height: 100%;
+  border: 0;
+  border-radius: 0;
 }
 
 .live-fleet-sidebar .live-edge-header {
-  padding-right: 52px; /* room for the close button */
+  padding-right: 44px; /* room for the close button */
 }
 
 .live-fleet-sidebar-close {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 1;
+  top: 12px;
+  right: 14px;
+  z-index: 2;
 }
 
 .live-fleet-sidebar .grid > [class*='col-'] {
