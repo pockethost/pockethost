@@ -1420,7 +1420,9 @@ function updateFleetMap() {
   if (problems.length) {
     html +=
       '<br>' +
-      problems.map(({ name, st }) => `${dot(st.key)}<strong>${escapeHtml(name)}</strong> ${st.label}, ${st.age}`).join(' · ')
+      problems
+        .map(({ name, st }) => `${dot(st.key)}<strong>${escapeHtml(name)}</strong> ${st.label}, ${st.age}`)
+        .join(' · ')
   }
   if (unplaced.length) html += `<br>No map location for: ${escapeHtml(unplaced.join(', '))}`
   const rate = liveRateText()

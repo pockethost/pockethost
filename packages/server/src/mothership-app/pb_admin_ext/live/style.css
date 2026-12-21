@@ -616,7 +616,6 @@
   max-height: 220px;
 }
 
-
 .live-fleet-dot {
   display: inline-block;
   width: 9px;
@@ -636,7 +635,6 @@
 .live-fleet-map .leaflet-interactive {
   cursor: pointer;
 }
-
 
 .live-tabs {
   display: flex;
