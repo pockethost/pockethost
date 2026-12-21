@@ -144,6 +144,8 @@ type Stats struct {
 	hosts     map[string]int
 	ips       map[string]int
 	countries map[string]int
+	self      string        // this edge's id (set by Heartbeat), for live samples
+	live      *liveRecorder // live request samples, while the mothership says someone watches
 }
 
 // SetDiskRoot names the folder instances live in; each heartbeat then reports the free space there as disk_free
@@ -165,7 +167,7 @@ func (s *Stats) SetRuntime(r Runtime) { s.mu.Lock(); s.runtime = r; s.mu.Unlock(
 func (s *Stats) runtimeInfo() Runtime { s.mu.Lock(); defer s.mu.Unlock(); return s.runtime }
 
 // NewStats returns empty stats.
-func NewStats() *Stats { s := &Stats{}; s.reset(); return s }
+func NewStats() *Stats { s := &Stats{live: newLiveRecorder()}; s.reset(); return s }
 
 func (s *Stats) reset() {
 	s.requests, s.errors = 0, 0
@@ -189,7 +191,16 @@ func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter 
 func (s *Stats) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rec := &statusRecorder{ResponseWriter: w, code: http.StatusOK}
+		start := time.Now()
 		next.ServeHTTP(rec, r)
+		if end := time.Now(); s.live.watching(end) {
+			s.mu.Lock()
+			self := s.self
+			s.mu.Unlock()
+			if ev, ok := liveEvent(self, r, rec.code, start, end); ok {
+				s.live.record(ev)
+			}
+		}
 		ip := r.Header.Get("CF-Connecting-IP")
 		if ip == "" {
 			ip, _, _ = net.SplitHostPort(r.RemoteAddr)
@@ -260,15 +271,26 @@ func (s *Source) heartbeatBody(stats *Stats) map[string]any {
 // Heartbeat registers this edge with the mothership and keeps it marked online (every HeartbeatInterval). The first
 // beat is sent before it returns, so the edge record exists before the mirror is loaded.
 func (s *Source) Heartbeat(ctx context.Context, stats *Stats) {
+	stats.mu.Lock()
+	stats.self = s.cfg.EdgeID
+	stats.mu.Unlock()
 	beat := func() {
 		body := s.heartbeatBody(stats)
 		c, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
-		if err := s.c.do(c, http.MethodPost, "/api/edge/heartbeat", body, nil); err != nil {
+		var answer struct {
+			Watch bool `json:"watch"` // a superuser has the Live page open: send live samples
+		}
+		if err := s.c.do(c, http.MethodPost, "/api/edge/heartbeat", body, &answer); err != nil {
 			s.log.Warn("pockethost: heartbeat failed", "error", err)
+			return
+		}
+		if answer.Watch {
+			stats.live.watch(time.Now())
 		}
 	}
 	beat()
+	go s.sendLive(ctx, stats.live)
 	go func() {
 		t := time.NewTicker(s.cfg.HeartbeatInterval)
 		defer t.Stop()

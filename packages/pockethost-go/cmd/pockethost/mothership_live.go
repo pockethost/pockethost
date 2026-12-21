@@ -13,10 +13,12 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/subscriptions"
 )
 
-// The `live` admin add-on's two realtime topics, superusers only.
+// The `live` admin add-on's realtime topics, superusers only. The requests topic carries the edges' live request
+// samples (edge/live.go), relayed as they arrive and never stored.
 const (
 	livePlatformTopic  = "mothership/live/platform"
 	liveViewStatsTopic = "mothership/live/view-stats"
+	liveRequestsTopic  = "mothership/live/requests"
 )
 
 var liveInstanceStatuses = []string{"running", "starting", "porting", "vacuuming", "idle", "failed"}
@@ -71,7 +73,8 @@ func registerLiveStats(app core.App) *liveStats {
 	app.OnRealtimeSubscribeRequest().BindFunc(func(e *core.RealtimeSubscribeRequestEvent) error {
 		wantsPlatform := slices.Contains(e.Subscriptions, livePlatformTopic)
 		wantsView := slices.Contains(e.Subscriptions, liveViewStatsTopic)
-		if !wantsPlatform && !wantsView {
+		wantsRequests := slices.Contains(e.Subscriptions, liveRequestsTopic)
+		if !wantsPlatform && !wantsView && !wantsRequests {
 			return e.Next()
 		}
 		if !e.HasSuperuserAuth() {

@@ -1423,6 +1423,8 @@ function updateFleetMap() {
       problems.map(({ name, st }) => `${dot(st.key)}<strong>${escapeHtml(name)}</strong> ${st.label}, ${st.age}`).join(' · ')
   }
   if (unplaced.length) html += `<br>No map location for: ${escapeHtml(unplaced.join(', '))}`
+  const rate = liveRateText()
+  if (rate) html += `<br>${escapeHtml(rate)}`
   if (!livePage?.data?.selectedEdgeId) html += '<br><span class="live-meta">Click an edge for its details.</span>'
   summary.innerHTML = html
 }
@@ -1431,6 +1433,7 @@ function startFleetTimer() {
   if (fleetTimerStarted) return
   fleetTimerStarted = true
   setInterval(() => {
+    syncLiveSubscription()
     if (!location.hash.startsWith('#/live')) return
     void ensureFleetMap()
     updateFleetMap()
@@ -1468,6 +1471,184 @@ function onFleetSidebarSlid(e) {
 function renderSidebarBody(id) {
   const edge = id && edgeRecordsById[id]
   return edge ? renderEdgePanel(edge) : null
+}
+
+// Live requests: while the Map tab is open the page subscribes to the mothership's requests topic, which tells the
+// edges to send a sample of the requests entering them every second (pockethost-go edge/live.go). Each sampled
+// request is drawn on a canvas over the map: a point flying from the edge it entered to the edge that served it, or a
+// pulse on the edge when it served the request itself. Green 2xx/3xx, yellow 4xx, red 5xx. The legend shows the real
+// request rate and how many of those are drawn.
+const LIVE_REQUESTS_TOPIC = 'mothership/live/requests'
+const SHOTS_MAX = 600 // points in flight at once; more are dropped
+const SHOT_SPREAD_MS = 950 // a batch covers about a second: spread its points over the next second
+const liveShots = []
+const liveRate = [] // { t, total, shown } per batch received, for the req/s line
+let liveSubscribed = false
+let liveSubscribing = false
+let shotCanvas = null
+let shotFrame = 0
+
+function shotColor(status) {
+  if (status >= 500) return [248, 113, 113]
+  if (status >= 400) return [251, 191, 36]
+  return [74, 222, 128]
+}
+
+function edgeLatLngById() {
+  const out = {}
+  for (const e of Object.values(edgeRecordsById)) {
+    const ll = REGION_LL[e.region]
+    if (ll) out[e.edge_id] = ll
+  }
+  return out
+}
+
+function onLiveBatch(batch) {
+  if (typeof batch === 'string') {
+    try {
+      batch = JSON.parse(batch)
+    } catch {
+      return
+    }
+  }
+  if (!batch || !Array.isArray(batch.events)) return
+  const now = performance.now()
+  liveRate.push({ t: now, total: Number(batch.total) || 0, shown: batch.events.length })
+  const lls = edgeLatLngById()
+  for (const ev of batch.events) {
+    if (liveShots.length >= SHOTS_MAX) break
+    const from = lls[ev.from]
+    const to = lls[ev.to] || from
+    if (!from) continue
+    const local = ev.to === ev.from || !lls[ev.to]
+    liveShots.push({
+      from,
+      to,
+      local,
+      color: shotColor(ev.status),
+      start: now + Math.random() * SHOT_SPREAD_MS,
+      dur: local ? 900 : 1100 + Math.min(900, Math.hypot(to[0] - from[0], to[1] - from[1]) * 6),
+    })
+  }
+  startShotLoop()
+}
+
+function syncLiveSubscription() {
+  const want = location.hash.startsWith('#/live') && livePage?.data?.tab === 'map'
+  if (want === liveSubscribed || liveSubscribing) return
+  liveSubscribing = true
+  const done = (subscribed) => {
+    liveSubscribed = subscribed
+    liveSubscribing = false
+  }
+  if (want) {
+    app.pb.realtime
+      .subscribe(LIVE_REQUESTS_TOPIC, (e) => onLiveBatch(e))
+      .then(() => done(true))
+      .catch((err) => {
+        console.error('[live] requests subscribe failed', err)
+        done(false)
+      })
+  } else {
+    liveShots.length = 0
+    app.pb.realtime
+      .unsubscribe(LIVE_REQUESTS_TOPIC)
+      .catch(() => {})
+      .finally(() => done(false))
+  }
+}
+
+// liveRateText is the legend's line about live requests, from the batches of the last few seconds.
+function liveRateText() {
+  const now = performance.now()
+  while (liveRate.length && now - liveRate[0].t > 5000) liveRate.shift()
+  if (!liveSubscribed) return ''
+  if (!liveRate.length) return 'Live requests: waiting for the edges (up to 10 s)…'
+  const secs = 5
+  const total = liveRate.reduce((n, b) => n + b.total, 0) / secs
+  const shown = liveRate.reduce((n, b) => n + b.shown, 0) / secs
+  const fmt = (n) => (n >= 10 ? Math.round(n) : n.toFixed(1))
+  return `Live requests: ${fmt(total)}/s across the fleet, ${fmt(shown)}/s drawn`
+}
+
+function ensureShotCanvas() {
+  const host = document.querySelector('.live-fleet-mapcol')
+  if (!host) return null
+  if (!shotCanvas || !host.contains(shotCanvas)) {
+    shotCanvas = document.createElement('canvas')
+    shotCanvas.className = 'live-fleet-shots'
+    host.appendChild(shotCanvas)
+  }
+  const dpr = window.devicePixelRatio || 1
+  const w = host.clientWidth
+  const h = host.clientHeight
+  if (shotCanvas.width !== Math.round(w * dpr) || shotCanvas.height !== Math.round(h * dpr)) {
+    shotCanvas.width = Math.round(w * dpr)
+    shotCanvas.height = Math.round(h * dpr)
+    shotCanvas.style.width = `${w}px`
+    shotCanvas.style.height = `${h}px`
+  }
+  return { ctx: shotCanvas.getContext('2d'), dpr, w, h }
+}
+
+function startShotLoop() {
+  if (!shotFrame) shotFrame = requestAnimationFrame(drawShots)
+}
+
+// The arc from a to b (container points) bends to one side by a fifth of its length.
+function arcPoint(a, b, t) {
+  const mx = (a.x + b.x) / 2
+  const my = (a.y + b.y) / 2
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const cx = mx - dy * 0.2
+  const cy = my + dx * 0.2
+  const u = 1 - t
+  return { x: u * u * a.x + 2 * u * t * cx + t * t * b.x, y: u * u * a.y + 2 * u * t * cy + t * t * b.y }
+}
+
+function drawShots() {
+  shotFrame = 0
+  const c = fleetMap && ensureShotCanvas()
+  if (!c) {
+    liveShots.length = 0
+    return
+  }
+  const { ctx, dpr, w, h } = c
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, w, h)
+  const now = performance.now()
+  const map = fleetMap.map
+  let live = 0
+  for (let i = 0; i < liveShots.length; i++) {
+    const s = liveShots[i]
+    const t = (now - s.start) / s.dur
+    if (t > 1) continue
+    liveShots[live++] = s
+    if (t < 0) continue
+    const a = map.latLngToContainerPoint(s.from)
+    const [r, g, b] = s.color
+    if (s.local) {
+      ctx.beginPath()
+      ctx.arc(a.x, a.y, 6 + t * 16, 0, Math.PI * 2)
+      ctx.strokeStyle = `rgba(${r},${g},${b},${(1 - t) * 0.8})`
+      ctx.lineWidth = 2
+      ctx.stroke()
+      continue
+    }
+    const bpt = map.latLngToContainerPoint(s.to)
+    for (let k = 6; k >= 0; k--) {
+      const tk = t - k * 0.035
+      if (tk < 0) continue
+      const p = arcPoint(a, bpt, tk)
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, k ? 2.2 - k * 0.2 : 3.2, 0, Math.PI * 2)
+      ctx.fillStyle = `rgba(${r},${g},${b},${k ? (1 - k / 7) * 0.5 : 1})`
+      ctx.fill()
+    }
+  }
+  liveShots.length = live
+  if (live) startShotLoop()
 }
 
 const LIVE_TABS = [

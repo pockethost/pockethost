@@ -751,3 +751,10 @@
   max-width: 100%;
   flex: 0 0 100%;
 }
+
+.live-fleet-shots {
+  position: absolute;
+  inset: 0;
+  z-index: 500; /* over the map, under the legend */
+  pointer-events: none;
+}

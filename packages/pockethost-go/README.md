@@ -166,6 +166,11 @@ node scripts/live-dev-proxy.mjs   # http://127.0.0.1:8099/_/#/live; PORT, UPSTRE
 It serves the local `live/` files and passes everything else to `UPSTREAM` (default `https://mothership.pockethost.io`).
 Sign in with a superuser of that mothership; anything the page writes goes there.
 
+The Map tab animates a sample of live requests: while it's open the mothership tells the edges (in its heartbeat answer)
+to send `POST /api/edge/live` every second, and relays each batch on the `mothership/live/requests` topic without storing
+it (`edge/live.go`, `cmd/pockethost/mothership_live_requests.go`). `FAKE_LIVE=1` makes the proxy inject made-up batches
+into the realtime stream, for working on the animation against a mothership or edges that don't send them yet.
+
 ## Releases
 
 `pockethost` has its own versions, starting at `v5.0.0-alpha.1` (above the npm `pockethost` CLI's 4.x, which it will
