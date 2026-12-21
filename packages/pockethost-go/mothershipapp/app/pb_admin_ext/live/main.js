@@ -1281,6 +1281,7 @@ const REGION_LL = {
 const fleetBeatAt = {} // edge record id -> when its last heartbeat arrived (browser clock, ms)
 const fleetSeen = {} // edge record id -> the last_seen value that heartbeat set
 let fleetMap = null
+let fleetView = null // the map's center and zoom, kept while the Map tab is closed
 let fleetMounting = false
 let fleetTimerStarted = false
 
@@ -1325,16 +1326,24 @@ function fleetEdgeState(edge, now) {
 async function ensureFleetMap() {
   const el = document.getElementById(FLEET_MAP_ID)
   if (fleetMap && (fleetMap.container !== el || !document.body.contains(fleetMap.container))) {
-    fleetMap.map.remove()
+    fleetMap.map.remove() // the Map tab was closed or re-rendered; mount again on the new element
     fleetMap = null
   }
   if (fleetMap || fleetMounting || !el || el.offsetHeight < 8) return
   fleetMounting = true
   try {
     const L = await loadLeaflet()
-    const map = L.map(el, { center: [25, 10], zoom: 2, minZoom: 1, maxZoom: 10, worldCopyJump: true })
+    const map = L.map(el, {
+      center: fleetView ? fleetView.center : [25, 10],
+      zoom: fleetView ? fleetView.zoom : 2,
+      minZoom: 1,
+      maxZoom: 10,
+      worldCopyJump: true,
+    })
     L.tileLayer(LIVE_MAP_TILE_URL, { attribution: LIVE_MAP_ATTRIBUTION, maxZoom: 19 }).addTo(map)
-    fleetMap = { map, L, container: el, markers: {}, fitted: false }
+    map.on('moveend zoomend', () => (fleetView = { center: map.getCenter(), zoom: map.getZoom() }))
+    map.on('click', () => livePage?.data?.selectedEdgeId && selectFleetEdge(livePage.data.selectedEdgeId))
+    fleetMap = { map, L, container: el, markers: {}, fitted: !!fleetView }
     setTimeout(() => map.invalidateSize(false), 120)
     updateFleetMap()
   } catch (err) {
@@ -1363,7 +1372,10 @@ function updateFleetMap() {
     if (!m) {
       m = fleetMap.L.circleMarker(ll, { radius: 7, weight: 2, color: '#0a0e14', fillOpacity: 0.95 }).addTo(fleetMap.map)
       m.bindTooltip('', { direction: 'top', offset: [0, -6] })
-      m.on('click', () => selectFleetEdge(edge.id))
+      m.on('click', (e) => {
+        fleetMap.L.DomEvent.stopPropagation(e) // not also a click on the map, which closes the sidebar
+        selectFleetEdge(edge.id)
+      })
       fleetMap.markers[edge.id] = m
     }
     const selected = livePage?.data?.selectedEdgeId === edge.id
@@ -1410,6 +1422,7 @@ function updateFleetMap() {
       problems.map(({ name, st }) => `${dot(st.key)}<strong>${escapeHtml(name)}</strong> ${st.label}, ${st.age}`).join(' · ')
   }
   if (unplaced.length) html += `<br>No map location for: ${escapeHtml(unplaced.join(', '))}`
+  if (!livePage?.data?.selectedEdgeId) html += '<br><span class="live-meta">Click an edge for its details.</span>'
   summary.innerHTML = html
 }
 
@@ -1432,36 +1445,61 @@ function selectFleetEdge(id) {
   if (data.selectedEdgeId) setTimeout(scheduleLiveMapSync, 0) // mount its heatmap once the card is in the page
 }
 
+// renderSelectedEdge is the sidebar over the map with the clicked edge's card.
 function renderSelectedEdge(id) {
   const edge = id && edgeRecordsById[id]
-  if (!edge) {
-    return t.p({ className: 'live-meta live-fleet-hint' }, 'Click an edge on the map to see its traffic, heatmap and top hosts.')
-  }
-  return t.div({ className: 'live-fleet-selected', key: id }, renderEdgePanel(edge))
-}
-
-function renderLiveTabs(data) {
-  const tab = (key, label) =>
+  if (!edge) return null
+  return t.div(
+    { className: 'live-fleet-sidebar', key: id },
     t.button(
       {
         type: 'button',
-        className: `live-tab${data.tab === key ? ' active' : ''}`,
+        className: 'btn btn-sm btn-circle btn-transparent live-fleet-sidebar-close',
+        title: 'Close',
         onclick: (e) => {
           e.preventDefault()
-          data.tab = key
+          selectFleetEdge(id)
         },
       },
-      label
-    )
-  return t.div({ className: 'live-tabs' }, tab('platform', 'Platform'), tab('stats', 'Stats'))
+      t.i({ className: 'ri-close-line' })
+    ),
+    renderEdgePanel(edge)
+  )
 }
 
-function renderFleetPanel() {
+const LIVE_TABS = [
+  ['map', 'Map'],
+  ['platform', 'Platform'],
+  ['stats', 'Stats'],
+]
+
+function renderLiveTabs(data) {
   return t.div(
-    { className: 'live-platform-panel' },
-    t.div({ className: 'live-section-heading-row' }, t.h2({ className: 'live-section-heading m-0' }, 'Fleet')),
+    { className: 'live-tabs' },
+    ...LIVE_TABS.map(([key, label]) =>
+      t.button(
+        {
+          type: 'button',
+          className: `live-tab${data.tab === key ? ' active' : ''}`,
+          onclick: (e) => {
+            e.preventDefault()
+            data.tab = key
+            if (key === 'map') setTimeout(scheduleLiveMapSync, 0) // the open edge's heatmap
+          },
+        },
+        label
+      )
+    )
+  )
+}
+
+// renderMapTab is the full-size fleet map with the legend and, when an edge is clicked, its sidebar over the map.
+function renderMapTab(data) {
+  return t.div(
+    { className: 'live-fleet-wrap' },
     t.div({ id: FLEET_MAP_ID, className: 'live-leaflet-host live-fleet-map' }),
-    t.p({ id: FLEET_SUMMARY_ID, className: 'live-meta m-t-10 m-b-0' }, 'Waiting for edges…')
+    t.div({ id: FLEET_SUMMARY_ID, className: 'live-fleet-legend' }, 'Waiting for edges…'),
+    () => renderSelectedEdge(data.selectedEdgeId)
   )
 }
 
@@ -1472,7 +1510,7 @@ app.routes.superuserOnly('#/live', () => {
         edges: [],
         error: '',
         selectedEdgeId: '', // the edge whose card shows under the map (clicked on the map)
-        tab: 'platform', // the tab under the map: platform or stats
+        tab: 'map', // map, platform or stats
         edgesSubscribed: false,
         platformSubscribed: false,
         viewStatsSubscribed: false,
@@ -1520,19 +1558,19 @@ app.routes.superuserOnly('#/live', () => {
         )
       ),
       () => (data.error ? t.div({ className: 'txt-danger m-b-base' }, data.error) : null),
-      renderFleetPanel(),
-      () => renderSelectedEdge(data.selectedEdgeId),
       () => renderLiveTabs(data),
+      () => (data.tab === 'map' ? renderMapTab(data) : null),
       () =>
-        data.tab === 'stats'
-          ? renderViewStatsPanel(viewStats)
-          : renderPlatformPanel(
+        data.tab === 'platform'
+          ? renderPlatformPanel(
               platform,
               data.edges,
               growth,
               () => void refreshLivePlatform(livePage),
               platform.chartTick
             )
+          : null,
+      () => (data.tab === 'stats' ? renderViewStatsPanel(viewStats) : null)
     )
   )
 })

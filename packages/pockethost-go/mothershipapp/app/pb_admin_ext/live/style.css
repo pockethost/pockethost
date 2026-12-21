@@ -616,9 +616,6 @@
   max-height: 220px;
 }
 
-.live-fleet-map {
-  height: 360px;
-}
 
 .live-fleet-dot {
   display: inline-block;
@@ -640,13 +637,6 @@
   cursor: pointer;
 }
 
-.live-fleet-hint {
-  margin: 0 0 var(--spacing);
-}
-
-.live-fleet-selected {
-  margin-bottom: var(--spacing);
-}
 
 .live-tabs {
   display: flex;
@@ -674,4 +664,62 @@
 .live-tab.active {
   color: var(--bodyColor);
   border-bottom-color: var(--accentColor);
+}
+
+/* Map tab: the map fills the window below the tabs; the legend and the clicked edge's card float over it */
+.live-fleet-wrap {
+  position: relative;
+}
+
+.live-leaflet-host.live-fleet-map {
+  height: calc(100vh - 210px);
+  min-height: 420px;
+}
+
+.live-fleet-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 1000;
+  max-width: min(520px, calc(100% - 24px));
+  padding: 8px 12px;
+  border: 1px solid var(--surfaceAlt2Color);
+  border-radius: var(--borderRadius);
+  background: color-mix(in srgb, var(--surfaceColor) 90%, transparent);
+  font-size: var(--smFontSize);
+  line-height: 1.7;
+}
+
+.live-fleet-sidebar {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 1000;
+  width: min(460px, calc(100% - 24px));
+  overflow-y: auto;
+  border-radius: var(--lgBorderRadius);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+
+.live-fleet-sidebar .live-edge-panel {
+  height: auto;
+  min-height: 100%;
+}
+
+.live-fleet-sidebar .live-edge-header {
+  padding-right: 52px; /* room for the close button */
+}
+
+.live-fleet-sidebar-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 1;
+}
+
+.live-fleet-sidebar .grid > [class*='col-'] {
+  width: 100%;
+  max-width: 100%;
+  flex: 0 0 100%;
 }
