@@ -1477,12 +1477,14 @@ function renderSidebarBody(id) {
 
 // Live requests: while the Map tab is open the page subscribes to the mothership's requests topic, which tells the
 // edges to send a sample of the requests entering them every second (pockethost-go edge/live.go). Each sampled
-// request is drawn on a canvas over the map: a point flying from the edge it entered to the edge that served it, or a
-// pulse on the edge when it served the request itself. Green 2xx/3xx, yellow 4xx, red 5xx. The legend shows the real
-// request rate and how many of those are drawn.
+// request is drawn on a canvas over the map. A forwarded one is a round trip: a pale blue point (the request) flies
+// from the edge it entered to the edge that served it, then a point coloured by the status (the response) flies back.
+// One the entry edge served itself is a pulse on that edge. Green 2xx/3xx, yellow 4xx, red 5xx. The legend shows the
+// real request rate and how many of those are drawn.
 const LIVE_REQUESTS_TOPIC = 'mothership/live/requests'
 const SHOTS_MAX = 600 // points in flight at once; more are dropped
 const SHOT_SPREAD_MS = 950 // a batch covers about a second: spread its points over the next second
+const REQUEST_COLOR = [147, 197, 253] // the outbound leg, before there is a status
 const liveShots = []
 const liveRate = [] // { t, total, shown } per batch received, for the req/s line
 let liveSubscribed = false
@@ -1529,7 +1531,8 @@ function onLiveBatch(batch) {
       local,
       color: shotColor(ev.status),
       start: now + Math.random() * SHOT_SPREAD_MS,
-      dur: local ? 900 : 1100 + Math.min(900, Math.hypot(to[0] - from[0], to[1] - from[1]) * 6),
+      // a forwarded request: two legs of the same length (out, back), each 0.7–1.4 s by distance
+      dur: local ? 900 : 2 * (700 + Math.min(700, Math.hypot(to[0] - from[0], to[1] - from[1]) * 5)),
     })
   }
   startShotLoop()
@@ -1638,14 +1641,18 @@ function drawShots() {
       ctx.stroke()
       continue
     }
+    // out along the arc in the request colour, then back along the same arc in the status colour
     const bpt = map.latLngToContainerPoint(s.to)
+    const back = t >= 0.5
+    const leg = back ? t * 2 - 1 : t * 2
+    const [cr, cg, cb] = back ? [r, g, b] : REQUEST_COLOR
     for (let k = 6; k >= 0; k--) {
-      const tk = t - k * 0.035
+      const tk = leg - k * 0.07
       if (tk < 0) continue
-      const p = arcPoint(a, bpt, tk)
+      const p = arcPoint(a, bpt, back ? 1 - tk : tk)
       ctx.beginPath()
       ctx.arc(p.x, p.y, k ? 2.2 - k * 0.2 : 3.2, 0, Math.PI * 2)
-      ctx.fillStyle = `rgba(${r},${g},${b},${k ? (1 - k / 7) * 0.5 : 1})`
+      ctx.fillStyle = `rgba(${cr},${cg},${cb},${k ? (1 - k / 7) * 0.5 : 1})`
       ctx.fill()
     }
   }
