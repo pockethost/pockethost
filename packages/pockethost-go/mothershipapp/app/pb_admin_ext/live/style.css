@@ -12,11 +12,6 @@
   margin-top: 2px;
 }
 
-/* .page-content is PocketBase's scroll container; capping its own width put the scrollbar mid-page, so cap what's in it */
-.page-live-edges .page-content > * {
-  max-width: 1200px;
-}
-
 .live-platform-panel {
   border: 1px solid var(--surfaceAlt2Color);
   border-radius: var(--lgBorderRadius);
