@@ -639,3 +639,43 @@
   background: var(--surfaceColor);
   padding: 10px 12px;
 }
+
+.live-fleet-map .leaflet-interactive {
+  cursor: pointer;
+}
+
+.live-fleet-hint {
+  margin: 0 0 var(--spacing);
+}
+
+.live-fleet-selected {
+  margin-bottom: var(--spacing);
+}
+
+.live-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: var(--smSpacing);
+  border-bottom: 1px solid var(--surfaceAlt2Color);
+}
+
+.live-tab {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 8px 14px;
+  color: var(--surfaceTxtHintColor);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.live-tab:hover {
+  color: var(--bodyColor);
+}
+
+.live-tab.active {
+  color: var(--bodyColor);
+  border-bottom-color: var(--accentColor);
+}

@@ -1363,14 +1363,21 @@ function updateFleetMap() {
     if (!m) {
       m = fleetMap.L.circleMarker(ll, { radius: 7, weight: 2, color: '#0a0e14', fillOpacity: 0.95 }).addTo(fleetMap.map)
       m.bindTooltip('', { direction: 'top', offset: [0, -6] })
+      m.on('click', () => selectFleetEdge(edge.id))
       fleetMap.markers[edge.id] = m
     }
-    m.setStyle({ fillColor: st.color, radius: st.key === 'ok' ? 7 : 9 })
+    const selected = livePage?.data?.selectedEdgeId === edge.id
+    m.setStyle({
+      fillColor: st.color,
+      radius: selected || st.key !== 'ok' ? 9 : 7,
+      color: selected ? '#ffffff' : '#0a0e14',
+      weight: selected ? 3 : 2,
+    })
     m.setTooltipContent(
       `<strong>${escapeHtml(edgeDisplayName(edge))}</strong> · ${escapeHtml(edge.region || '?')}<br>` +
         `${st.label}, last heartbeat ${st.age}`
     )
-    if (st.key !== 'ok') m.bringToFront()
+    if (st.key !== 'ok' || selected) m.bringToFront()
   }
 
   if (fleetMap) {
@@ -1416,6 +1423,39 @@ function startFleetTimer() {
   }, 1000)
 }
 
+// selectFleetEdge shows an edge's card under the map; clicking the shown edge again hides it.
+function selectFleetEdge(id) {
+  const data = livePage?.data
+  if (!data) return
+  data.selectedEdgeId = data.selectedEdgeId === id ? '' : id
+  updateFleetMap()
+  if (data.selectedEdgeId) setTimeout(scheduleLiveMapSync, 0) // mount its heatmap once the card is in the page
+}
+
+function renderSelectedEdge(id) {
+  const edge = id && edgeRecordsById[id]
+  if (!edge) {
+    return t.p({ className: 'live-meta live-fleet-hint' }, 'Click an edge on the map to see its traffic, heatmap and top hosts.')
+  }
+  return t.div({ className: 'live-fleet-selected', key: id }, renderEdgePanel(edge))
+}
+
+function renderLiveTabs(data) {
+  const tab = (key, label) =>
+    t.button(
+      {
+        type: 'button',
+        className: `live-tab${data.tab === key ? ' active' : ''}`,
+        onclick: (e) => {
+          e.preventDefault()
+          data.tab = key
+        },
+      },
+      label
+    )
+  return t.div({ className: 'live-tabs' }, tab('platform', 'Platform'), tab('stats', 'Stats'))
+}
+
 function renderFleetPanel() {
   return t.div(
     { className: 'live-platform-panel' },
@@ -1431,6 +1471,8 @@ app.routes.superuserOnly('#/live', () => {
       data: store({
         edges: [],
         error: '',
+        selectedEdgeId: '', // the edge whose card shows under the map (clicked on the map)
+        tab: 'platform', // the tab under the map: platform or stats
         edgesSubscribed: false,
         platformSubscribed: false,
         viewStatsSubscribed: false,
@@ -1479,31 +1521,17 @@ app.routes.superuserOnly('#/live', () => {
       ),
       () => (data.error ? t.div({ className: 'txt-danger m-b-base' }, data.error) : null),
       renderFleetPanel(),
+      () => renderSelectedEdge(data.selectedEdgeId),
+      () => renderLiveTabs(data),
       () =>
-        renderPlatformPanel(
-          platform,
-          data.edges,
-          growth,
-          () => void refreshLivePlatform(livePage),
-          platform.chartTick
-        ),
-      () => renderViewStatsPanel(viewStats),
-      t.h2({ className: 'live-section-heading live-divider' }, 'Edges'),
-      () =>
-        data.edges.length
-          ? t.div(
-              { className: 'grid sm' },
-              ...data.edges.map((edge) =>
-                t.div({ className: 'col-lg-6 col-md-12 m-b-base', key: edge.id }, renderEdgePanel(edge))
-              )
-            )
-          : t.div(
-              { className: 'live-empty' },
-              t.p({ className: 'm-0' }, 'No edges reporting yet.'),
-              t.p(
-                { className: 'm-t-10 m-b-0 txt-hint' },
-                'Start an edge daemon with mothership credentials configured.'
-              )
+        data.tab === 'stats'
+          ? renderViewStatsPanel(viewStats)
+          : renderPlatformPanel(
+              platform,
+              data.edges,
+              growth,
+              () => void refreshLivePlatform(livePage),
+              platform.chartTick
             )
     )
   )
