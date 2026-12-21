@@ -1043,27 +1043,32 @@ function buildLiveWidgets(platform, edges) {
     series: platformSparkSeries('users'),
   })
 
-  for (const edge of edges || []) {
-    const stats = normalizeStats(edge.stats)
-    const { requests: reqSeries, errors: errSeries } = edgeTrafficFromHistory(edge.edge_id)
-    widgets.push({
-      kind: 'edge-traffic',
-      label: edgeDisplayName(edge),
-      requests: stats.requests || 0,
-      errors: stats.errors || 0,
-      reqSeries,
-      errSeries,
-    })
-  }
-
   return widgets
+}
+
+// renderEdgeTrafficGrid is one card per edge: requests and 5xx errors in its last heartbeat window, with sparklines.
+function renderEdgeTrafficGrid(edges, chartTick) {
+  void chartTick
+  return t.div(
+    { className: 'live-platform-grid live-widget-grid m-b-base' },
+    ...(edges || []).map((edge) => {
+      const stats = normalizeStats((edgeRecordsById[edge.id] || edge).stats)
+      const { requests: reqSeries, errors: errSeries } = edgeTrafficFromHistory(edge.edge_id)
+      return renderEdgeTrafficWidget({
+        label: edgeDisplayName(edge),
+        requests: stats.requests || 0,
+        errors: stats.errors || 0,
+        reqSeries,
+        errSeries,
+      })
+    })
+  )
 }
 
 function renderWidgetGrid(widgets) {
   return t.div(
     { className: 'live-platform-grid live-widget-grid' },
     ...widgets.map((widget) => {
-      if (widget.kind === 'edge-traffic') return renderEdgeTrafficWidget(widget)
       if (widget.kind === 'users') return renderUsersWidget(widget)
       return renderLiveStat(widget.label, widget.value, widget.tone, widget.series)
     })
@@ -1490,10 +1495,11 @@ app.routes.superuserOnly('#/live', () => {
           data.edges,
           growth,
           () => void refreshLivePlatform(livePage),
-          platform.chartTick + platform.edgeChartTick
+          platform.chartTick
         ),
       () => renderViewStatsPanel(viewStats),
       t.h2({ className: 'live-section-heading live-divider' }, 'Edges'),
+      () => (data.edges.length ? renderEdgeTrafficGrid(data.edges, platform.edgeChartTick) : null),
       () =>
         data.edges.length
           ? t.div(
