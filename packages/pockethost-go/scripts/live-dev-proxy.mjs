@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.env.PORT || 8099)
 const UPSTREAM = new URL(process.env.UPSTREAM || 'https://mothership.pockethost.io')
-const LIVE_DIR = path.resolve(process.env.LIVE_DIR || path.join(here, '../mothershipapp/app/pb_admin_ext/live'))
+const LIVE_DIR = path.resolve(process.env.LIVE_DIR || path.join(here, '../../server/src/mothership-app/pb_admin_ext/live'))
 const LOCAL = `http://127.0.0.1:${PORT}`
 const client = UPSTREAM.protocol === 'https:' ? https : http
 const FAKE_LIVE = process.env.FAKE_LIVE === '1'

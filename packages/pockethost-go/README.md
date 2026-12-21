@@ -156,7 +156,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o pockethost ./cmd/poc
 
 ### The admin's Live page
 
-`mothershipapp/app/pb_admin_ext/live/` is static JS and CSS. To work on it against the running mothership without a
+`packages/server/src/mothership-app/pb_admin_ext/live/` (copied into `mothershipapp/app/` by `pnpm sync:mothership-embed`) is static JS and CSS. To work on it against the running mothership without a
 build or deploy:
 
 ```sh

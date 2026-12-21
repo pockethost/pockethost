@@ -999,20 +999,6 @@ function renderGrowthChart(series, loading, updatedAt) {
   )
 }
 
-function renderEdgeTrafficWidget(widget) {
-  return t.div(
-    { className: 'live-stat live-stat-edge-traffic' },
-    t.div({ className: 'live-stat-label' }, widget.label),
-    t.div(
-      { className: 'live-stat-value live-stat-value-split' },
-      t.span({ className: 'ok' }, `${widget.requests} req`),
-      t.span({ className: 'live-stat-sep' }, ' · '),
-      t.span({ className: widget.errors ? 'warn' : '' }, `${widget.errors} err`)
-    ),
-    renderDualLineSpark(widget.reqSeries, widget.errSeries, widget.errors > 0)
-  )
-}
-
 function renderLiveStat(label, value, tone, seriesValues) {
   return t.div(
     { className: 'live-stat' },
@@ -1043,19 +1029,6 @@ function buildLiveWidgets(platform, edges) {
     series: platformSparkSeries('users'),
   })
 
-  for (const edge of edges || []) {
-    const stats = normalizeStats(edge.stats)
-    const { requests: reqSeries, errors: errSeries } = edgeTrafficFromHistory(edge.edge_id)
-    widgets.push({
-      kind: 'edge-traffic',
-      label: edgeDisplayName(edge),
-      requests: stats.requests || 0,
-      errors: stats.errors || 0,
-      reqSeries,
-      errSeries,
-    })
-  }
-
   return widgets
 }
 
@@ -1063,7 +1036,6 @@ function renderWidgetGrid(widgets) {
   return t.div(
     { className: 'live-platform-grid live-widget-grid' },
     ...widgets.map((widget) => {
-      if (widget.kind === 'edge-traffic') return renderEdgeTrafficWidget(widget)
       if (widget.kind === 'users') return renderUsersWidget(widget)
       return renderLiveStat(widget.label, widget.value, widget.tone, widget.series)
     })
@@ -1200,6 +1172,28 @@ function renderTopTable(title, rows) {
   )
 }
 
+// renderEdgeTraffic is the panel's traffic row: requests and 5xx errors in the edge's last heartbeat window, and a
+// sparkline of the heartbeats since the page opened. It re-renders on every heartbeat (chartTick).
+function renderEdgeTraffic(recordId, chartTick) {
+  void chartTick
+  const latest = edgeRecordsById[recordId]
+  if (!latest) return null
+  const stats = normalizeStats(latest.stats)
+  const requests = stats.requests || 0
+  const errors = stats.errors || 0
+  const { requests: reqSeries, errors: errSeries } = edgeTrafficFromHistory(latest.edge_id)
+  return t.div(
+    { className: 'live-edge-traffic' },
+    t.div(
+      { className: 'live-stat-value live-stat-value-split' },
+      t.span({ className: 'ok' }, `${requests} req`),
+      t.span({ className: 'live-stat-sep' }, ' · '),
+      t.span({ className: errors ? 'warn' : '' }, `${errors} err`)
+    ),
+    renderDualLineSpark(reqSeries, errSeries, errors > 0)
+  )
+}
+
 function renderEdgePanel(edge) {
   const latest = edgeRecordsById[edge.id] || edge
   const stats = normalizeStats(latest.stats)
@@ -1223,6 +1217,7 @@ function renderEdgePanel(edge) {
       { id: liveEdgeMetaId(edge.id), className: 'live-meta m-0' },
       `Last seen ${formatLastSeen(latest.last_seen)} · ${history.length} heartbeats this session`
     ),
+    () => renderEdgeTraffic(edge.id, livePage.platform.edgeChartTick),
     renderCountryHeatmap(edge.id),
     t.div(
       { className: 'grid sm' },
@@ -1239,12 +1234,490 @@ app.store.headerLinks.push({
   label: 'Live',
 })
 
+// Fleet map: one dot per edge at its region's airport, coloured by how long ago its last heartbeat arrived. Edges beat
+// every 10 s; the mothership marks an edge stale after 30 s without one and offline after 60 s, and so does the map.
+const FLEET_AT_RISK_MS = 30000
+const FLEET_DOWN_MS = 60000
+const FLEET_MAP_ID = 'live-fleet-map'
+const FLEET_SUMMARY_ID = 'live-fleet-summary'
+const FLEET_STATES = {
+  ok: { label: 'heartbeat', color: '#2fb36d' },
+  risk: { label: 'at risk', color: '#e8b339' },
+  down: { label: 'no heartbeat', color: '#e5484d' },
+}
+// Region slugs are airport codes; these are the airports' coordinates. A new region needs a row here.
+const REGION_LL = {
+  ams: [52.31, 4.76],
+  atl: [33.64, -84.43],
+  blr: [13.2, 77.71],
+  bom: [19.09, 72.87],
+  cdg: [49.01, 2.55],
+  del: [28.56, 77.1],
+  dfw: [32.9, -97.04],
+  ewr: [40.69, -74.17],
+  fra: [50.04, 8.56],
+  hnl: [21.32, -157.92],
+  icn: [37.46, 126.44],
+  itm: [34.79, 135.44],
+  jnb: [-26.14, 28.25],
+  lax: [33.94, -118.41],
+  lhr: [51.47, -0.45],
+  mad: [40.49, -3.57],
+  man: [53.35, -2.28],
+  mel: [-37.67, 144.84],
+  mex: [19.44, -99.07],
+  mia: [25.79, -80.29],
+  nrt: [35.77, 140.39],
+  ord: [41.98, -87.9],
+  sao: [-23.43, -46.47],
+  scl: [-33.39, -70.79],
+  sea: [47.45, -122.31],
+  sfo: [37.62, -122.38],
+  sgp: [1.36, 103.99],
+  sjc: [37.36, -121.93],
+  sto: [59.65, 17.92],
+  syd: [-33.95, 151.18],
+}
+const fleetBeatAt = {} // edge record id -> when its last heartbeat arrived (browser clock, ms)
+const fleetSeen = {} // edge record id -> the last_seen value that heartbeat set
+let fleetMap = null
+let fleetView = null // the map's center and zoom, kept while the Map tab is closed
+let fleetMounting = false
+let fleetTimerStarted = false
+
+// noteFleetBeat records a heartbeat. On the first load the record's last_seen is the time; after that a realtime
+// update counts as a heartbeat only when last_seen changed (the mothership's stale/offline marks don't change it), and
+// its time is when it arrived here, so the browser's clock being off doesn't colour anything.
+function noteFleetBeat(record, live) {
+  const seen = String(record.last_seen || '')
+  if (fleetSeen[record.id] === seen) return
+  const hadOne = record.id in fleetSeen
+  fleetSeen[record.id] = seen
+  if (live && hadOne) {
+    fleetBeatAt[record.id] = Date.now()
+    return
+  }
+  const t = Date.parse(seen.replace(' ', 'T'))
+  fleetBeatAt[record.id] = Number.isFinite(t) ? Math.min(t, Date.now()) : 0
+}
+
+function forgetFleetEdge(id) {
+  delete fleetBeatAt[id]
+  delete fleetSeen[id]
+}
+
+function formatAge(ms) {
+  if (!Number.isFinite(ms)) return 'never'
+  const s = Math.max(0, Math.round(ms / 1000))
+  if (s < 120) return `${s}s ago`
+  const m = Math.round(s / 60)
+  return m < 120 ? `${m} min ago` : `${Math.round(m / 60)} h ago`
+}
+
+function fleetEdgeState(edge, now) {
+  const at = fleetBeatAt[edge.id]
+  const age = at ? now - at : Infinity
+  let key = 'ok'
+  if (edge.status === 'offline' || age > FLEET_DOWN_MS) key = 'down'
+  else if (edge.status === 'stale' || age > FLEET_AT_RISK_MS) key = 'risk'
+  return { key, ...FLEET_STATES[key], age: formatAge(age) }
+}
+
+async function ensureFleetMap() {
+  const el = document.getElementById(FLEET_MAP_ID)
+  if (fleetMap && (fleetMap.container !== el || !document.body.contains(fleetMap.container))) {
+    fleetMap.map.remove() // the Map tab was closed or re-rendered; mount again on the new element
+    fleetMap = null
+  }
+  if (fleetMap || fleetMounting || !el || el.offsetHeight < 8) return
+  fleetMounting = true
+  try {
+    const L = await loadLeaflet()
+    const map = L.map(el, {
+      center: fleetView ? fleetView.center : [25, 10],
+      zoom: fleetView ? fleetView.zoom : 2,
+      minZoom: 1,
+      maxZoom: 10,
+      worldCopyJump: true,
+    })
+    L.tileLayer(LIVE_MAP_TILE_URL, { attribution: LIVE_MAP_ATTRIBUTION, maxZoom: 19 }).addTo(map)
+    map.on('moveend zoomend', () => (fleetView = { center: map.getCenter(), zoom: map.getZoom() }))
+    map.on('click', () => livePage?.data?.selectedEdgeId && selectFleetEdge(livePage.data.selectedEdgeId))
+    fleetMap = { map, L, container: el, markers: {}, fitted: !!fleetView }
+    setTimeout(() => map.invalidateSize(false), 120)
+    updateFleetMap()
+  } catch (err) {
+    console.error('[live] fleet map mount failed', err)
+    el.classList.add('live-leaflet-host-error')
+  } finally {
+    fleetMounting = false
+  }
+}
+
+function updateFleetMap() {
+  syncFleetSidebar()
+  const now = Date.now()
+  const edges = Object.values(edgeRecordsById).sort((a, b) => edgeDisplayName(a).localeCompare(edgeDisplayName(b)))
+  const counts = { ok: 0, risk: 0, down: 0 }
+  const problems = []
+  const unplaced = []
+
+  for (const edge of edges) {
+    const st = fleetEdgeState(edge, now)
+    counts[st.key]++
+    if (st.key !== 'ok') problems.push({ name: edgeDisplayName(edge), st })
+    const ll = REGION_LL[edge.region]
+    if (!ll) unplaced.push(edgeDisplayName(edge))
+    if (!fleetMap || !ll) continue
+    let m = fleetMap.markers[edge.id]
+    if (!m) {
+      m = fleetMap.L.circleMarker(ll, { radius: 7, weight: 2, color: '#0a0e14', fillOpacity: 0.95 }).addTo(fleetMap.map)
+      m.bindTooltip('', { direction: 'top', offset: [0, -6] })
+      m.on('click', (e) => {
+        fleetMap.L.DomEvent.stopPropagation(e) // not also a click on the map, which closes the sidebar
+        selectFleetEdge(edge.id)
+      })
+      fleetMap.markers[edge.id] = m
+    }
+    const selected = livePage?.data?.selectedEdgeId === edge.id
+    m.setStyle({
+      fillColor: st.color,
+      radius: selected || st.key !== 'ok' ? 9 : 7,
+      color: selected ? '#ffffff' : '#0a0e14',
+      weight: selected ? 3 : 2,
+    })
+    m.setTooltipContent(
+      `<strong>${escapeHtml(edgeDisplayName(edge))}</strong> · ${escapeHtml(edge.region || '?')}<br>` +
+        `${st.label}, last heartbeat ${st.age}`
+    )
+    if (st.key !== 'ok' || selected) m.bringToFront()
+  }
+
+  if (fleetMap) {
+    for (const id of Object.keys(fleetMap.markers)) {
+      if (!edgeRecordsById[id]) {
+        fleetMap.markers[id].remove()
+        delete fleetMap.markers[id]
+      }
+    }
+    const placed = Object.values(fleetMap.markers)
+    if (!fleetMap.fitted && placed.length) {
+      fleetMap.map.fitBounds(fleetMap.L.featureGroup(placed).getBounds(), { padding: [24, 24] })
+      fleetMap.fitted = true
+    }
+  }
+
+  const summary = document.getElementById(FLEET_SUMMARY_ID)
+  if (!summary) return
+  if (!edges.length) {
+    summary.textContent = 'Waiting for edges…'
+    return
+  }
+  const dot = (key) => `<span class="live-fleet-dot" style="background:${FLEET_STATES[key].color}"></span>`
+  let html =
+    `${dot('ok')}${counts.ok} heartbeat · ${dot('risk')}${counts.risk} at risk · ${dot('down')}${counts.down} ` +
+    `no heartbeat`
+  if (problems.length) {
+    html +=
+      '<br>' +
+      problems.map(({ name, st }) => `${dot(st.key)}<strong>${escapeHtml(name)}</strong> ${st.label}, ${st.age}`).join(' · ')
+  }
+  if (unplaced.length) html += `<br>No map location for: ${escapeHtml(unplaced.join(', '))}`
+  const rate = liveRateText()
+  if (rate) html += `<br>${escapeHtml(rate)}`
+  if (!livePage?.data?.selectedEdgeId) html += '<br><span class="live-meta">Click an edge for its details.</span>'
+  summary.innerHTML = html
+}
+
+function startFleetTimer() {
+  if (fleetTimerStarted) return
+  fleetTimerStarted = true
+  setInterval(() => {
+    syncLiveSubscription()
+    if (!location.hash.startsWith('#/live')) return
+    void ensureFleetMap()
+    updateFleetMap()
+  }, 1000)
+}
+
+// selectFleetEdge shows an edge's card under the map; clicking the shown edge again hides it.
+let fleetSelected = '' // selectedEdgeId, readable while rendering without re-rendering on every click
+
+// selectFleetEdge opens the sidebar with an edge's card; clicking the shown edge again closes it.
+function selectFleetEdge(id) {
+  const data = livePage?.data
+  if (!data) return
+  const next = data.selectedEdgeId === id ? '' : id
+  fleetSelected = next
+  data.selectedEdgeId = next
+  if (next) data.shownEdgeId = next
+  updateFleetMap()
+  if (next) setTimeout(scheduleLiveMapSync, 0) // mount its heatmap once the card is in the page
+}
+
+// syncFleetSidebar slides the sidebar open or shut to match the selection.
+function syncFleetSidebar() {
+  document.querySelector('.live-fleet-sidebar')?.classList.toggle('open', !!fleetSelected)
+}
+
+// After the sidebar slides, the map (and the card's heatmap) changed size: Leaflet has to measure again.
+function onFleetSidebarSlid(e) {
+  if (e.target !== e.currentTarget) return
+  fleetMap?.map.invalidateSize({ pan: false })
+  const shown = livePage?.data?.shownEdgeId
+  if (shown) countryMapsByEdgeId[shown]?.map?.invalidateSize(false)
+}
+
+function renderSidebarBody(id) {
+  const edge = id && edgeRecordsById[id]
+  return edge ? renderEdgePanel(edge) : null
+}
+
+// Live requests: while the Map tab is open the page subscribes to the mothership's requests topic, which tells the
+// edges to send a sample of the requests entering them every second (pockethost-go edge/live.go). Each sampled
+// request is drawn on a canvas over the map: a point flying from the edge it entered to the edge that served it, or a
+// pulse on the edge when it served the request itself. Green 2xx/3xx, yellow 4xx, red 5xx. The legend shows the real
+// request rate and how many of those are drawn.
+const LIVE_REQUESTS_TOPIC = 'mothership/live/requests'
+const SHOTS_MAX = 600 // points in flight at once; more are dropped
+const SHOT_SPREAD_MS = 950 // a batch covers about a second: spread its points over the next second
+const liveShots = []
+const liveRate = [] // { t, total, shown } per batch received, for the req/s line
+let liveSubscribed = false
+let liveSubscribing = false
+let shotCanvas = null
+let shotFrame = 0
+
+function shotColor(status) {
+  if (status >= 500) return [248, 113, 113]
+  if (status >= 400) return [251, 191, 36]
+  return [74, 222, 128]
+}
+
+function edgeLatLngById() {
+  const out = {}
+  for (const e of Object.values(edgeRecordsById)) {
+    const ll = REGION_LL[e.region]
+    if (ll) out[e.edge_id] = ll
+  }
+  return out
+}
+
+function onLiveBatch(batch) {
+  if (typeof batch === 'string') {
+    try {
+      batch = JSON.parse(batch)
+    } catch {
+      return
+    }
+  }
+  if (!batch || !Array.isArray(batch.events)) return
+  const now = performance.now()
+  liveRate.push({ t: now, total: Number(batch.total) || 0, shown: batch.events.length })
+  const lls = edgeLatLngById()
+  for (const ev of batch.events) {
+    if (liveShots.length >= SHOTS_MAX) break
+    const from = lls[ev.from]
+    const to = lls[ev.to] || from
+    if (!from) continue
+    const local = ev.to === ev.from || !lls[ev.to]
+    liveShots.push({
+      from,
+      to,
+      local,
+      color: shotColor(ev.status),
+      start: now + Math.random() * SHOT_SPREAD_MS,
+      dur: local ? 900 : 1100 + Math.min(900, Math.hypot(to[0] - from[0], to[1] - from[1]) * 6),
+    })
+  }
+  startShotLoop()
+}
+
+function syncLiveSubscription() {
+  const want = location.hash.startsWith('#/live') && livePage?.data?.tab === 'map'
+  if (want === liveSubscribed || liveSubscribing) return
+  liveSubscribing = true
+  const done = (subscribed) => {
+    liveSubscribed = subscribed
+    liveSubscribing = false
+  }
+  if (want) {
+    app.pb.realtime
+      .subscribe(LIVE_REQUESTS_TOPIC, (e) => onLiveBatch(e))
+      .then(() => done(true))
+      .catch((err) => {
+        console.error('[live] requests subscribe failed', err)
+        done(false)
+      })
+  } else {
+    liveShots.length = 0
+    app.pb.realtime
+      .unsubscribe(LIVE_REQUESTS_TOPIC)
+      .catch(() => {})
+      .finally(() => done(false))
+  }
+}
+
+// liveRateText is the legend's line about live requests, from the batches of the last few seconds.
+function liveRateText() {
+  const now = performance.now()
+  while (liveRate.length && now - liveRate[0].t > 5000) liveRate.shift()
+  if (!liveSubscribed) return ''
+  if (!liveRate.length) return 'Live requests: waiting for the edges (up to 10 s)…'
+  const secs = 5
+  const total = liveRate.reduce((n, b) => n + b.total, 0) / secs
+  const shown = liveRate.reduce((n, b) => n + b.shown, 0) / secs
+  const fmt = (n) => (n >= 10 ? Math.round(n) : n.toFixed(1))
+  return `Live requests: ${fmt(total)}/s across the fleet, ${fmt(shown)}/s drawn`
+}
+
+function ensureShotCanvas() {
+  const host = document.querySelector('.live-fleet-mapcol')
+  if (!host) return null
+  if (!shotCanvas || !host.contains(shotCanvas)) {
+    shotCanvas = document.createElement('canvas')
+    shotCanvas.className = 'live-fleet-shots'
+    host.appendChild(shotCanvas)
+  }
+  const dpr = window.devicePixelRatio || 1
+  const w = host.clientWidth
+  const h = host.clientHeight
+  if (shotCanvas.width !== Math.round(w * dpr) || shotCanvas.height !== Math.round(h * dpr)) {
+    shotCanvas.width = Math.round(w * dpr)
+    shotCanvas.height = Math.round(h * dpr)
+    shotCanvas.style.width = `${w}px`
+    shotCanvas.style.height = `${h}px`
+  }
+  return { ctx: shotCanvas.getContext('2d'), dpr, w, h }
+}
+
+function startShotLoop() {
+  if (!shotFrame) shotFrame = requestAnimationFrame(drawShots)
+}
+
+// The arc from a to b (container points) bends to one side by a fifth of its length.
+function arcPoint(a, b, t) {
+  const mx = (a.x + b.x) / 2
+  const my = (a.y + b.y) / 2
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const cx = mx - dy * 0.2
+  const cy = my + dx * 0.2
+  const u = 1 - t
+  return { x: u * u * a.x + 2 * u * t * cx + t * t * b.x, y: u * u * a.y + 2 * u * t * cy + t * t * b.y }
+}
+
+function drawShots() {
+  shotFrame = 0
+  const c = fleetMap && ensureShotCanvas()
+  if (!c) {
+    liveShots.length = 0
+    return
+  }
+  const { ctx, dpr, w, h } = c
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, w, h)
+  const now = performance.now()
+  const map = fleetMap.map
+  let live = 0
+  for (let i = 0; i < liveShots.length; i++) {
+    const s = liveShots[i]
+    const t = (now - s.start) / s.dur
+    if (t > 1) continue
+    liveShots[live++] = s
+    if (t < 0) continue
+    const a = map.latLngToContainerPoint(s.from)
+    const [r, g, b] = s.color
+    if (s.local) {
+      ctx.beginPath()
+      ctx.arc(a.x, a.y, 6 + t * 16, 0, Math.PI * 2)
+      ctx.strokeStyle = `rgba(${r},${g},${b},${(1 - t) * 0.8})`
+      ctx.lineWidth = 2
+      ctx.stroke()
+      continue
+    }
+    const bpt = map.latLngToContainerPoint(s.to)
+    for (let k = 6; k >= 0; k--) {
+      const tk = t - k * 0.035
+      if (tk < 0) continue
+      const p = arcPoint(a, bpt, tk)
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, k ? 2.2 - k * 0.2 : 3.2, 0, Math.PI * 2)
+      ctx.fillStyle = `rgba(${r},${g},${b},${k ? (1 - k / 7) * 0.5 : 1})`
+      ctx.fill()
+    }
+  }
+  liveShots.length = live
+  if (live) startShotLoop()
+}
+
+const LIVE_TABS = [
+  ['map', 'Map'],
+  ['platform', 'Platform'],
+  ['stats', 'Stats'],
+]
+
+function renderLiveTabs(data) {
+  return t.div(
+    { className: 'live-tabs' },
+    ...LIVE_TABS.map(([key, label]) =>
+      t.button(
+        {
+          type: 'button',
+          className: `live-tab${data.tab === key ? ' active' : ''}`,
+          onclick: (e) => {
+            e.preventDefault()
+            data.tab = key
+            if (key === 'map') setTimeout(scheduleLiveMapSync, 0) // the open edge's heatmap
+          },
+        },
+        label
+      )
+    )
+  )
+}
+
+// renderMapTab is the full-size fleet map with its legend, and a sidebar that slides in from the right with the
+// clicked edge's card, narrowing the map.
+function renderMapTab(data) {
+  return t.div(
+    { className: 'live-fleet-wrap' },
+    t.div(
+      { className: 'live-fleet-mapcol' },
+      t.div({ id: FLEET_MAP_ID, className: 'live-leaflet-host live-fleet-map' }),
+      t.div({ id: FLEET_SUMMARY_ID, className: 'live-fleet-legend' }, 'Waiting for edges…')
+    ),
+    t.aside(
+      { className: `live-fleet-sidebar${fleetSelected ? ' open' : ''}`, ontransitionend: onFleetSidebarSlid },
+      t.div(
+        { className: 'live-fleet-sidebar-inner' },
+        t.button(
+          {
+            type: 'button',
+            className: 'btn btn-sm btn-circle btn-transparent live-fleet-sidebar-close',
+            title: 'Close',
+            onclick: (e) => {
+              e.preventDefault()
+              if (fleetSelected) selectFleetEdge(fleetSelected)
+            },
+          },
+          t.i({ className: 'ri-close-line' })
+        ),
+        t.div({ className: 'live-fleet-sidebar-body' }, () => renderSidebarBody(data.shownEdgeId))
+      )
+    )
+  )
+}
+
 app.routes.superuserOnly('#/live', () => {
   if (!livePage) {
     livePage = {
       data: store({
         edges: [],
         error: '',
+        selectedEdgeId: '', // the edge clicked on the map; the sidebar is open while it's set
+        shownEdgeId: '', // the edge whose card the sidebar holds (kept while it slides shut)
+        tab: 'map', // map, platform or stats
         edgesSubscribed: false,
         platformSubscribed: false,
         viewStatsSubscribed: false,
@@ -1292,32 +1765,19 @@ app.routes.superuserOnly('#/live', () => {
         )
       ),
       () => (data.error ? t.div({ className: 'txt-danger m-b-base' }, data.error) : null),
+      () => renderLiveTabs(data),
+      () => (data.tab === 'map' ? renderMapTab(data) : null),
       () =>
-        renderPlatformPanel(
-          platform,
-          data.edges,
-          growth,
-          () => void refreshLivePlatform(livePage),
-          platform.chartTick + platform.edgeChartTick
-        ),
-      () => renderViewStatsPanel(viewStats),
-      t.h2({ className: 'live-section-heading live-divider' }, 'Edges'),
-      () =>
-        data.edges.length
-          ? t.div(
-              { className: 'grid sm' },
-              ...data.edges.map((edge) =>
-                t.div({ className: 'col-lg-6 col-md-12 m-b-base', key: edge.id }, renderEdgePanel(edge))
-              )
+        data.tab === 'platform'
+          ? renderPlatformPanel(
+              platform,
+              data.edges,
+              growth,
+              () => void refreshLivePlatform(livePage),
+              platform.chartTick
             )
-          : t.div(
-              { className: 'live-empty' },
-              t.p({ className: 'm-0' }, 'No edges reporting yet.'),
-              t.p(
-                { className: 'm-t-10 m-b-0 txt-hint' },
-                'Start an edge daemon with mothership credentials configured.'
-              )
-            )
+          : null,
+      () => (data.tab === 'stats' ? renderViewStatsPanel(viewStats) : null)
     )
   )
 })
@@ -1504,6 +1964,7 @@ async function loadViewStats(viewStats) {
 function startLivePage(livePage) {
   const { data, platform, growth, viewStats } = livePage
   ensureLiveMapWatcher()
+  startFleetTimer()
   void loadLeaflet()
 
   async function loadEdges() {
@@ -1512,6 +1973,7 @@ function startLivePage(livePage) {
       data.edges = await app.pb.collection('edges').getFullList({ sort: 'edge_id', ...NO_AUTO_CANCEL })
       for (const edge of data.edges) {
         edgeRecordsById[edge.id] = edge
+        noteFleetBeat(edge, false)
         trackLiveMapEdge(edge.id)
         rememberPoint(edge.edge_id, edge.stats)
         syncCountryHeatTargets(edge.id, normalizeStats(edge.stats).countries)
@@ -1530,6 +1992,7 @@ function startLivePage(livePage) {
     app.pb.collection('edges').subscribe('*', (event) => {
       const record = event.record
       edgeRecordsById[record.id] = record
+      noteFleetBeat(record, true)
       rememberPoint(record.edge_id, record.stats)
       syncCountryHeatTargets(record.id, normalizeStats(record.stats).countries)
 
@@ -1542,6 +2005,7 @@ function startLivePage(livePage) {
 
       if (event.action === 'delete') {
         delete edgeRecordsById[record.id]
+        forgetFleetEdge(record.id)
         pendingLiveMapEdgeIds.delete(record.id)
         data.edges = data.edges.filter((row) => row.id !== record.id)
         destroyCountryMap(record.id)

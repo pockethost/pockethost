@@ -12,10 +12,6 @@
   margin-top: 2px;
 }
 
-.page-live-edges .page-content {
-  max-width: 1200px;
-}
-
 .live-platform-panel {
   border: 1px solid var(--surfaceAlt2Color);
   border-radius: var(--lgBorderRadius);
@@ -174,10 +170,6 @@
 .live-stat-sep {
   color: var(--surfaceTxtHintColor);
   font-weight: 400;
-}
-
-.live-stat-edge-traffic {
-  grid-column: span 2;
 }
 
 .live-stat-users {
@@ -353,7 +345,6 @@
 }
 
 @media (max-width: 640px) {
-  .live-stat-edge-traffic,
   .live-stat-users,
   .live-stat-intervals {
     grid-column: span 1;
@@ -623,4 +614,147 @@
   font-size: 11px;
   overflow: auto;
   max-height: 220px;
+}
+
+
+.live-fleet-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: baseline;
+}
+
+.live-edge-traffic {
+  border: 1px solid var(--surfaceAlt2Color);
+  border-radius: var(--borderRadius);
+  background: var(--surfaceColor);
+  padding: 10px 12px;
+}
+
+.live-fleet-map .leaflet-interactive {
+  cursor: pointer;
+}
+
+
+.live-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: var(--smSpacing);
+  border-bottom: 1px solid var(--surfaceAlt2Color);
+}
+
+.live-tab {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 8px 14px;
+  color: var(--surfaceTxtHintColor);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.live-tab:hover {
+  color: var(--bodyColor);
+}
+
+.live-tab.active {
+  color: var(--bodyColor);
+  border-bottom-color: var(--accentColor);
+}
+
+/* Map tab: the map fills the window below the tabs, its legend floats over it, and the clicked edge's card slides in
+   from the right as a sidebar that narrows the map. The close button sits outside the sidebar's scrolling body. */
+.live-fleet-wrap {
+  display: flex;
+  height: calc(100vh - 210px);
+  min-height: 420px;
+  border: 1px solid color-mix(in srgb, var(--accentColor) 12%, var(--surfaceAlt2Color));
+  border-radius: var(--borderRadius);
+  overflow: hidden;
+}
+
+.live-fleet-mapcol {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.live-leaflet-host.live-fleet-map {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.live-fleet-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 1000;
+  max-width: min(520px, calc(100% - 24px));
+  padding: 8px 12px;
+  border: 1px solid var(--surfaceAlt2Color);
+  border-radius: var(--borderRadius);
+  background: color-mix(in srgb, var(--surfaceColor) 90%, transparent);
+  font-size: var(--smFontSize);
+  line-height: 1.7;
+}
+
+.live-fleet-sidebar {
+  flex: 0 0 auto;
+  width: 0;
+  overflow: hidden;
+  background: var(--surfaceAlt1Color);
+  border-left: 0 solid var(--surfaceAlt2Color);
+  transition: width 0.25s ease;
+}
+
+.live-fleet-sidebar.open {
+  width: 460px;
+  border-left-width: 1px;
+}
+
+.live-fleet-sidebar-inner {
+  position: relative;
+  width: 460px;
+  height: 100%;
+}
+
+.live-fleet-sidebar-body {
+  height: 100%;
+  overflow-y: auto;
+}
+
+.live-fleet-sidebar-body .live-edge-panel {
+  height: auto;
+  min-height: 100%;
+  border: 0;
+  border-radius: 0;
+}
+
+.live-fleet-sidebar .live-edge-header {
+  padding-right: 44px; /* room for the close button */
+}
+
+.live-fleet-sidebar-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 2;
+}
+
+.live-fleet-sidebar .grid > [class*='col-'] {
+  width: 100%;
+  max-width: 100%;
+  flex: 0 0 100%;
+}
+
+.live-fleet-shots {
+  position: absolute;
+  inset: 0;
+  z-index: 500; /* over the map, under the legend */
+  pointer-events: none;
 }
