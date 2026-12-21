@@ -154,6 +154,18 @@ CGO_ENABLED=0 go build -trimpath -o pockethost ./cmd/pockethost
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o pockethost ./cmd/pockethost   # for the servers
 ```
 
+### The admin's Live page
+
+`mothershipapp/app/pb_admin_ext/live/` is static JS and CSS. To work on it against the running mothership without a
+build or deploy:
+
+```sh
+node scripts/live-dev-proxy.mjs   # http://127.0.0.1:8099/_/#/live; PORT, UPSTREAM, LIVE_DIR override
+```
+
+It serves the local `live/` files and passes everything else to `UPSTREAM` (default `https://mothership.pockethost.io`).
+Sign in with a superuser of that mothership; anything the page writes goes there.
+
 ## Releases
 
 `pockethost` has its own versions, starting at `v5.0.0-alpha.1` (above the npm `pockethost` CLI's 4.x, which it will
