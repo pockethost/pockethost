@@ -176,10 +176,6 @@
   font-weight: 400;
 }
 
-.live-stat-edge-traffic {
-  grid-column: span 2;
-}
-
 .live-stat-users {
   grid-column: span 2;
 }
@@ -353,7 +349,6 @@
 }
 
 @media (max-width: 640px) {
-  .live-stat-edge-traffic,
   .live-stat-users,
   .live-stat-intervals {
     grid-column: span 1;
@@ -636,4 +631,11 @@
   border-radius: 50%;
   margin-right: 5px;
   vertical-align: baseline;
+}
+
+.live-edge-traffic {
+  border: 1px solid var(--surfaceAlt2Color);
+  border-radius: var(--borderRadius);
+  background: var(--surfaceColor);
+  padding: 10px 12px;
 }

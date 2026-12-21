@@ -999,20 +999,6 @@ function renderGrowthChart(series, loading, updatedAt) {
   )
 }
 
-function renderEdgeTrafficWidget(widget) {
-  return t.div(
-    { className: 'live-stat live-stat-edge-traffic' },
-    t.div({ className: 'live-stat-label' }, widget.label),
-    t.div(
-      { className: 'live-stat-value live-stat-value-split' },
-      t.span({ className: 'ok' }, `${widget.requests} req`),
-      t.span({ className: 'live-stat-sep' }, ' · '),
-      t.span({ className: widget.errors ? 'warn' : '' }, `${widget.errors} err`)
-    ),
-    renderDualLineSpark(widget.reqSeries, widget.errSeries, widget.errors > 0)
-  )
-}
-
 function renderLiveStat(label, value, tone, seriesValues) {
   return t.div(
     { className: 'live-stat' },
@@ -1044,25 +1030,6 @@ function buildLiveWidgets(platform, edges) {
   })
 
   return widgets
-}
-
-// renderEdgeTrafficGrid is one card per edge: requests and 5xx errors in its last heartbeat window, with sparklines.
-function renderEdgeTrafficGrid(edges, chartTick) {
-  void chartTick
-  return t.div(
-    { className: 'live-platform-grid live-widget-grid m-b-base' },
-    ...(edges || []).map((edge) => {
-      const stats = normalizeStats((edgeRecordsById[edge.id] || edge).stats)
-      const { requests: reqSeries, errors: errSeries } = edgeTrafficFromHistory(edge.edge_id)
-      return renderEdgeTrafficWidget({
-        label: edgeDisplayName(edge),
-        requests: stats.requests || 0,
-        errors: stats.errors || 0,
-        reqSeries,
-        errSeries,
-      })
-    })
-  )
 }
 
 function renderWidgetGrid(widgets) {
@@ -1205,6 +1172,28 @@ function renderTopTable(title, rows) {
   )
 }
 
+// renderEdgeTraffic is the panel's traffic row: requests and 5xx errors in the edge's last heartbeat window, and a
+// sparkline of the heartbeats since the page opened. It re-renders on every heartbeat (chartTick).
+function renderEdgeTraffic(recordId, chartTick) {
+  void chartTick
+  const latest = edgeRecordsById[recordId]
+  if (!latest) return null
+  const stats = normalizeStats(latest.stats)
+  const requests = stats.requests || 0
+  const errors = stats.errors || 0
+  const { requests: reqSeries, errors: errSeries } = edgeTrafficFromHistory(latest.edge_id)
+  return t.div(
+    { className: 'live-edge-traffic' },
+    t.div(
+      { className: 'live-stat-value live-stat-value-split' },
+      t.span({ className: 'ok' }, `${requests} req`),
+      t.span({ className: 'live-stat-sep' }, ' · '),
+      t.span({ className: errors ? 'warn' : '' }, `${errors} err`)
+    ),
+    renderDualLineSpark(reqSeries, errSeries, errors > 0)
+  )
+}
+
 function renderEdgePanel(edge) {
   const latest = edgeRecordsById[edge.id] || edge
   const stats = normalizeStats(latest.stats)
@@ -1228,6 +1217,7 @@ function renderEdgePanel(edge) {
       { id: liveEdgeMetaId(edge.id), className: 'live-meta m-0' },
       `Last seen ${formatLastSeen(latest.last_seen)} · ${history.length} heartbeats this session`
     ),
+    () => renderEdgeTraffic(edge.id, livePage.platform.edgeChartTick),
     renderCountryHeatmap(edge.id),
     t.div(
       { className: 'grid sm' },
@@ -1499,7 +1489,6 @@ app.routes.superuserOnly('#/live', () => {
         ),
       () => renderViewStatsPanel(viewStats),
       t.h2({ className: 'live-section-heading live-divider' }, 'Edges'),
-      () => (data.edges.length ? renderEdgeTrafficGrid(data.edges, platform.edgeChartTick) : null),
       () =>
         data.edges.length
           ? t.div(
