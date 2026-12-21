@@ -6,6 +6,8 @@ description: Access PocketBase instance files over SFTP with Ed25519 SSH keys on
 
 > **PocketHost is retiring SFTP file access on February 6, 2027.** Move to the [PocketHost CLI](/docs/cli) for code (`pockethost deploy`, `dev`, `pull`) and to PocketBase's backups for your data. See [Service update: SFTP sunset and CLI upgrade](/blog/sftp-sunset).
 
+> **SFTP reaches only instances in San Francisco.** An instance you moved to another [region](/docs/regions) doesn't appear over SFTP. Update it with the [PocketHost CLI](/docs/cli) (`pockethost deploy`).
+
 PocketHost provides **SFTP** access to your instance files. Use it to upload hooks, migrations, and backups.
 
 Authentication is **Ed25519 SSH keys only**. There is no password login on SFTP. Manage keys under **Account → Keys** in the dashboard.

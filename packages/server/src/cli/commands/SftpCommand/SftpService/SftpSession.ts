@@ -1,7 +1,11 @@
 import { InstanceFields, Logger } from '@'
 import { open, stat } from 'fs/promises'
 import ssh2 from 'ssh2'
-import { isExpectedVfsClientError, isVfsNotFoundError } from '../../../../services/InstanceFileAccess/errors'
+import {
+  InstanceVfsUserError,
+  isExpectedVfsClientError,
+  isVfsNotFoundError,
+} from '../../../../services/InstanceFileAccess/errors'
 import { InstanceVfs, VfsEntry } from '../../../../services/InstanceFileAccess/InstanceVfs'
 
 type SFTPWrapper = ssh2.SFTPWrapper
@@ -63,6 +67,9 @@ const statusForError = (err: unknown) => {
   }
   return STATUS_CODE.FAILURE
 }
+
+/** The reason shown to the client for refusals it can act on (moved or suspended instance, wrong folder). */
+const messageForError = (err: unknown) => (err instanceof InstanceVfsUserError ? err.message : undefined)
 
 const logVfsError = (logger: Logger, err: unknown) => {
   if (isExpectedVfsClientError(err)) {
@@ -135,20 +142,20 @@ export const attachSftpSession = (sftp: SFTPWrapper, vfs: InstanceVfs, logger: L
         })
         .catch((err) => {
           logger.dbg(`REALPATH failed`, err)
-          sftp.status(reqid, statusForError(err))
+          sftp.status(reqid, statusForError(err), messageForError(err))
         })
     })
     .on('STAT', (reqid, path) => {
       vfs
         .stat(toVfsPath(path))
         .then((entry) => sftp.attrs(reqid, entryToAttrs(entry)))
-        .catch((err) => sftp.status(reqid, statusForError(err)))
+        .catch((err) => sftp.status(reqid, statusForError(err), messageForError(err)))
     })
     .on('LSTAT', (reqid, path) => {
       vfs
         .stat(toVfsPath(path))
         .then((entry) => sftp.attrs(reqid, entryToAttrs(entry)))
-        .catch((err) => sftp.status(reqid, statusForError(err)))
+        .catch((err) => sftp.status(reqid, statusForError(err), messageForError(err)))
     })
     .on('OPENDIR', (reqid, path) => {
       vfs
@@ -157,7 +164,7 @@ export const attachSftpSession = (sftp: SFTPWrapper, vfs: InstanceVfs, logger: L
           const handle = allocHandle({ type: 'dir', entries, index: 0 })
           sftp.handle(reqid, handle)
         })
-        .catch((err) => sftp.status(reqid, statusForError(err)))
+        .catch((err) => sftp.status(reqid, statusForError(err), messageForError(err)))
     })
     .on('READDIR', (reqid, handleBuf) => {
       const state = getHandle(handleBuf)
@@ -197,7 +204,7 @@ export const attachSftpSession = (sftp: SFTPWrapper, vfs: InstanceVfs, logger: L
           })
           sftp.handle(reqid, handle)
         })
-        .catch((err) => sftp.status(reqid, statusForError(err)))
+        .catch((err) => sftp.status(reqid, statusForError(err), messageForError(err)))
     })
     .on('READ', (reqid, handleBuf, offset, length) => {
       const state = getHandle(handleBuf)
@@ -215,7 +222,7 @@ export const attachSftpSession = (sftp: SFTPWrapper, vfs: InstanceVfs, logger: L
         })
         .catch((err: unknown) => {
           logVfsError(logger, err)
-          sftp.status(reqid, statusForError(err))
+          sftp.status(reqid, statusForError(err), messageForError(err))
         })
     })
     .on('WRITE', (reqid, handleBuf, offset, data) => {
@@ -228,7 +235,7 @@ export const attachSftpSession = (sftp: SFTPWrapper, vfs: InstanceVfs, logger: L
         .then(() => sftp.status(reqid, STATUS_CODE.OK))
         .catch((err: unknown) => {
           logVfsError(logger, err)
-          sftp.status(reqid, statusForError(err))
+          sftp.status(reqid, statusForError(err), messageForError(err))
         })
     })
     .on('CLOSE', (reqid, handleBuf) => {
@@ -250,7 +257,7 @@ export const attachSftpSession = (sftp: SFTPWrapper, vfs: InstanceVfs, logger: L
         })
         .catch((err) => {
           logVfsError(logger, err)
-          sftp.status(reqid, statusForError(err))
+          sftp.status(reqid, statusForError(err), messageForError(err))
         })
     })
     .on('FSTAT', (reqid, handleBuf) => {
@@ -277,31 +284,31 @@ export const attachSftpSession = (sftp: SFTPWrapper, vfs: InstanceVfs, logger: L
             })
           )
         )
-        .catch((err) => sftp.status(reqid, statusForError(err)))
+        .catch((err) => sftp.status(reqid, statusForError(err), messageForError(err)))
     })
     .on('MKDIR', (reqid, path) => {
       vfs
         .mkdir(toVfsPath(path))
         .then(() => sftp.status(reqid, STATUS_CODE.OK))
-        .catch((err) => sftp.status(reqid, statusForError(err)))
+        .catch((err) => sftp.status(reqid, statusForError(err), messageForError(err)))
     })
     .on('RMDIR', (reqid, path) => {
       vfs
         .delete(toVfsPath(path))
         .then(() => sftp.status(reqid, STATUS_CODE.OK))
-        .catch((err) => sftp.status(reqid, statusForError(err)))
+        .catch((err) => sftp.status(reqid, statusForError(err), messageForError(err)))
     })
     .on('REMOVE', (reqid, path) => {
       vfs
         .delete(toVfsPath(path))
         .then(() => sftp.status(reqid, STATUS_CODE.OK))
-        .catch((err) => sftp.status(reqid, statusForError(err)))
+        .catch((err) => sftp.status(reqid, statusForError(err), messageForError(err)))
     })
     .on('RENAME', (reqid, oldPath, newPath) => {
       vfs
         .rename(toVfsPath(oldPath), toVfsPath(newPath))
         .then(() => sftp.status(reqid, STATUS_CODE.OK))
-        .catch((err) => sftp.status(reqid, statusForError(err)))
+        .catch((err) => sftp.status(reqid, statusForError(err), messageForError(err)))
     })
     .on('SETSTAT', (reqid) => {
       sftp.status(reqid, STATUS_CODE.OK)

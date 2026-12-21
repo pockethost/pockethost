@@ -7,6 +7,7 @@ import {
   mkSingleton,
   MOTHERSHIP_URL,
   MothershipAdminClientService,
+  PH_EDGE_ID,
   PH_SFTP_HOST_KEY,
   PH_SFTP_PORT,
   SingletonBaseConfig,
@@ -46,6 +47,12 @@ export const sftpService = mkSingleton(async (config: SftpConfig) => {
 
   const { client: adminApi } = await MothershipAdminClientService()
   const adminClient = adminApi.client
+
+  /** SFTP serves only instances whose files are here; moved instances run on another edge. Fails startup if unknown. */
+  const edge = await adminClient
+    .collection(`edges`)
+    .getFirstListItem<{ id: string }>(adminClient.filter(`edge_id = {:id}`, { id: PH_EDGE_ID() }), { fields: `id` })
+  info(`SFTP serves instances on edge ${PH_EDGE_ID()} (${edge.id})`)
 
   const hostKey = ensureHostKey(PH_SFTP_HOST_KEY())
 
@@ -122,7 +129,8 @@ export const sftpService = mkSingleton(async (config: SftpConfig) => {
                 {
                   userId: auth.user.id,
                   instanceIds: auth.instanceIds,
-                }
+                },
+                { edgeRecordId: edge.id }
               )
               attachSftpSession(sftp, vfs, _sftpServiceLogger.child(username))
             })

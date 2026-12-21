@@ -6,6 +6,7 @@ import { fetchOwner } from '../MothershipAdminClientService/instanceOwners'
 import { InstanceVfsUserError, assertInstanceContext, isExpectedVfsClientError, isVfsNotFoundError } from './errors'
 import * as fsAsync from './fs-async'
 import { POWERED_OFF_ONLY } from './guards'
+import { instanceOnEdge, movedInstanceMessage } from './localEdge'
 import { VfsScope, instanceAllowedByScope } from './scope'
 import { fileAccessSuspension } from './suspension'
 
@@ -33,13 +34,20 @@ export class InstanceVfs {
   client: PocketBase
   cwd: string
   private scope?: VfsScope
+  /** When set, only instances on this edge (edges record id) are listed or reachable. */
+  private edgeRecordId?: string
 
-  constructor(client: PocketBase, logger: Logger, scope?: VfsScope) {
+  constructor(client: PocketBase, logger: Logger, scope?: VfsScope, options?: { edgeRecordId?: string }) {
     this.client = client
     this.log = logger.create(`InstanceVfs`)
     this.cwd = normalize(`/`.replace(WIN_SEP_REGEX, '/'))
     this._root = resolve(INSTANCES_ROOT() || process.cwd())
     this.scope = scope
+    this.edgeRecordId = options?.edgeRecordId
+  }
+
+  private onThisEdge(instance: InstanceFields) {
+    return !this.edgeRecordId || instanceOnEdge(instance, this.edgeRecordId)
   }
 
   /** OwnerId: the instance's owner (its instance_owners row; '' when it has none). */
@@ -55,7 +63,8 @@ export class InstanceVfs {
 
   private async listAccessibleInstances(): Promise<InstanceFields[]> {
     if (!this.scope) {
-      return this.client.collection(`instances`).getFullList<InstanceFields>()
+      const all = await this.client.collection(`instances`).getFullList<InstanceFields>()
+      return all.filter((instance) => this.onThisEdge(instance))
     }
 
     // the user's instances: those with an instance_owners row for them
@@ -63,7 +72,9 @@ export class InstanceVfs {
       filter: `instance_owners_via_instance.user ?= ${JSON.stringify(this.scope.userId)}`,
     })
 
-    return instances.filter((instance) => instanceAllowedByScope(this.scope, instance.id, this.scope!.userId))
+    return instances.filter(
+      (instance) => this.onThisEdge(instance) && instanceAllowedByScope(this.scope, instance.id, this.scope!.userId)
+    )
   }
 
   get root() {
@@ -104,6 +115,10 @@ export class InstanceVfs {
       }
       const owner = await fetchOwner(this.client, instance.id)
       this.assertInstanceAccess(instance, owner?.user ?? '')
+      /** A moved instance runs on another edge: refuse it here, before its folder would be created. */
+      if (!this.onThisEdge(instance)) {
+        throw new InstanceVfsUserError(movedInstanceMessage(instance.subdomain))
+      }
       /** Checked before ensureInstanceDirectoryStructure so archived instances are never recreated. */
       const suspension = fileAccessSuspension(owner?.expand?.user, instance)
       if (suspension) {
