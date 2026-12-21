@@ -5,7 +5,7 @@
   import RegionSelect from '$components/RegionSelect.svelte'
   import { findingsState, fixedInAdmin, sortedFindings } from '$lib/duplicateFindings'
   import { INSTANCE_BARE_HOST, PUBLIC_HTTP_PROTOCOL } from '$lib/appEnv'
-  import { migratedTo } from '$lib/regionMove'
+  import { copyStalled, migratedTo, moveCopyState } from '$lib/regionMove'
   import { client } from '$src/pocketbase-client'
   import { isInstanceFullyOff } from '$util/instancePower'
   import { freeCopyName, freeSuffixedName, nameProblem } from '$util/instanceName'
@@ -155,9 +155,16 @@
   $: originalOff = !!original && isInstanceFullyOff(original)
   $: offDone = !!copyId || (nameDone && originalOff)
 
-  // Step 3: copy
-  $: copyDone = copy?.duplicateStatus === 'ready'
-  $: copyFailed = copy?.duplicateStatus === 'failed'
+  // Step 3: copy. The list counts as loaded only once the original is in it, so a failed load never reads as a
+  // deleted copy.
+  $: copyState = moveCopyState(copyId, copy, $globalInstancesStoreReady && !!original)
+  $: copyDone = copyState === 'ready'
+  $: copyFailed = copyState === 'failed'
+  let now = Date.now()
+  const tick = setInterval(() => (now = Date.now()), 30_000)
+  onDestroy(() => clearInterval(tick))
+  /** Still copying after half an hour: offer Start over. */
+  $: copyStuck = copyState === 'copying' && copyStalled(copy?.created, now)
 
   // Step 4: the move checks the copy's edge ran (pocketone check). Done once nothing blocks and the owner pressed
   // Continue (checked=1); a copy made before the checks shipped has no report and skips it.
@@ -273,6 +280,7 @@
     if (!region || noRoom || nameError !== '') return
     name = name.trim().toLowerCase()
     chosen = true
+    copyRemoved = false
   }
 
   const powerOff = () => run(() => setPower(original!, false))
@@ -323,18 +331,41 @@
         await deleteInstance({ id: c.id })
         globalInstancesStore.update(({ [c.id]: _, ...rest }) => rest)
       }
-      copyId = ''
-      tested = false
-      checked = false
-      origName = ''
-      chosen = false
-      touched = false
-      suggestedFor = ''
-      health = {}
-      bothStarted = false
-      typedName = ''
-      await clearParams()
+      copyRemoved = false
+      await reset()
     })
+
+  /** Back to step 1, with nothing saved in the URL or this browser. The instances aren't touched. */
+  const reset = async () => {
+    copyId = ''
+    tested = false
+    checked = false
+    origName = ''
+    asName = ''
+    legacyName = ''
+    movedCname = ''
+    live = false
+    copyTempName = ''
+    parts = {}
+    chosen = false
+    touched = false
+    suggestedFor = ''
+    health = {}
+    originRegion = {}
+    bothStarted = false
+    liveStarted = false
+    typedName = ''
+    error = ''
+    await clearParams()
+  }
+
+  // The copy saved in this browser was deleted (on its own page, or in another browser): start again from step 1. Not
+  // while Start over runs, which deletes the copy itself.
+  let copyRemoved = false
+  $: if (copyState === 'gone' && !busy) {
+    copyRemoved = true
+    void reset()
+  }
 
   // Safe to run again after a failure part way: each part checks what's already done.
   const makeLive = () =>
@@ -534,11 +565,15 @@
             </div>
 
             {#if n === 1 && n < step}
-              <p class="text-sm text-white/60 mt-2 ml-9">
-                {asName ? `${legacyName} → ${asName}` : (copy?.subdomain ?? name)} in {copy
-                  ? (copy.edge && $regionMap[copy.edge]?.name) || 'its new region'
-                  : ($regions ?? []).find((r) => r.id === region)?.name || region}
-              </p>
+              {@const who = asName ? `${legacyName} → ${asName}` : copy?.subdomain || name}
+              {@const where = copy
+                ? (copy.edge && $regionMap[copy.edge]?.name) || 'its new region'
+                : ($regions ?? []).find((r) => r.id === region)?.name || region}
+              {#if who || where}
+                <p class="text-sm text-white/60 mt-2 ml-9">
+                  {who || 'The copy'}{where ? ` in ${where}` : ''}
+                </p>
+              {/if}
             {/if}
             {#if n === 4 && n < step && checkState !== 'none'}
               <p class="text-sm text-white/60 mt-2 ml-9">
@@ -576,6 +611,11 @@
             {#if n === step}
               <div class="mt-3 ml-9 flex flex-col gap-3">
                 {#if n === 1}
+                  {#if copyRemoved}
+                    <p class="text-sm text-warning">
+                      The copy was removed, so the move starts again here. {original.subdomain} wasn't changed.
+                    </p>
+                  {/if}
                   <form class="flex flex-col gap-3" onsubmit={choose}>
                     <RegionSelect bind:value={region} />
                     {#if noRoom}
@@ -636,11 +676,27 @@
                       {original.subdomain} wasn't changed. Start over to try again, or
                       <a href="/support" class="text-primary hover:underline">contact support</a>.
                     </p>
-                  {:else}
-                    <p class="text-sm text-white/70">
-                      Copying into {copy?.subdomain ?? 'the copy'}… Large instances can take a few minutes. You can
-                      leave this page and come back.
+                  {:else if copyState === 'unknown'}
+                    <p class="text-sm text-warning">
+                      {copy?.subdomain} is in a state this page doesn't know ({copy?.duplicateStatus || 'no status'}).
                     </p>
+                    <p class="text-sm text-white/70">
+                      {original.subdomain} wasn't changed. Start over to try again, or
+                      <a href="/support" class="text-primary hover:underline">contact support</a>.
+                    </p>
+                  {:else if copyState === 'copying'}
+                    <p class="text-sm text-white/70">
+                      Copying into {copy?.subdomain}… Large instances can take a few minutes. You can leave this page
+                      and come back.
+                    </p>
+                    {#if copyStuck}
+                      <p class="text-sm text-white/70">
+                        This has taken more than half an hour. You can keep waiting, start over, or
+                        <a href="/support" class="text-primary hover:underline">contact support</a>.
+                      </p>
+                    {/if}
+                  {:else}
+                    <p class="text-sm text-white/70">Loading the copy…</p>
                   {/if}
                 {:else if n === 4 && copy}
                   <DuplicateFindings {copy} adminUrl={instanceUrl(copy)} />
@@ -752,14 +808,16 @@
                 {#if error}
                   <p class="text-sm text-warning">{error}</p>
                 {/if}
-                {#if copyId && !asName && n >= 3 && (n > 3 || copyFailed)}
+                {#if !asName && (copyId ? n > 3 || copyFailed || copyStuck || copyState === 'unknown' : n === 2 && !original.power)}
                   <button
                     type="button"
                     class="self-start text-sm text-white/50 hover:text-white underline cursor-pointer"
                     disabled={busy}
                     onclick={startOver}
                   >
-                    Start over: delete {copy?.subdomain ?? 'the copy'} and choose a region again
+                    {copy
+                      ? `Start over: delete ${copy.subdomain} and choose a region again`
+                      : 'Start over: choose a region again'}
                   </button>
                 {/if}
               </div>

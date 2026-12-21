@@ -52,3 +52,36 @@ export const instancesToMove = <T extends RegionMoveInstance>(
 /** Whether any of these runs PocketBase 0.22 or older (retiring on its own date). */
 export const anyLegacy = (instances: RegionMoveInstance[]) =>
   instances.some((i) => isLegacyPocketBaseVersion(i.version))
+
+/**
+ * Where the region wizard's copy stands. 'none': no copy made yet. 'loading': the instance list hasn't loaded. 'gone':
+ * the copy id saved in this browser names an instance the account no longer has (deleted). 'unknown': the copy has a
+ * duplicateStatus the wizard doesn't know. `listLoaded` is true only once the account's instances have loaded (the
+ * original is in the list), so a failed load never reads as a deleted copy.
+ */
+export type MoveCopyState = 'none' | 'loading' | 'gone' | 'copying' | 'ready' | 'failed' | 'unknown'
+
+export const moveCopyState = (
+  copyId: string,
+  copy: Pick<RegionMoveInstance, 'duplicateStatus'> | undefined,
+  listLoaded: boolean
+): MoveCopyState => {
+  if (!copyId) return 'none'
+  if (!copy) return listLoaded ? 'gone' : 'loading'
+  switch (copy.duplicateStatus) {
+    case 'copying':
+    case 'ready':
+    case 'failed':
+      return copy.duplicateStatus
+  }
+  return 'unknown'
+}
+
+/** How long a copy can stay 'copying' before the wizard offers Start over. */
+export const COPY_STALL_MS = 30 * 60_000
+
+/** Whether a copy made at `created` has been copying long enough to offer Start over. */
+export const copyStalled = (created: string | undefined, now: number) => {
+  const t = created ? Date.parse(created.replace(' ', 'T')) : NaN
+  return Number.isFinite(t) && now - t > COPY_STALL_MS
+}
