@@ -624,3 +624,16 @@
   overflow: auto;
   max-height: 220px;
 }
+
+.live-fleet-map {
+  height: 360px;
+}
+
+.live-fleet-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: baseline;
+}

@@ -1239,6 +1239,197 @@ app.store.headerLinks.push({
   label: 'Live',
 })
 
+// Fleet map: one dot per edge at its region's airport, coloured by how long ago its last heartbeat arrived. Edges beat
+// every 10 s; the mothership marks an edge stale after 30 s without one and offline after 60 s, and so does the map.
+const FLEET_AT_RISK_MS = 30000
+const FLEET_DOWN_MS = 60000
+const FLEET_MAP_ID = 'live-fleet-map'
+const FLEET_SUMMARY_ID = 'live-fleet-summary'
+const FLEET_STATES = {
+  ok: { label: 'heartbeat', color: '#2fb36d' },
+  risk: { label: 'at risk', color: '#e8b339' },
+  down: { label: 'no heartbeat', color: '#e5484d' },
+}
+// Region slugs are airport codes; these are the airports' coordinates. A new region needs a row here.
+const REGION_LL = {
+  ams: [52.31, 4.76],
+  atl: [33.64, -84.43],
+  blr: [13.2, 77.71],
+  bom: [19.09, 72.87],
+  cdg: [49.01, 2.55],
+  del: [28.56, 77.1],
+  dfw: [32.9, -97.04],
+  ewr: [40.69, -74.17],
+  fra: [50.04, 8.56],
+  hnl: [21.32, -157.92],
+  icn: [37.46, 126.44],
+  itm: [34.79, 135.44],
+  jnb: [-26.14, 28.25],
+  lax: [33.94, -118.41],
+  lhr: [51.47, -0.45],
+  mad: [40.49, -3.57],
+  man: [53.35, -2.28],
+  mel: [-37.67, 144.84],
+  mex: [19.44, -99.07],
+  mia: [25.79, -80.29],
+  nrt: [35.77, 140.39],
+  ord: [41.98, -87.9],
+  sao: [-23.43, -46.47],
+  scl: [-33.39, -70.79],
+  sea: [47.45, -122.31],
+  sfo: [37.62, -122.38],
+  sgp: [1.36, 103.99],
+  sjc: [37.36, -121.93],
+  sto: [59.65, 17.92],
+  syd: [-33.95, 151.18],
+}
+const fleetBeatAt = {} // edge record id -> when its last heartbeat arrived (browser clock, ms)
+const fleetSeen = {} // edge record id -> the last_seen value that heartbeat set
+let fleetMap = null
+let fleetMounting = false
+let fleetTimerStarted = false
+
+// noteFleetBeat records a heartbeat. On the first load the record's last_seen is the time; after that a realtime
+// update counts as a heartbeat only when last_seen changed (the mothership's stale/offline marks don't change it), and
+// its time is when it arrived here, so the browser's clock being off doesn't colour anything.
+function noteFleetBeat(record, live) {
+  const seen = String(record.last_seen || '')
+  if (fleetSeen[record.id] === seen) return
+  const hadOne = record.id in fleetSeen
+  fleetSeen[record.id] = seen
+  if (live && hadOne) {
+    fleetBeatAt[record.id] = Date.now()
+    return
+  }
+  const t = Date.parse(seen.replace(' ', 'T'))
+  fleetBeatAt[record.id] = Number.isFinite(t) ? Math.min(t, Date.now()) : 0
+}
+
+function forgetFleetEdge(id) {
+  delete fleetBeatAt[id]
+  delete fleetSeen[id]
+}
+
+function formatAge(ms) {
+  if (!Number.isFinite(ms)) return 'never'
+  const s = Math.max(0, Math.round(ms / 1000))
+  if (s < 120) return `${s}s ago`
+  const m = Math.round(s / 60)
+  return m < 120 ? `${m} min ago` : `${Math.round(m / 60)} h ago`
+}
+
+function fleetEdgeState(edge, now) {
+  const at = fleetBeatAt[edge.id]
+  const age = at ? now - at : Infinity
+  let key = 'ok'
+  if (edge.status === 'offline' || age > FLEET_DOWN_MS) key = 'down'
+  else if (edge.status === 'stale' || age > FLEET_AT_RISK_MS) key = 'risk'
+  return { key, ...FLEET_STATES[key], age: formatAge(age) }
+}
+
+async function ensureFleetMap() {
+  const el = document.getElementById(FLEET_MAP_ID)
+  if (fleetMap && (fleetMap.container !== el || !document.body.contains(fleetMap.container))) {
+    fleetMap.map.remove()
+    fleetMap = null
+  }
+  if (fleetMap || fleetMounting || !el || el.offsetHeight < 8) return
+  fleetMounting = true
+  try {
+    const L = await loadLeaflet()
+    const map = L.map(el, { center: [25, 10], zoom: 2, minZoom: 1, maxZoom: 10, worldCopyJump: true })
+    L.tileLayer(LIVE_MAP_TILE_URL, { attribution: LIVE_MAP_ATTRIBUTION, maxZoom: 19 }).addTo(map)
+    fleetMap = { map, L, container: el, markers: {}, fitted: false }
+    setTimeout(() => map.invalidateSize(false), 120)
+    updateFleetMap()
+  } catch (err) {
+    console.error('[live] fleet map mount failed', err)
+    el.classList.add('live-leaflet-host-error')
+  } finally {
+    fleetMounting = false
+  }
+}
+
+function updateFleetMap() {
+  const now = Date.now()
+  const edges = Object.values(edgeRecordsById).sort((a, b) => edgeDisplayName(a).localeCompare(edgeDisplayName(b)))
+  const counts = { ok: 0, risk: 0, down: 0 }
+  const problems = []
+  const unplaced = []
+
+  for (const edge of edges) {
+    const st = fleetEdgeState(edge, now)
+    counts[st.key]++
+    if (st.key !== 'ok') problems.push({ name: edgeDisplayName(edge), st })
+    const ll = REGION_LL[edge.region]
+    if (!ll) unplaced.push(edgeDisplayName(edge))
+    if (!fleetMap || !ll) continue
+    let m = fleetMap.markers[edge.id]
+    if (!m) {
+      m = fleetMap.L.circleMarker(ll, { radius: 7, weight: 2, color: '#0a0e14', fillOpacity: 0.95 }).addTo(fleetMap.map)
+      m.bindTooltip('', { direction: 'top', offset: [0, -6] })
+      fleetMap.markers[edge.id] = m
+    }
+    m.setStyle({ fillColor: st.color, radius: st.key === 'ok' ? 7 : 9 })
+    m.setTooltipContent(
+      `<strong>${escapeHtml(edgeDisplayName(edge))}</strong> · ${escapeHtml(edge.region || '?')}<br>` +
+        `${st.label}, last heartbeat ${st.age}`
+    )
+    if (st.key !== 'ok') m.bringToFront()
+  }
+
+  if (fleetMap) {
+    for (const id of Object.keys(fleetMap.markers)) {
+      if (!edgeRecordsById[id]) {
+        fleetMap.markers[id].remove()
+        delete fleetMap.markers[id]
+      }
+    }
+    const placed = Object.values(fleetMap.markers)
+    if (!fleetMap.fitted && placed.length) {
+      fleetMap.map.fitBounds(fleetMap.L.featureGroup(placed).getBounds(), { padding: [24, 24] })
+      fleetMap.fitted = true
+    }
+  }
+
+  const summary = document.getElementById(FLEET_SUMMARY_ID)
+  if (!summary) return
+  if (!edges.length) {
+    summary.textContent = 'Waiting for edges…'
+    return
+  }
+  const dot = (key) => `<span class="live-fleet-dot" style="background:${FLEET_STATES[key].color}"></span>`
+  let html =
+    `${dot('ok')}${counts.ok} heartbeat · ${dot('risk')}${counts.risk} at risk · ${dot('down')}${counts.down} ` +
+    `no heartbeat`
+  if (problems.length) {
+    html +=
+      '<br>' +
+      problems.map(({ name, st }) => `${dot(st.key)}<strong>${escapeHtml(name)}</strong> ${st.label}, ${st.age}`).join(' · ')
+  }
+  if (unplaced.length) html += `<br>No map location for: ${escapeHtml(unplaced.join(', '))}`
+  summary.innerHTML = html
+}
+
+function startFleetTimer() {
+  if (fleetTimerStarted) return
+  fleetTimerStarted = true
+  setInterval(() => {
+    if (!location.hash.startsWith('#/live')) return
+    void ensureFleetMap()
+    updateFleetMap()
+  }, 1000)
+}
+
+function renderFleetPanel() {
+  return t.div(
+    { className: 'live-platform-panel' },
+    t.div({ className: 'live-section-heading-row' }, t.h2({ className: 'live-section-heading m-0' }, 'Fleet')),
+    t.div({ id: FLEET_MAP_ID, className: 'live-leaflet-host live-fleet-map' }),
+    t.p({ id: FLEET_SUMMARY_ID, className: 'live-meta m-t-10 m-b-0' }, 'Waiting for edges…')
+  )
+}
+
 app.routes.superuserOnly('#/live', () => {
   if (!livePage) {
     livePage = {
@@ -1292,6 +1483,7 @@ app.routes.superuserOnly('#/live', () => {
         )
       ),
       () => (data.error ? t.div({ className: 'txt-danger m-b-base' }, data.error) : null),
+      renderFleetPanel(),
       () =>
         renderPlatformPanel(
           platform,
@@ -1504,6 +1696,7 @@ async function loadViewStats(viewStats) {
 function startLivePage(livePage) {
   const { data, platform, growth, viewStats } = livePage
   ensureLiveMapWatcher()
+  startFleetTimer()
   void loadLeaflet()
 
   async function loadEdges() {
@@ -1512,6 +1705,7 @@ function startLivePage(livePage) {
       data.edges = await app.pb.collection('edges').getFullList({ sort: 'edge_id', ...NO_AUTO_CANCEL })
       for (const edge of data.edges) {
         edgeRecordsById[edge.id] = edge
+        noteFleetBeat(edge, false)
         trackLiveMapEdge(edge.id)
         rememberPoint(edge.edge_id, edge.stats)
         syncCountryHeatTargets(edge.id, normalizeStats(edge.stats).countries)
@@ -1530,6 +1724,7 @@ function startLivePage(livePage) {
     app.pb.collection('edges').subscribe('*', (event) => {
       const record = event.record
       edgeRecordsById[record.id] = record
+      noteFleetBeat(record, true)
       rememberPoint(record.edge_id, record.stats)
       syncCountryHeatTargets(record.id, normalizeStats(record.stats).countries)
 
@@ -1542,6 +1737,7 @@ function startLivePage(livePage) {
 
       if (event.action === 'delete') {
         delete edgeRecordsById[record.id]
+        forgetFleetEdge(record.id)
         pendingLiveMapEdgeIds.delete(record.id)
         data.edges = data.edges.filter((row) => row.id !== record.id)
         destroyCountryMap(record.id)
