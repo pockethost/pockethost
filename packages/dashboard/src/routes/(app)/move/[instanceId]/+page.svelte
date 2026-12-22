@@ -6,6 +6,7 @@
   import { findingsState, fixedInAdmin, sortedFindings } from '$lib/duplicateFindings'
   import { INSTANCE_BARE_HOST, PUBLIC_HTTP_PROTOCOL } from '$lib/appEnv'
   import { copyStalled, migratedTo, moveCopyState } from '$lib/regionMove'
+  import { findingForStartError, startError } from '$lib/startFailure'
   import { client } from '$src/pocketbase-client'
   import { isInstanceFullyOff } from '$util/instancePower'
   import { freeCopyName, freeSuffixedName, nameProblem } from '$util/instanceName'
@@ -17,7 +18,7 @@
     patchGlobalInstance,
     upsertGlobalInstance,
   } from '$util/stores'
-  import type { InstanceFields, InstanceId } from '@pockethost/server/common'
+  import type { InstanceFields, InstanceId, UntrustedInstanceLogFields } from '@pockethost/server/common'
   import { onDestroy } from 'svelte'
   import { get } from 'svelte/store'
 
@@ -30,7 +31,7 @@
    * original's name>, legacy=<its new name>, cname=<its custom domain>, live=1.
    */
 
-  const { deleteInstance, duplicateInstance, getDuplicateOptions, updateInstance } = client()
+  const { deleteInstance, duplicateInstance, getDuplicateOptions, updateInstance, watchInstanceLog } = client()
   const regionMap = edgeRegionMap()
   const regions = selectableRegions()
 
@@ -188,6 +189,8 @@
   let health: Record<string, Health> = {}
   /** Per health check: the region the edge says runs the instance (X-PocketHost-Origin-Region; '' when not sent). */
   let originRegion: Record<string, string> = {}
+  /** Per health check: the error the instance's log gives for why it didn't start ('' when it gave none). */
+  let startErr: Record<string, string> = {}
   /** Whether a check's answer came from the region the instance is placed in. */
   const inRegion = (
     i: InstanceFields | undefined,
@@ -405,20 +408,46 @@
       await saveParams({ live: '1' })
     })
 
-  // An instance starts on its first request, so each check retries for up to two minutes.
+  /** The instance's recent log lines: what the log stream sends in its first ms milliseconds. */
+  const recentLog = (i: InstanceFields, ms = 1500) =>
+    new Promise<UntrustedInstanceLogFields[]>((resolve) => {
+      const lines: UntrustedInstanceLogFields[] = []
+      const stop = watchInstanceLog(i, (l) => lines.push(l), 50)
+      setTimeout(() => {
+        stop()
+        resolve(lines)
+      }, ms)
+    })
+
+  // An instance starts on its first request, so each check retries for up to two minutes. When an answer isn't OK, the
+  // instance's log is read: an "Instance failed to start" line written since the check began ends it at once, with
+  // that error, instead of retrying until the two minutes are up.
   let destroyed = false
   onDestroy(() => (destroyed = true))
   const healthUrl = (i: InstanceFields) => `${PUBLIC_HTTP_PROTOCOL}//${INSTANCE_BARE_HOST(i)}/api/health`
   const instanceUrl = (i: InstanceFields) => `${PUBLIC_HTTP_PROTOCOL}//${INSTANCE_BARE_HOST(i)}`
   const check = async (i: InstanceFields, key: string = i.id) => {
     health = { ...health, [key]: 'checking' }
+    startErr = { ...startErr, [key]: '' }
     const until = Date.now() + 120_000
+    /**
+     * When the check began, in the server's clock (the first answer's Date header), less a little: log lines are
+     * compared with it.
+     */
+    let since = 0
     while (!destroyed && Date.now() < until) {
       try {
         const res = await fetch(healthUrl(i), { cache: 'no-store', signal: AbortSignal.timeout(15_000) })
         if (res.ok) {
           originRegion = { ...originRegion, [key]: res.headers.get('X-PocketHost-Origin-Region') ?? '' }
           health = { ...health, [key]: 'ok' }
+          return
+        }
+        if (!since) since = (Date.parse(res.headers.get('Date') ?? '') || Date.now()) - 10_000
+        const err = startError(await recentLog(i), since)
+        if (err) {
+          startErr = { ...startErr, [key]: err }
+          health = { ...health, [key]: 'failed' }
           return
         }
       } catch {
@@ -444,6 +473,17 @@
     !!copy &&
     ((step === 6 && health[copy.id] === 'ok' && !inRegion(copy, copy.id, $regionMap, originRegion)) ||
       (step === 9 && health.live === 'ok' && !inRegion(copy, 'live', $regionMap, originRegion)))
+  /** Dev mode skips a pb_hooks file that fails to load (and logs it), as PocketBase does: the copy can start meanwhile. */
+  let devStarting = false
+  const devModeOn = (i: InstanceFields, key: string) =>
+    run(async () => {
+      await updateInstance({ id: i.id, fields: { dev: true } })
+      patchGlobalInstance(i.id, { dev: true })
+      devStarting = true
+      await sleep(5000) // the region's edge picks up the change
+      devStarting = false
+      void check(current(i.id), key)
+    })
   const recheck = () => {
     if (step === 9 && copy && (health.live === 'failed' || wrongRegion)) return void check(copy, 'live')
     for (const i of [original, copy]) if (i && health[i.id] === 'failed') void check(i)
@@ -505,6 +545,76 @@
       {/if}
     </p>
   {/if}
+{/snippet}
+
+{#snippet deployHow(i: InstanceFields)}
+  <p class="text-sm text-white/70">
+    To deploy, run these in your project's folder (<a
+      href="/docs/cli"
+      target="_blank"
+      class="text-primary hover:underline">install the PocketHost CLI</a
+    > first):
+  </p>
+  <pre class="text-xs bg-black/40 rounded p-2 text-white/80 overflow-x-auto">pockethost link {instanceUrl(i)}
+pockethost deploy</pre>
+{/snippet}
+
+{#snippet startFailure(i: InstanceFields, key: string, orig: InstanceFields | undefined)}
+  {@const err = startErr[key] ?? ''}
+  {@const finding = findingForStartError(err, i.duplicateFindings)}
+  <div class="rounded-lg border border-warning/50 bg-warning/10 p-3 flex flex-col gap-3 text-sm text-white/70">
+    {#if err}
+      <p><strong class="text-white">{i.subdomain} didn't start.</strong> Its log says:</p>
+      <pre class="text-xs bg-black/40 rounded p-2 text-white/80 whitespace-pre-wrap break-words">{err}</pre>
+      {#if finding}
+        <p>
+          {finding.what}
+          {finding.fix}
+          {#if finding.doc}<a href={finding.doc} target="_blank" class="text-primary hover:underline">How to fix it</a
+            >{/if}
+        </p>
+      {/if}
+    {:else}
+      <p>
+        <strong class="text-white">{i.subdomain} isn't answering,</strong> and its log doesn't say why. Open its
+        <a href="/instances/{i.id}/logs" target="_blank" class="text-primary hover:underline">Logs</a>, then press Check
+        again.
+      </p>
+    {/if}
+    {#if orig}
+      <p>{orig.subdomain} is unchanged and still running.</p>
+    {/if}
+    {#if err}
+      <p class="text-white">To go on, do one of these:</p>
+      <ul class="list-disc ml-5 flex flex-col gap-2">
+        <li>
+          <strong class="text-white">Fix it.</strong> Change your project on your computer, deploy it to {i.subdomain},
+          then press Check again.
+          {@render deployHow(i)}
+        </li>
+        {#if !i.dev && err.includes('failed to execute')}
+          <li>
+            <strong class="text-white">Start it in dev mode.</strong> Dev mode skips a pb_hooks file that fails to load
+            and writes the error to its log, as PocketBase does on {orig?.subdomain ?? 'the original'}. Fix the file and
+            turn dev mode off later, in {i.subdomain}'s Options.
+            <div class="mt-2">
+              <wa-button
+                variant="neutral"
+                size="small"
+                loading={devStarting}
+                disabled={busy}
+                onclick={() => devModeOn(i, key)}>Turn on dev mode for {i.subdomain}</wa-button
+              >
+            </div>
+          </li>
+        {/if}
+      </ul>
+    {/if}
+    <p>
+      Not sure what to change? <a href="/support" class="text-primary hover:underline">Contact support</a> and include the
+      error above.
+    </p>
+  </div>
 {/snippet}
 
 {#snippet healthLine(i: InstanceFields | undefined, key: string, label: string)}
@@ -707,6 +817,7 @@
                       to change, deploy it to {copy.subdomain}, then press Check again. The next step can't start until
                       nothing here says "Must change".
                     </p>
+                    {@render deployHow(copy)}
                     {#if adminFix}
                       <p class="text-sm text-white/70">
                         Fixes in the Admin need {copy.subdomain} running. Power it on, make the change, then press Check again.
@@ -800,11 +911,16 @@
                   </p>
                   <wa-button variant="neutral" onclick={recheck}>Check again</wa-button>
                 {:else if (n === 6 || n === 9) && Object.values(health).includes('failed')}
-                  <p class="text-sm text-white/70">
-                    Check its Logs tab, then try again. If it still doesn't answer,
-                    <a href="/support" class="text-primary hover:underline">contact support</a>.
-                  </p>
-                  <wa-button variant="neutral" onclick={recheck}>Check again</wa-button>
+                  {@const key = n === 9 ? 'live' : (copy?.id ?? '')}
+                  {#if copy && health[key] === 'failed'}
+                    {@render startFailure(copy, key, n === 6 ? original : undefined)}
+                  {:else}
+                    <p class="text-sm text-white/70">
+                      Check its Logs tab, then try again. If it still doesn't answer,
+                      <a href="/support" class="text-primary hover:underline">contact support</a>.
+                    </p>
+                  {/if}
+                  <wa-button variant="neutral" disabled={busy || devStarting} onclick={recheck}>Check again</wa-button>
                 {/if}
                 {#if error}
                   <p class="text-sm text-warning">{error}</p>
