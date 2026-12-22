@@ -488,7 +488,8 @@
 {/snippet}
 
 {#snippet regionLine(i: InstanceFields | undefined, key: string)}
-  {#if i}
+  <!-- An instance that isn't answering has no region to report: no line, so no spinner that never ends. -->
+  {#if i && health[key] !== 'failed'}
     {@const r = regionText(i, key, $regionMap, originRegion)}
     <p class="text-sm flex items-center gap-2">
       {#if health[key] !== 'ok'}
