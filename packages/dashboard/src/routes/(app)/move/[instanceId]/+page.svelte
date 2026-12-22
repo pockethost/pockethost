@@ -424,9 +424,9 @@
       }, ms)
     })
 
-  // An instance starts on its first request, so each check retries for up to two minutes. When an answer isn't OK, the
+  // An instance starts on its first request, so each check retries for up to 15 seconds. When an answer isn't OK, the
   // instance's log is read: an "Instance failed to start" line written since the check began ends it at once, with
-  // that error, instead of retrying until the two minutes are up.
+  // that error. After a failed check the page keeps probing every 15 seconds (below).
   let destroyed = false
   onDestroy(() => (destroyed = true))
   const healthUrl = (i: InstanceFields) => `${PUBLIC_HTTP_PROTOCOL}//${INSTANCE_BARE_HOST(i)}/api/health`
@@ -434,7 +434,7 @@
   const check = async (i: InstanceFields, key: string = i.id) => {
     health = { ...health, [key]: 'checking' }
     startErr = { ...startErr, [key]: '' }
-    const until = Date.now() + 120_000
+    const until = Date.now() + 15_000
     /**
      * When the check began, in the server's clock (the first answer's Date header), less a little: log lines are
      * compared with it.
@@ -599,8 +599,9 @@ pockethost deploy</pre>
     <p class="text-white">To get {i.subdomain} working:</p>
     <ol class="list-decimal ml-5 flex flex-col gap-2">
       <li>
-        Read its <a href="/instances/{i.id}/logs" target="_blank" class="text-primary hover:underline">Logs</a>. The
-        error names the file and line to fix.
+        Read its <a href="/instances/{i.id}/logs" target="_blank" class="text-primary hover:underline">Logs</a>.{err
+          ? ' The error names the file and line to fix.'
+          : ''}
       </li>
       <li>
         For more detail, turn on Dev mode in its
@@ -614,8 +615,12 @@ pockethost deploy</pre>
       </li>
     </ol>
     <p>
-      Leave this page open: it checks {i.subdomain} every 15 seconds and carries on by itself once it answers. Or close it
-      and come back here later.
+      {#if orig}
+        Leave this page open: it checks {i.subdomain} every 15 seconds and carries on by itself once it answers. Or close
+        it and come back here later.
+      {:else}
+        Leave this page open: it checks {i.subdomain} every 15 seconds and shows when it answers.
+      {/if}
     </p>
     <p>
       Not sure what to change? <a href="/support" class="text-primary hover:underline">Contact support</a>{err
