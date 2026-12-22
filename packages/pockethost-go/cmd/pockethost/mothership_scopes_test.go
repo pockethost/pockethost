@@ -9,6 +9,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 	apitokens "pocketone.dev/ext/api-tokens"
+	oauthserver "pocketone.dev/ext/oauth-server"
 )
 
 func TestScopeMatchers(t *testing.T) {
@@ -76,6 +77,7 @@ func scopesApp(t *testing.T) (*tests.TestApp, *apitokens.Tokens, *core.Record, *
 	}
 	t.Cleanup(app.Cleanup)
 	apitokens.MustRegister(app, mothershipTokens)
+	oauthserver.MustRegister(app, oauthserver.Config{})
 	tk := registerTokens(app)
 	if err := apitokens.EnsureSchema(app); err != nil {
 		t.Fatal(err)

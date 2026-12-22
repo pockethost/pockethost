@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	apitokensv1 "pocketone.dev/ext/contracts/api-tokens/v1"
+	granttypesv1 "pocketone.dev/ext/contracts/types/grant/v1"
 	"pocketone.dev/ext/deploy"
 )
 
@@ -29,19 +29,19 @@ func (a tokenAuth) allows(instanceID, ownerID string) bool {
 	if a.UserID == "" || a.UserID != ownerID {
 		return false
 	}
-	return apitokensv1.HoldsScope(a.Scopes, apitokensv1.JoinScope(ScopeInstances, instanceID)) ||
-		apitokensv1.HoldsScope(a.Scopes, apitokensv1.JoinScope(ScopeInstancesRead, instanceID))
+	return granttypesv1.HoldsScope(a.Scopes, granttypesv1.JoinScope(ScopeInstances, instanceID)) ||
+		granttypesv1.HoldsScope(a.Scopes, granttypesv1.JoinScope(ScopeInstancesRead, instanceID))
 }
 
 // canWrite: the token may change the instance (deploy, restart).
 func (a tokenAuth) canWrite(instanceID string) bool {
-	return apitokensv1.HoldsScope(a.Scopes, apitokensv1.JoinScope(ScopeInstances, instanceID))
+	return granttypesv1.HoldsScope(a.Scopes, granttypesv1.JoinScope(ScopeInstances, instanceID))
 }
 
 // tokenVerifier checks credentials with the mothership. Both return *deploy.AuthError for a refused credential; any
 // other error is an outage.
 type tokenVerifier interface {
-	VerifyToken(ctx context.Context, token, ip string) (apitokensv1.Grant, error)
+	VerifyToken(ctx context.Context, token, ip string) (granttypesv1.Grant, error)
 	VerifyJWT(ctx context.Context, token string) (userID string, err error)
 }
 

@@ -13,9 +13,9 @@ import (
 	"strings"
 
 	"github.com/pockethost/pockethost/packages/pockethost-go/fleet"
-	apitokensv1 "pocketone.dev/ext/contracts/api-tokens/v1"
 	verifyv1 "pocketone.dev/ext/contracts/api-tokens/verify/v1"
 	tokensv1 "pocketone.dev/ext/contracts/instance/tokens/v1"
+	granttypesv1 "pocketone.dev/ext/contracts/types/grant/v1"
 	"pocketone.dev/ext/deploy"
 	"pocketone.dev/ext/extkit"
 )
@@ -164,11 +164,11 @@ func authFailure(err error, fallback string) error {
 
 // VerifyToken asks the mothership about an API token (api-tokens.verify/v1), as superuser. A token it refuses is an
 // *AuthError; an unreachable mothership stays an error.
-func (b *DeployBackend) VerifyToken(ctx context.Context, token, ip string) (apitokensv1.Grant, error) {
+func (b *DeployBackend) VerifyToken(ctx context.Context, token, ip string) (granttypesv1.Grant, error) {
 	for attempt := 0; attempt < 2; attempt++ {
 		su, err := b.s.c.auth(ctx)
 		if err != nil {
-			return apitokensv1.Grant{}, err
+			return granttypesv1.Grant{}, err
 		}
 		res, err := verifyv1.NewClient(b.s.c.base, su, b.s.c.http).Verify(ctx, extkit.Auth{}, verifyv1.Input{Token: token, IP: ip})
 		var ce *extkit.Error
@@ -177,18 +177,18 @@ func (b *DeployBackend) VerifyToken(ctx context.Context, token, ip string) (apit
 			continue
 		}
 		if err != nil {
-			return apitokensv1.Grant{}, err
+			return granttypesv1.Grant{}, err
 		}
 		if !res.Valid || res.Grant == nil {
 			msg := "Invalid or expired token."
-			if res.Reason == verifyv1.Expired {
+			if res.Reason == granttypesv1.Expired {
 				msg = "This token has expired. Create a new one in the dashboard."
 			}
-			return apitokensv1.Grant{}, &deploy.AuthError{Status: http.StatusUnauthorized, Message: msg}
+			return granttypesv1.Grant{}, &deploy.AuthError{Status: http.StatusUnauthorized, Message: msg}
 		}
 		return *res.Grant, nil
 	}
-	return apitokensv1.Grant{}, errors.New("mothership: unauthorized")
+	return granttypesv1.Grant{}, errors.New("mothership: unauthorized")
 }
 
 // VerifyJWT refreshes the user's own PocketBase token (as that user, not as superuser).

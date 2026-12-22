@@ -17,8 +17,8 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	resolvev1 "pocketone.dev/ext/contracts/instance/resolve/v1"
-	sourcev1 "pocketone.dev/ext/contracts/instance/source/v1"
-	watchv1 "pocketone.dev/ext/contracts/instance/watch/v1"
+	edgetypesv1 "pocketone.dev/ext/contracts/types/edge/v1"
+	instancetypesv1 "pocketone.dev/ext/contracts/types/instance/v1"
 	"pocketone.dev/ext/extkit"
 )
 
@@ -189,7 +189,7 @@ func addCandDeps(deps []string, cands []instanceRec) []string {
 }
 
 // build maps inst for edgeID, with only the hosts it wins. deps gets what it read.
-func (r *Resolver) build(inst instanceRec, edgeID, myEdge string, deps *[]string) (*sourcev1.Instance, error) {
+func (r *Resolver) build(inst instanceRec, edgeID, myEdge string, deps *[]string) (*instancetypesv1.Instance, error) {
 	*deps = append(*deps, resolvev1.Record("instances", inst.ID))
 	p := mapInstance(r.Cfg, inst, myEdge, edgeID)
 	kept := p.Hosts[:0]
@@ -340,9 +340,9 @@ func (r *Resolver) Edges(context.Context) (resolvev1.EdgeList, error) {
 	if err != nil {
 		return resolvev1.EdgeList{}, err
 	}
-	out := resolvev1.EdgeList{Deps: []string{resolvev1.Collection("edges")}, Edges: make([]watchv1.Edge, 0, len(recs))}
+	out := resolvev1.EdgeList{Deps: []string{resolvev1.Collection("edges")}, Edges: make([]edgetypesv1.Edge, 0, len(recs))}
 	for _, e := range recs {
-		out.Edges = append(out.Edges, watchv1.Edge{ID: e.Id, Name: e.GetString("edge_id"), InternalURL: e.GetString("internal_url"),
+		out.Edges = append(out.Edges, edgetypesv1.Edge{ID: e.Id, Name: e.GetString("edge_id"), InternalURL: e.GetString("internal_url"),
 			Region: e.GetString("region"), Status: e.GetString("status"), LastSeen: e.GetDateTime("last_seen").Time()})
 	}
 	sort.Slice(out.Edges, func(i, j int) bool { return out.Edges[i].Name < out.Edges[j].Name })

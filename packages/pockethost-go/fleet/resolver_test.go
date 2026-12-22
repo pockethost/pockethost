@@ -13,7 +13,7 @@ import (
 	"pocketone.dev/ext/cache"
 	cachev1 "pocketone.dev/ext/contracts/cache/v1"
 	resolvev1 "pocketone.dev/ext/contracts/instance/resolve/v1"
-	sourcev1 "pocketone.dev/ext/contracts/instance/source/v1"
+	instancetypesv1 "pocketone.dev/ext/contracts/types/instance/v1"
 	"pocketone.dev/ext/mothership/client"
 )
 
@@ -21,7 +21,7 @@ var cfg = fleet.Config{ApexDomain: "pockethost.io", HTTPProtocol: "https:", AppU
 
 var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
 
-func resolve(t *testing.T, r resolvev1.Resolver, edge, host string) *sourcev1.Instance {
+func resolve(t *testing.T, r resolvev1.Resolver, edge, host string) *instancetypesv1.Instance {
 	t.Helper()
 	res, err := r.Resolve(context.Background(), resolvev1.Query{Edge: edge, Host: host})
 	if err != nil {
@@ -88,7 +88,7 @@ func TestStanding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := map[string]sourcev1.Instance{}
+	got := map[string]instancetypesv1.Instance{}
 	for _, i := range st.Instances {
 		got[i.ID] = i
 	}
@@ -189,7 +189,7 @@ func TestFleetThroughWatchServer(t *testing.T) {
 	if c.SelfRecord() != sgp.Id {
 		t.Fatalf("self record %q", c.SelfRecord())
 	}
-	look := func(host string) (sourcev1.Instance, bool) {
+	look := func(host string) (instancetypesv1.Instance, bool) {
 		t.Helper()
 		lctx, lcancel := context.WithTimeout(ctx, 5*time.Second)
 		defer lcancel()

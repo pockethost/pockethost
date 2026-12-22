@@ -15,28 +15,28 @@ import (
 	"testing"
 	"time"
 
-	apitokensv1 "pocketone.dev/ext/contracts/api-tokens/v1"
 	fsv1 "pocketone.dev/ext/contracts/instance/fs/v1"
+	granttypesv1 "pocketone.dev/ext/contracts/types/grant/v1"
 	"pocketone.dev/ext/deploy"
 	"pocketone.dev/ext/pocker"
 )
 
 // fakeVerifier stands in for the mothership: tokens by secret, logins by JWT.
 type fakeVerifier struct {
-	grants map[string]apitokensv1.Grant
+	grants map[string]granttypesv1.Grant
 	jwts   map[string]string
 	calls  int
 	down   bool
 }
 
-func (f *fakeVerifier) VerifyToken(_ context.Context, token, _ string) (apitokensv1.Grant, error) {
+func (f *fakeVerifier) VerifyToken(_ context.Context, token, _ string) (granttypesv1.Grant, error) {
 	f.calls++
 	if f.down {
-		return apitokensv1.Grant{}, errors.New("mothership unreachable")
+		return granttypesv1.Grant{}, errors.New("mothership unreachable")
 	}
 	g, ok := f.grants[token]
 	if !ok {
-		return apitokensv1.Grant{}, &deploy.AuthError{Status: 401, Message: "Invalid or expired token."}
+		return granttypesv1.Grant{}, &deploy.AuthError{Status: 401, Message: "Invalid or expired token."}
 	}
 	return g, nil
 }
@@ -66,7 +66,7 @@ func newTestDeployBackend(t *testing.T) (*DeployBackend, *fakeVerifier) {
 		{ID: "bbbbbbbbbbbbbbb", Hosts: []string{"far.pockethost.io"}, Remote: "edge:E_AMS", Private: map[string]string{"owners": "user1"}},
 	}})
 	v := &fakeVerifier{
-		grants: map[string]apitokensv1.Grant{
+		grants: map[string]granttypesv1.Grant{
 			tokFull:   {OwnerID: "user1", Name: "CI", Scopes: []string{"instances"}},
 			tokRO:     {OwnerID: "user1", Name: "RO", Scopes: []string{"instances:read"}},
 			tokOther:  {OwnerID: "user2", Scopes: []string{"instances"}},
@@ -155,7 +155,7 @@ func TestDeployBackendScopeReverify(t *testing.T) {
 		t.Fatal(err)
 	}
 	// the owner widens the token in the dashboard; within 2 s the cache answers, after that a fresh check
-	v.grants[tokScoped] = apitokensv1.Grant{OwnerID: "user1", Scopes: []string{"instances=other", "instances=aaaaaaaaaaaaaaa"}}
+	v.grants[tokScoped] = granttypesv1.Grant{OwnerID: "user1", Scopes: []string{"instances=other", "instances=aaaaaaaaaaaaaaa"}}
 	if _, err := b.Authenticate(req, inst); !errors.Is(err, deploy.ErrNoAccess) {
 		t.Fatal("re-verified too soon", err)
 	}

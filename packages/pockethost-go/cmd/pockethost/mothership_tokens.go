@@ -12,8 +12,8 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pockethost/pockethost/packages/pockethost-go/edge"
 	apitokens "pocketone.dev/ext/api-tokens"
-	apitokensv1 "pocketone.dev/ext/contracts/api-tokens/v1"
 	verifyv1 "pocketone.dev/ext/contracts/api-tokens/verify/v1"
+	granttypesv1 "pocketone.dev/ext/contracts/types/grant/v1"
 	"pocketone.dev/ext/extkit"
 )
 
@@ -129,7 +129,7 @@ func legacyScopes(app core.App, owner *core.Record, row *core.Record) (scopes []
 	}
 	for _, id := range row.GetStringSlice("instances") {
 		if uid, _ := instanceOwner(app, id); uid != "" && uid == owner.Id {
-			scopes = append(scopes, apitokensv1.JoinScope(name, id))
+			scopes = append(scopes, granttypesv1.JoinScope(name, id))
 		}
 	}
 	return scopes, len(scopes) > 0

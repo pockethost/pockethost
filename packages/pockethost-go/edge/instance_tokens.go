@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
-	verifyv1 "pocketone.dev/ext/contracts/api-tokens/verify/v1"
 	tokensv1 "pocketone.dev/ext/contracts/instance/tokens/v1"
+	granttypesv1 "pocketone.dev/ext/contracts/types/grant/v1"
 	"pocketone.dev/ext/deploy"
 )
 
@@ -73,7 +73,7 @@ func (t *instanceTokens) authenticate(ctx context.Context, inst deploy.Instance,
 	switch g := res.Grant; {
 	case !res.Valid || g == nil:
 		msg := "Invalid or expired token."
-		if res.Reason == verifyv1.Expired {
+		if res.Reason == granttypesv1.Expired {
 			msg = "This token has expired. Sign in again: pocketone login <this URL>."
 		}
 		entry.err = &deploy.AuthError{Status: http.StatusUnauthorized, Message: msg}

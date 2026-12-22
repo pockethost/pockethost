@@ -7,41 +7,40 @@ import (
 	"testing"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
-	apitokensv1 "pocketone.dev/ext/contracts/api-tokens/v1"
-	verifyv1 "pocketone.dev/ext/contracts/api-tokens/verify/v1"
 	tokensv1 "pocketone.dev/ext/contracts/instance/tokens/v1"
+	granttypesv1 "pocketone.dev/ext/contracts/types/grant/v1"
 	"pocketone.dev/ext/deploy"
 )
 
 // fakeInstanceTokens stands in for the runtime's instance.tokens/v1: tokens the instance issued, by instance.
 type fakeInstanceTokens struct {
-	grants map[string]map[string]apitokensv1.Grant // instance -> secret -> grant
+	grants map[string]map[string]granttypesv1.Grant // instance -> secret -> grant
 	asked  []string
 	broken bool
 }
 
-func (f *fakeInstanceTokens) Verify(_ context.Context, in tokensv1.Input) (verifyv1.Result, error) {
+func (f *fakeInstanceTokens) Verify(_ context.Context, in tokensv1.Input) (granttypesv1.Verification, error) {
 	f.asked = append(f.asked, in.Token)
 	if f.broken {
-		return verifyv1.Result{}, errors.New("instance failed to start")
+		return granttypesv1.Verification{}, errors.New("instance failed to start")
 	}
 	tokens, ok := f.grants[in.Instance]
 	if !ok {
-		return verifyv1.Result{}, tokensv1.ErrNoInstance
+		return granttypesv1.Verification{}, tokensv1.ErrNoInstance
 	}
 	if g, ok := tokens[in.Token]; ok {
-		return verifyv1.Result{Valid: true, Grant: &g}, nil
+		return granttypesv1.Verification{Valid: true, Grant: &g}, nil
 	}
 	if in.Token == "pbt_inst_expired" {
-		return verifyv1.Result{Reason: verifyv1.Expired}, nil
+		return granttypesv1.Verification{Reason: granttypesv1.Expired}, nil
 	}
-	return verifyv1.Result{Reason: verifyv1.Invalid}, nil
+	return granttypesv1.Verification{Reason: granttypesv1.Invalid}, nil
 }
 
 func TestInstanceTokens(t *testing.T) {
 	b, _ := newTestDeployBackend(t)
 	su := core.CollectionNameSuperusers
-	it := &fakeInstanceTokens{grants: map[string]map[string]apitokensv1.Grant{"aaaaaaaaaaaaaaa": {
+	it := &fakeInstanceTokens{grants: map[string]map[string]granttypesv1.Grant{"aaaaaaaaaaaaaaa": {
 		"pbt_inst_full":   {OwnerCollection: su, OwnerID: "su1", Name: "laptop"},
 		"pbt_inst_deploy": {OwnerCollection: su, OwnerID: "su1", Scopes: []string{"deploy"}},
 		"pbt_inst_ro":     {OwnerCollection: su, OwnerID: "su1", Scopes: []string{"deploy:read"}},
