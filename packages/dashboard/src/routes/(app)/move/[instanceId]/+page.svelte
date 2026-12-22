@@ -19,7 +19,7 @@
     upsertGlobalInstance,
   } from '$util/stores'
   import type { InstanceFields, InstanceId, UntrustedInstanceLogFields } from '@pockethost/server/common'
-  import { onDestroy } from 'svelte'
+  import { onDestroy, onMount } from 'svelte'
   import { get } from 'svelte/store'
 
   /**
@@ -473,6 +473,25 @@
     liveStarted = true
     void check(copy, 'live')
   }
+  // While the copy isn't answering (step 6, or after the move), check it again every 15 s so the wizard carries on by
+  // itself once the owner's fix is deployed.
+  onMount(() => {
+    // a quiet probe: the panel stays up until the copy answers, then the full check runs
+    const answers = async (i: InstanceFields) => {
+      try {
+        return (await fetch(healthUrl(i), { cache: 'no-store', signal: AbortSignal.timeout(10_000) })).ok
+      } catch {
+        return false
+      }
+    }
+    const t = setInterval(async () => {
+      const i = copy
+      if (!i || document.hidden) return
+      if (step === 6 && health[i.id] === 'failed' && (await answers(i))) void check(i)
+      else if (step === 10 && health.live === 'failed' && (await answers(i))) void check(i, 'live')
+    }, 15_000)
+    return () => clearInterval(t)
+  })
   /** The copy answered, but not (or not provably) from its region. */
   $: wrongRegion =
     !!copy &&
@@ -569,24 +588,39 @@ pockethost deploy</pre>
         </p>
       {/if}
     {:else}
-      <p>
-        <strong class="text-white">{i.subdomain} isn't answering,</strong> and its log doesn't say why. Open its
-        <a href="/instances/{i.id}/logs" target="_blank" class="text-primary hover:underline">Logs</a>, then press Check
-        again.
-      </p>
+      <p><strong class="text-white">{i.subdomain} isn't answering.</strong></p>
     {/if}
     {#if orig}
-      <p>{orig.subdomain} is unchanged and still running.</p>
-    {/if}
-    {#if err}
       <p>
-        To fix it, change your project on your computer, deploy it to {i.subdomain}, then press Check again.
+        {orig.subdomain} works, so {i.subdomain} has to work too before the move can finish. {orig.subdomain} is unchanged
+        and still running meanwhile.
       </p>
-      {@render deployHow(i)}
     {/if}
+    <p class="text-white">To get {i.subdomain} working:</p>
+    <ol class="list-decimal ml-5 flex flex-col gap-2">
+      <li>
+        Read its <a href="/instances/{i.id}/logs" target="_blank" class="text-primary hover:underline">Logs</a>. The
+        error names the file and line to fix.
+      </li>
+      <li>
+        For more detail, turn on Dev mode in its
+        <a href="/instances/{i.id}" target="_blank" class="text-primary hover:underline">Options</a>. In dev mode a hook
+        file that fails to load is skipped and logged, so you can see the rest start.
+        {#if orig}Turn Dev mode off again before you continue, unless {orig.subdomain} uses it too.{/if}
+      </li>
+      <li>
+        Fix your project on your computer and deploy it to {i.subdomain}:
+        {@render deployHow(i)}
+      </li>
+    </ol>
     <p>
-      Not sure what to change? <a href="/support" class="text-primary hover:underline">Contact support</a> and include the
-      error above.
+      Leave this page open: it checks {i.subdomain} every 15 seconds and carries on by itself once it answers. Or close it
+      and come back here later.
+    </p>
+    <p>
+      Not sure what to change? <a href="/support" class="text-primary hover:underline">Contact support</a>{err
+        ? ' and include the error above'
+        : ''}.
     </p>
   </div>
 {/snippet}
