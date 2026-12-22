@@ -473,17 +473,6 @@
     !!copy &&
     ((step === 6 && health[copy.id] === 'ok' && !inRegion(copy, copy.id, $regionMap, originRegion)) ||
       (step === 9 && health.live === 'ok' && !inRegion(copy, 'live', $regionMap, originRegion)))
-  /** Dev mode skips a pb_hooks file that fails to load (and logs it), as PocketBase does: the copy can start meanwhile. */
-  let devStarting = false
-  const devModeOn = (i: InstanceFields, key: string) =>
-    run(async () => {
-      await updateInstance({ id: i.id, fields: { dev: true } })
-      patchGlobalInstance(i.id, { dev: true })
-      devStarting = true
-      await sleep(5000) // the region's edge picks up the change
-      devStarting = false
-      void check(current(i.id), key)
-    })
   const recheck = () => {
     if (step === 9 && copy && (health.live === 'failed' || wrongRegion)) return void check(copy, 'live')
     for (const i of [original, copy]) if (i && health[i.id] === 'failed') void check(i)
@@ -585,30 +574,10 @@ pockethost deploy</pre>
       <p>{orig.subdomain} is unchanged and still running.</p>
     {/if}
     {#if err}
-      <p class="text-white">To go on, do one of these:</p>
-      <ul class="list-disc ml-5 flex flex-col gap-2">
-        <li>
-          <strong class="text-white">Fix it.</strong> Change your project on your computer, deploy it to {i.subdomain},
-          then press Check again.
-          {@render deployHow(i)}
-        </li>
-        {#if !i.dev && err.includes('failed to execute')}
-          <li>
-            <strong class="text-white">Start it in dev mode.</strong> Dev mode skips a pb_hooks file that fails to load
-            and writes the error to its log, as PocketBase does on {orig?.subdomain ?? 'the original'}. Fix the file and
-            turn dev mode off later, in {i.subdomain}'s Options.
-            <div class="mt-2">
-              <wa-button
-                variant="neutral"
-                size="small"
-                loading={devStarting}
-                disabled={busy}
-                onclick={() => devModeOn(i, key)}>Turn on dev mode for {i.subdomain}</wa-button
-              >
-            </div>
-          </li>
-        {/if}
-      </ul>
+      <p>
+        To fix it, change your project on your computer, deploy it to {i.subdomain}, then press Check again.
+      </p>
+      {@render deployHow(i)}
     {/if}
     <p>
       Not sure what to change? <a href="/support" class="text-primary hover:underline">Contact support</a> and include the
@@ -920,7 +889,7 @@ pockethost deploy</pre>
                       <a href="/support" class="text-primary hover:underline">contact support</a>.
                     </p>
                   {/if}
-                  <wa-button variant="neutral" disabled={busy || devStarting} onclick={recheck}>Check again</wa-button>
+                  <wa-button variant="neutral" disabled={busy} onclick={recheck}>Check again</wa-button>
                 {/if}
                 {#if error}
                   <p class="text-sm text-warning">{error}</p>
