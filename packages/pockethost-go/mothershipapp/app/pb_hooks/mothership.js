@@ -484,6 +484,13 @@ const isRecurringSku = (sku) => {
 * must be fetched (or the event skipped) instead of treating it as an unknown variant.
 */
 const isCompleteLsSubscription = (sub) => !!sub && !!sub.attributes?.product_id && !!sub.attributes?.variant_id;
+/**
+* The LS subscription has stopped renewing: a `subscription_cancelled` / `subscription_expired` event, or any event
+* whose subscription status is `cancelled` or `expired`. When such a webhook matches no PocketHost account, the owner
+* deleted the account (account deletion cancels the subscription first): the webhook is skipped, and no account is made
+* for it.
+*/
+const isLsSubscriptionEnded = (eventName, status) => eventName === "subscription_cancelled" || eventName === "subscription_expired" || status === "cancelled" || status === "expired";
 /** LS dispute events (chargebacks): alerted, not applied to billing. */
 const isLsDisputeEvent = (eventName) => !!eventName && eventName.startsWith("dispute_");
 /** One-line Discord summary of an LS dispute event, from whatever fields the payload carries. */
@@ -2443,6 +2450,7 @@ const HandleLemonSqueezySale = (e) => {
 		context.product_name = order?.product_name || firstAttrs.product_name || attrs.product_name || ``;
 		context.variant_name = order?.variant_name || firstAttrs.variant_name || attrs.variant_name || ``;
 		context.quantity = order?.quantity || firstAttrs.first_subscription_item?.quantity || attrs.first_order_item?.quantity;
+		const ended = !!first && isLsSubscriptionEnded(context.event_name, firstAttrs.status);
 		const userRec = (() => {
 			const customUserId = payload.meta?.custom_data?.user_id;
 			if (customUserId) {
@@ -2450,6 +2458,7 @@ const HandleLemonSqueezySale = (e) => {
 				try {
 					return $app.findRecordById(`users`, customUserId);
 				} catch {
+					if (ended) return null;
 					throw new Error(`User ${customUserId} not found`);
 				}
 			}
@@ -2460,7 +2469,12 @@ const HandleLemonSqueezySale = (e) => {
 			}) : order && findBillingItemRecord($app, order);
 			if (known) {
 				context.user_id_source = `billing_item`;
-				return $app.findRecordById(`users`, known.getString(`user`));
+				try {
+					return $app.findRecordById(`users`, known.getString(`user`));
+				} catch (err) {
+					if (ended) return null;
+					throw err;
+				}
 			}
 			const email = `${attrs.user_email || firstAttrs.user_email || ""}`.trim();
 			if (!email) throw new Error(`No user ID or checkout email`);
@@ -2469,6 +2483,7 @@ const HandleLemonSqueezySale = (e) => {
 				context.user_id_source = `email`;
 				return match;
 			}
+			if (ended) return null;
 			const claim = payload.meta?.custom_data?.claim;
 			if (!claim) throw new Error(`No PocketHost user for checkout email ${email}`);
 			const { user, created } = createBuyerAccount($app, email, claim, log);
@@ -2476,6 +2491,10 @@ const HandleLemonSqueezySale = (e) => {
 			context.account_created = created;
 			return user;
 		})();
+		if (!userRec) {
+			audit(`LS`, `Skipped ${context.event_name}: subscription ${first?.id} has ended and matches no account.`, context);
+			return e.json(200, { status: `ignored` });
+		}
 		context.user_id = userRec.id;
 		context.user_email = userRec.getString(`email`);
 		const guestClaim = payload.meta?.custom_data?.claim;

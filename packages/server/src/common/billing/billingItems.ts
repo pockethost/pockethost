@@ -236,6 +236,18 @@ export type LsOrderResource = {
 export const isCompleteLsSubscription = (sub: LsSubscriptionResource | undefined): boolean =>
   !!sub && !!sub.attributes?.product_id && !!sub.attributes?.variant_id
 
+/**
+ * The LS subscription has stopped renewing: a `subscription_cancelled` / `subscription_expired` event, or any event
+ * whose subscription status is `cancelled` or `expired`. When such a webhook matches no PocketHost account, the owner
+ * deleted the account (account deletion cancels the subscription first): the webhook is skipped, and no account is made
+ * for it.
+ */
+export const isLsSubscriptionEnded = (eventName: string | undefined, status: string | undefined) =>
+  eventName === 'subscription_cancelled' ||
+  eventName === 'subscription_expired' ||
+  status === 'cancelled' ||
+  status === 'expired'
+
 /** LS dispute events (chargebacks): alerted, not applied to billing. */
 export const isLsDisputeEvent = (eventName: string | undefined) => !!eventName && eventName.startsWith('dispute_')
 

@@ -3,6 +3,7 @@ import {
   billingItemFromLsSubscription,
   isCompleteLsSubscription,
   isLsDisputeEvent,
+  isLsSubscriptionEnded,
   isRecurringLsOrder,
   lsDisputeSummary,
   lsMovedSubscriptionPlan,
@@ -199,6 +200,8 @@ export const HandleLemonSqueezySale = (e: core.RequestEvent) => {
     context.quantity =
       order?.quantity || firstAttrs.first_subscription_item?.quantity || attrs.first_order_item?.quantity
 
+    // A subscription that stopped renewing and matches no account belonged to a deleted account: skip it.
+    const ended = !!first && isLsSubscriptionEnded(context.event_name, firstAttrs.status)
     const userRec = (() => {
       const customUserId = payload.meta?.custom_data?.user_id
       if (customUserId) {
@@ -206,6 +209,7 @@ export const HandleLemonSqueezySale = (e: core.RequestEvent) => {
         try {
           return $app.findRecordById(`users`, customUserId)
         } catch {
+          if (ended) return null
           throw new Error(`User ${customUserId} not found`)
         }
       }
@@ -215,7 +219,12 @@ export const HandleLemonSqueezySale = (e: core.RequestEvent) => {
         : order && findBillingItemRecord($app, order)
       if (known) {
         context.user_id_source = `billing_item`
-        return $app.findRecordById(`users`, known.getString(`user`))
+        try {
+          return $app.findRecordById(`users`, known.getString(`user`))
+        } catch (err) {
+          if (ended) return null
+          throw err
+        }
       }
 
       const email = `${attrs.user_email || firstAttrs.user_email || ''}`.trim()
@@ -226,6 +235,7 @@ export const HandleLemonSqueezySale = (e: core.RequestEvent) => {
         context.user_id_source = `email`
         return match
       }
+      if (ended) return null
       // Pay first: a guest checkout (custom_data.claim) with no account for its email makes one from the order email;
       // the buyer claims it on /claim. Other unmatched sales still fail, as before, for reconcile to sort out.
       const claim = payload.meta?.custom_data?.claim
@@ -235,6 +245,10 @@ export const HandleLemonSqueezySale = (e: core.RequestEvent) => {
       context.account_created = created
       return user
     })()
+    if (!userRec) {
+      audit(`LS`, `Skipped ${context.event_name}: subscription ${first?.id} has ended and matches no account.`, context)
+      return e.json(200, { status: `ignored` })
+    }
     context.user_id = userRec.id
     context.user_email = userRec.getString(`email`)
     const guestClaim = payload.meta?.custom_data?.claim

@@ -13,6 +13,7 @@ import {
   isBillingItemActive,
   isCompleteLsSubscription,
   isLsDisputeEvent,
+  isLsSubscriptionEnded,
   isRecurringLsOrder,
   LAPSED_ENTITLEMENT,
   lsDisputeSummary,
@@ -371,5 +372,21 @@ describe('lsMovedSubscriptionPlan', () => {
     expect(
       lsMovedSubscriptionPlan('subscription_updated', true, { status: 'expired', cancelled: false }).recancel
     ).toBe(false)
+  })
+})
+
+describe('isLsSubscriptionEnded', () => {
+  it('is true for cancel and expire events', () => {
+    expect(isLsSubscriptionEnded('subscription_cancelled', 'active')).toBe(true)
+    expect(isLsSubscriptionEnded('subscription_expired', undefined)).toBe(true)
+  })
+  it('is true for any event about a cancelled or expired subscription', () => {
+    expect(isLsSubscriptionEnded('subscription_updated', 'cancelled')).toBe(true)
+    expect(isLsSubscriptionEnded('subscription_payment_success', 'expired')).toBe(true)
+  })
+  it('is false for a subscription that still renews', () => {
+    expect(isLsSubscriptionEnded('subscription_created', 'active')).toBe(false)
+    expect(isLsSubscriptionEnded('subscription_updated', 'past_due')).toBe(false)
+    expect(isLsSubscriptionEnded('order_created', undefined)).toBe(false)
   })
 })
