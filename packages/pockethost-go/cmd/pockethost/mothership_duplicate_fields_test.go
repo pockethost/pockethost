@@ -10,7 +10,7 @@ import (
 )
 
 // liveInstanceFields is the mothership's instances collection as it is live (GET /api/collections/instances,
-// 2026-12-19, plus duplicateFindings and duplicateCheck). A migration that adds a field adds it here and to duplicateCopied or duplicateNotCopied.
+// 2026-12-19, plus duplicateFindings, duplicateCheck and extensions). A migration that adds a field adds it here and to duplicateCopied or duplicateNotCopied.
 var liveInstanceFields = map[string]string{
 	"id": "text", "subdomain": "text", "status": "text", "version": "text", "secrets": "json", "power": "bool",
 	"dev": "bool", "suspension": "text", "idleTtl": "number", "cname": "text", "cname_active": "bool",
@@ -18,6 +18,7 @@ var liveInstanceFields = map[string]string{
 	"firewall": "json", "edge": "relation", "duplicateOf": "text", "duplicateStatus": "text",
 	"duplicateError": "text", "blocked": "json", "superusers": "json", "trusted_ips": "json", "owners": "json",
 	"duplicateToken": "text", "duplicateFindings": "json", "duplicateCheck": "text",
+	"extensions": "json",
 }
 
 func TestDuplicateCoversEveryField(t *testing.T) {
@@ -71,11 +72,12 @@ func TestDuplicateCopiesFields(t *testing.T) {
 	values := map[string]any{
 		"subdomain": "overture", "status": "idle", "version": "0.42.0", "power": false, "dev": true,
 		"suspension": "", "idleTtl": 300000, "cname": "app.example.com", "cname_active": true, "autoVacuum": true,
-		"secrets":  map[string]any{"PB_ENCRYPTION_KEY": "k", "API": "v"},
-		"webhooks": []any{map[string]any{"endpoint": "/cron", "value": "* * * * *"}},
-		"firewall": map[string]any{"ip_hourly": 5000, "instance_hourly": 100000, "ip_concurrent": 50, "instance_concurrent": 500},
-		"notes":    "orchestras behind one IP",
-		"edge":     "sfo", "duplicateOf": "older", "duplicateStatus": "ready", "duplicateError": "x", "duplicateToken": "t",
+		"secrets":    map[string]any{"PB_ENCRYPTION_KEY": "k", "API": "v"},
+		"webhooks":   []any{map[string]any{"endpoint": "/cron", "value": "* * * * *"}},
+		"firewall":   map[string]any{"ip_hourly": 5000, "instance_hourly": 100000, "ip_concurrent": 50, "instance_concurrent": 500},
+		"notes":      "orchestras behind one IP",
+		"extensions": map[string]any{"mcp": map[string]any{"enabled": false}},
+		"edge":       "sfo", "duplicateOf": "older", "duplicateStatus": "ready", "duplicateError": "x", "duplicateToken": "t",
 		"blocked": map[string]any{"status": 402}, "superusers": []any{"s"}, "trusted_ips": []any{"1.2.3.4/32"},
 		"owners": []any{"u1"},
 	}

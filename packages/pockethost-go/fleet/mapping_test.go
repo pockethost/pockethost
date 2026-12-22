@@ -57,6 +57,32 @@ func TestMapInstance(t *testing.T) {
 		t.Error("the mothership has no backup token secret; edges derive the token")
 	}
 
+	// the operator's extension switches reach the app this edge runs; firewall stays computed, junk is left out
+	withExt := inst
+	withExt.Extensions = raw(`{"mcp":{"enabled":false},"oauth-server":{"enabled":false},"firewall":{"x":1},"llms-txt":true}`)
+	pe := mapInstance(testCfg, withExt, "E_SGP", "sgp-1")
+	if m, _ := pe.ExtensionConfig("mcp").(map[string]any); m["enabled"] != false {
+		t.Errorf("mcp switch: %v", pe.ExtensionConfig("mcp"))
+	}
+	if pe.ExtensionConfig("oauth-server") == nil || pe.ExtensionConfig("llms-txt") != nil {
+		t.Errorf("switches: %v", pe.Extensions)
+	}
+	if _, ok := pe.ExtensionConfig("firewall").(firewall.InstanceConfig); !ok {
+		t.Errorf("firewall must stay computed: %v", pe.ExtensionConfig("firewall"))
+	}
+	withExt.Extensions = raw(`"{\"api-tokens\":{\"enabled\":false}}"`) // a JSON string, as some fields arrive
+	if mapInstance(testCfg, withExt, "E_SGP", "sgp-1").ExtensionConfig("api-tokens") == nil {
+		t.Error("switches given as a JSON string")
+	}
+	if p := mapInstance(testCfg, withExt, "E_OTHER", "sgp-1"); p.ExtensionConfig("api-tokens") != nil {
+		t.Error("another edge's instance is only forwarded: no switches")
+	}
+	withExt.Extensions = raw(`null`)
+	withExt.Firewall, withExt.TrustedIPs = nil, nil
+	if p := mapInstance(testCfg, withExt, "E_SGP", "sgp-1"); p.Extensions != nil {
+		t.Errorf("no settings: %v", p.Extensions)
+	}
+
 	// placement
 	// another edge's instance: forwarded after this edge's firewall, so it keeps rate limits and CORS, nothing else
 	if p := mapInstance(testCfg, inst, "E_OTHER", "sgp-1"); p.Remote != "edge:E_SGP" || p.Blocked != nil || p.Secrets != nil ||

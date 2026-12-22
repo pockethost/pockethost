@@ -88,10 +88,11 @@ const defaultRegion = "sjc"
 var duplicateCopied = []string{
 	"dev",
 	"autoVacuum",
-	"secrets",  // carries PB_ENCRYPTION_KEY, which the copy needs for encrypted settings
-	"webhooks", // the copy's crons run once it's powered on, like the source's
-	"firewall", // the operator's rate-limit overrides (ip_hourly, instance_hourly, ip_concurrent, instance_concurrent)
-	"notes",    // the operator's notes about the app
+	"secrets",    // carries PB_ENCRYPTION_KEY, which the copy needs for encrypted settings
+	"webhooks",   // the copy's crons run once it's powered on, like the source's
+	"firewall",   // the operator's rate-limit overrides (ip_hourly, instance_hourly, ip_concurrent, instance_concurrent)
+	"notes",      // the operator's notes about the app
+	"extensions", // the operator's per-instance extension switches (mcp, api-tokens, oauth-server, ...)
 }
 
 // duplicateNotCopied are the other instances fields, and why a copy doesn't take them from its source. Every field of

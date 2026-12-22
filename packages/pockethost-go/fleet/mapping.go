@@ -22,6 +22,9 @@ type instanceRec struct {
 	Dev        bool            `json:"dev"`
 	Secrets    json.RawMessage `json:"secrets"`
 	Firewall   json.RawMessage `json:"firewall"`
+	// Extensions are the operator's per-instance extension settings (`{"mcp": {"enabled": false}}`), passed to Pocker
+	// as the instance's `extensions.<name>`; firewall is computed here and wins.
+	Extensions json.RawMessage `json:"extensions"`
 	Edge       string          `json:"edge"`
 	Version    string          `json:"version"`
 	Webhooks   json.RawMessage `json:"webhooks"`
@@ -197,6 +200,31 @@ func splitOrigins(s string) []string {
 	return out
 }
 
+// extensionSettings reads the operator's instances.extensions: one object per extension name, as an instance's
+// `extensions.<name>` takes it. Anything else (not an object, firewall, an empty name) is left out; nil when nothing is left.
+func extensionSettings(raw json.RawMessage) map[string]any {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	m := map[string]any{}
+	if err := json.Unmarshal(raw, &m); err != nil {
+		var s string // some fields arrive as a JSON string
+		if json.Unmarshal(raw, &s) != nil || json.Unmarshal([]byte(s), &m) != nil {
+			return nil
+		}
+	}
+	out := map[string]any{}
+	for name, v := range m {
+		if obj, ok := v.(map[string]any); ok && name != "" && name != "firewall" {
+			out[name] = obj
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // mapInstance turns a mothership instance into a Pocker instance for the edge myEdgeID (record id myEdge), the way the
 // Node edge daemon decided what to serve. The backup token isn't here: edges derive it from their own secret and the
 // instance id.
@@ -216,6 +244,13 @@ func mapInstance(cfg Config, inst instanceRec, myEdge, myEdgeID string) pocker.I
 			p.Private = map[string]string{PrivateOwners: strings.Join(inst.Owners, ",")}
 		}
 		return p
+	}
+	// the operator's switches (`{"mcp": {"enabled": false}}`) for the app this edge runs; firewall stays ours
+	for name, settings := range extensionSettings(inst.Extensions) {
+		if p.Extensions == nil {
+			p.Extensions = map[string]any{}
+		}
+		p.Extensions[name] = settings
 	}
 	switch {
 	case inst.Blocked != nil && inst.Blocked.Status != 0:
