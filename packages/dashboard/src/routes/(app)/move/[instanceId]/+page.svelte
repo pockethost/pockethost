@@ -201,16 +201,21 @@
     const want = i?.edge ? map[i.edge] : undefined
     return !!want && origins[key] === want.id
   }
+  /** The original doesn't answer /api/health (some apps don't): then the copy isn't required to either. */
+  $: originalSilent = !!original && health[original.id] === 'failed'
   $: healthDone =
     onDone &&
     !!original &&
     !!copy &&
-    health[original.id] === 'ok' &&
-    health[copy.id] === 'ok' &&
-    inRegion(copy, copy.id, $regionMap, originRegion)
+    ((health[copy.id] === 'ok' && inRegion(copy, copy.id, $regionMap, originRegion)) || originalSilent)
 
-  // Step 9: the copy answers under the original's name
-  $: liveDone = health.live === 'ok' && inRegion(copy, 'live', $regionMap, originRegion)
+  // Step 9: the copy answers under the original's name. Advisory: the move is done once the check has an answer
+  // either way (step 10 says what to do if the copy isn't answering); it stays done while the owner checks again.
+  let liveSettled = false
+  $: if (health.live === 'ok' || health.live === 'failed') liveSettled = true
+  $: liveDone = liveSettled
+  /** Under its new name, the copy answered, but not (or not provably) from its region. */
+  $: liveWrongRegion = health.live === 'ok' && !inRegion(copy, 'live', $regionMap, originRegion)
 
   // Steps 7 and 8 are the manual test and making the copy live. Steps 1 to 6 are read from the instances' live state only
   // until the copy is tested: after that (tested= or as= is set) they stay done, so powering off or renaming an
@@ -670,6 +675,11 @@ pockethost deploy</pre>
                   {@render healthLine(original, original.id, `${asName || original.subdomain} (original)`)}
                   {@render healthLine(copy, copy.id, `${copy.subdomain} (copy)`)}
                   {@render regionLine(copy, copy.id)}
+                  {#if originalSilent}
+                    <p class="text-sm text-white/60">
+                      {asName || original.subdomain} doesn't answer /api/health, so the copy doesn't have to either.
+                    </p>
+                  {/if}
                 {:else}
                   <p class="text-sm text-white/60">Both answered /api/health.</p>
                 {/if}
@@ -914,10 +924,31 @@ pockethost deploy</pre>
 
       {#if step === 10 && copy}
         <div class="mt-6 flex flex-col gap-3">
-          <p class="text-sm text-white/70">
-            {asName} now runs in its new region. The original is {legacyName}, powered off: delete it when you no longer
-            need it.
-          </p>
+          <p class="text-white font-semibold">Migration complete.</p>
+          {#if health.live === 'ok' && !liveWrongRegion}
+            <p class="text-sm text-white/70">
+              {asName} now runs in its new region. The original is {legacyName}, powered off: delete it when you no
+              longer need it.
+            </p>
+          {:else}
+            <p class="text-sm text-white/70">
+              {asName} is in its new region. The original is {legacyName}, powered off: keep it until {asName} works.
+            </p>
+            {#if health.live === 'failed'}
+              {@render startFailure(copy, 'live', undefined)}
+            {:else if health.live === 'ok'}
+              <p class="text-sm text-white/70">
+                {asName} answered, but not from its region. If this doesn't clear when you check again,
+                <a href="/support" class="text-primary hover:underline">contact support</a>.
+              </p>
+            {/if}
+            <wa-button
+              variant="neutral"
+              loading={health.live === 'checking'}
+              disabled={health.live === 'checking'}
+              onclick={() => check(copy, 'live')}>Check again</wa-button
+            >
+          {/if}
           <wa-button variant="brand" href="/instances/{copy.id}">Go to {asName}</wa-button>
         </div>
       {/if}
