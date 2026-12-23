@@ -9,7 +9,7 @@ var reservedInstanceNames = map[string]bool{
 	// in DNS or redirect rules today
 	"www": true, "app": true, "mothership": true, "pockethost-central": true, "mcp": true, "status": true,
 	"staging": true, "next": true, "fallback": true, "ftp": true, "bounce": true, "pm-bounces": true, "pocker": true,
-	"store": true, "kingdom": true,
+	"store": true, "kingdom": true, "ses-bounce": true,
 	// platform names kept free
 	"api": true, "admin": true, "auth": true, "login": true, "account": true, "billing": true, "dashboard": true,
 	"docs": true, "blog": true, "help": true, "support": true, "mail": true, "smtp": true, "imap": true, "cdn": true,

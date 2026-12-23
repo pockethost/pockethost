@@ -3,7 +3,7 @@ package main
 import "testing"
 
 func TestInstanceNameReserved(t *testing.T) {
-	for _, name := range []string{"www", "mothership", "pockethost-central", "status", "api", "ping-sfo", "ping-new-region"} {
+	for _, name := range []string{"www", "mothership", "pockethost-central", "status", "api", "ses-bounce", "ping-sfo", "ping-new-region"} {
 		if !instanceNameReserved(name) {
 			t.Errorf("%q should be reserved", name)
 		}
