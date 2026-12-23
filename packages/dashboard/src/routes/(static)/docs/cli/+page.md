@@ -193,7 +193,8 @@ pockethost deploy --restart
 `link`, `clone` and `login` sign you in to the instance:
 
 - **In your browser**, when the instance offers it. Add `--device` to sign in on another device with a code (over SSH, say), or `--no-browser` to print the URL.
-- **With one of the instance's superusers**' email and password.
+- **With one of the instance's superusers**' email and password. The login lasts 30 days, and changing that superuser's password ends it.
+- **With a superuser's token**, for a superuser with multi-factor authentication. In your instance's admin, open the superuser in the `_superusers` collection, choose **Impersonate** and generate a token, then run `pockethost login --token-stdin` and paste it. It can deploy, read and restart until it expires.
 - **With a PocketHost API token** from **[Account → API Tokens](/account/tokens)**: pass it after the URL (`pockethost link <url> <token>`), with `--token`, or with `--token-stdin`. Each token can be limited to specific instances, can be read-only, and can be revoked at any time. `deploy`, `dev` and `restart` need write access; `pull` and `logs` work with a read-only token.
 
 `pockethost remote list` shows each remote and whether you're signed in. `pockethost logout` forgets a saved login.

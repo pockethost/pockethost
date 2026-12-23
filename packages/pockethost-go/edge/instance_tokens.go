@@ -21,7 +21,8 @@ import (
 // as a single PocketOne app accepts its own: `pocketone login` and `clone` sign in to the instance (its oauth/v1), so
 // they work on PocketHost the same way. Only the instance's superusers' tokens count, with the same scopes as a single
 // app's deploy API (none or deploy: read and write; deploy:read: read). The runtime checks them with the instance
-// (instance.tokens/v1); a docker edge's runtime doesn't, so there only PocketHost's own credentials work.
+// (instance.tokens/v1); a docker edge's runtime doesn't, so there the instance's own credentials are its superusers'
+// logins (instanceSuperusers), which work on both runtimes.
 type instanceTokens struct {
 	tokens func() tokensv1.Tokens // nil, or returning nil: not on this edge
 	now    func() time.Time

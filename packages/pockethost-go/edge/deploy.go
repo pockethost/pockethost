@@ -51,7 +51,7 @@ func (b *DeployBackend) AcceptInstanceTokens(tokens func() tokensv1.Tokens) {
 }
 
 // AcceptInstanceSuperusers has the backend also accept each instance's own superusers, checked with the instance by
-// the runtime (docker's SuperuserAuth: the instance's own answer to the token). `pocketone link` signs in as one.
+// the runtime (docker's and pocker's SuperuserAuth). `pocketone link` signs in as one.
 func (b *DeployBackend) AcceptInstanceSuperusers(check func(*http.Request) extkit.Auth) {
 	b.superusers = newInstanceSuperusers(check)
 }

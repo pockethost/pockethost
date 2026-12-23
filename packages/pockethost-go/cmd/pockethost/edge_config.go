@@ -153,17 +153,18 @@ func edgeServeConfig(configPath, envPath string) error {
 	if err != nil {
 		return err
 	}
-	// an instance's own API tokens (its superusers') work on its deploy/v1 and remote/v1 too, where the runtime can
-	// check them (pocker; docker's stock images can't be asked): `pocketone login` and `clone` sign in to the instance
+	// what `pocketone login`, `link` and `clone` get by signing in to the instance works on its deploy/v1 and remote/v1
+	// too: its own API tokens, where the runtime can check them (pocker; docker's stock images have none), and its
+	// superusers' own logins, on both runtimes (an instance may have API tokens or browser sign-in off)
 	deployBackend.AcceptInstanceTokens(func() tokensv1.Tokens {
 		t, _ := tokensv1.Contract.In(h.Scope)
 		return t
 	})
 	if rt, ok := h.Runtime.(*docker.Runtime); ok {
 		running.Store(&instancesBox{edge.DockerInstances{RT: rt, Host: h, Log: log}})
-		// and on docker, its superusers' own logins, checked with the container: `pocketone link` signs in as one
-		// (email and password: stock images have no browser sign-in)
-		deployBackend.AcceptInstanceSuperusers(rt.SuperuserAuth())
+		deployBackend.AcceptInstanceSuperusers(rt.SuperuserAuth()) // asks the container
+	} else if m, ok := h.Runtime.(*pocker.Manager); ok {
+		deployBackend.AcceptInstanceSuperusers(m.SuperuserAuth()) // checks in-process with the instance's database
 	}
 	// PocketOne's contracts for every instance this edge runs, so `pocketone remote ...` and `pocketone deploy`
 	// work against PocketHost: deploy/v1 is PocketOne's deploy API (ext/deploy) on the files the runtime provides

@@ -109,16 +109,20 @@ with the mothership's `api-tokens.verify/v1`, or the user's own `auth-refresh` f
 token's `instances` / `instances:read` scopes (optionally `=<instance id>`) decide what it may do. On pocker edges it
 also takes the instance's own API tokens, the ones `pocketone login` and `clone` get by signing in to the instance:
 checked with the instance (`instance.tokens/v1` on the host scope), only its superusers' count, with a single app's
-deploy scopes (none or `deploy`: read and write; `deploy:read`: read). On docker edges it takes the instance's
-superusers' own logins (what `pocketone link` gets with a superuser's email and password), checked with the container
-by docker's `SuperuserAuth` (`edge/instance_superusers.go`, cached 30 s): read and write. Requests for an instance on
-another edge are forwarded there.
+deploy scopes (none or `deploy`: read and write; `deploy:read`: read). On every edge it takes the instance's
+superusers' own logins (what `pocketone link` gets with a superuser's email and password, or an impersonate token
+passed with `--token`), checked by the runtime's `SuperuserAuth` (docker asks the container, pocker checks the
+instance's own database in-process; `edge/instance_superusers.go`, cached 30 s per client address): read and write.
+That works with the instance's `api-tokens` and `oauth-server` off. The check comes after the firewall, rate limits
+and the blocked answer, and the instance's superuser IPs setting applies on pocker edges. A sleeping instance starts
+for it; on pocker edges only for an unexpired token that says it's a superuser's. Requests for an instance on another
+edge are forwarded there.
 
 On pocker edges, `remote/v1` at `/api/_c/remote/v1/` adds whoami, status, restart and logs from pocker's Manager (docker
 edges get docker's). It takes the same token or login (`DeployBackend.ContractAuth`): an `instances` token may
 restart, an `instances:read` token may read; an instance token likewise by its deploy scope. `pocketone login
-<instance URL>` signs in to the instance: in the browser on pocker edges, with a superuser's email and password on
-docker edges, or paste a PocketHost token.
+<instance URL>` signs in to the instance: in the browser when the instance offers it (pocker edges, `oauth-server`
+on), else with a superuser's email and password, or paste a superuser's token or a PocketHost token.
 
 Tests: `go test ./edge/ -run 'Deploy|DashboardLogs|InstanceTokens|InstanceSuperusers|BearerToken'`.
 

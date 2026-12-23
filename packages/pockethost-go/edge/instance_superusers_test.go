@@ -1,6 +1,7 @@
 package edge
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -47,6 +48,22 @@ func TestInstanceSuperusers(t *testing.T) {
 	s.authenticate(req("Bearer good"), inst, "good")
 	if calls != 4 {
 		t.Fatalf("expired entry not re-checked (%d calls)", calls)
+	}
+	// an answer for one client address says nothing about another (the instance's superuser IPs)
+	from := req("Bearer good")
+	from.RemoteAddr = "203.0.113.9:1"
+	if s.authenticate(from, inst, "good"); calls != 5 {
+		t.Fatalf("another address got the cached answer (%d calls)", calls)
+	}
+	// a check cut short by the client leaving isn't remembered as a refusal
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, ok := s.authenticate(req("Bearer slow").WithContext(ctx), inst, "slow"); ok {
+		t.Fatal("accepted")
+	}
+	s.authenticate(req("Bearer slow"), inst, "slow")
+	if calls != 7 {
+		t.Fatalf("a cut-short check was cached (%d calls)", calls)
 	}
 	var none *instanceSuperusers
 	if _, ok := none.authenticate(req("Bearer good"), inst, "good"); ok {
