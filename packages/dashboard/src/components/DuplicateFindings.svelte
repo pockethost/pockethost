@@ -1,6 +1,15 @@
 <script lang="ts">
   import { client } from '$src/pocketbase-client'
-  import { findingsState, findingWhere, fixedInAdmin, moreCount, sortedFindings } from '$lib/duplicateFindings'
+  import {
+    findingsState,
+    findingWhere,
+    fixedInAdmin,
+    isOutgoing,
+    moreCount,
+    sortedFindings,
+  } from '$lib/duplicateFindings'
+  import { allAddresses, orList } from '$util/outgoingAddresses'
+  import { outgoingOfEdge, regionOfEdge } from '$util/regions'
   import { upsertGlobalInstance } from '$util/stores'
   import type { InstanceFields } from '@pockethost/server/common'
 
@@ -13,6 +22,8 @@
   export let copy: InstanceFields
   /** The copy's address, for links into its Admin (json-1mb is fixed there). */
   export let adminUrl = ''
+  /** Shown by the move wizard: the copy is moving to another server, not only to the newest PocketBase. */
+  export let moving = false
 
   const { requestDuplicateCheck } = client()
 
@@ -20,6 +31,12 @@
   $: report = copy.duplicateFindings
   $: list = sortedFindings(report)
   $: more = moreCount(report)
+
+  // Where the copy's own calls come from, for the outgoing-calls finding (which names no address: it's PocketOne's).
+  $: moved = moving || list.some(isOutgoing)
+  $: copyRegion = regionOfEdge(copy.edge)
+  $: copyOutgoing = outgoingOfEdge(copy.edge)
+  $: callsFrom = orList(allAddresses($copyOutgoing))
 
   let busy = false
   let error = ''
@@ -63,7 +80,9 @@
         {copy.subdomain} isn't expected to work until these are changed.
       </p>
     {:else}
-      <p class="text-sm text-white/70">These might not work the same on the newest PocketBase. Look at each one.</p>
+      <p class="text-sm text-white/70">
+        These might not work the same {moved ? 'after the move' : 'on the newest PocketBase'}. Look at each one.
+      </p>
     {/if}
     <ul class="flex flex-col gap-2">
       {#each list as f, i (i)}
@@ -79,6 +98,11 @@
           </div>
           <p class="text-sm text-white/80">{f.what}</p>
           <p class="text-sm text-white/60">{f.fix}</p>
+          {#if isOutgoing(f) && callsFrom}
+            <p class="text-sm text-white/80 break-words">
+              In {$copyRegion?.name || 'its new region'}, calls come from {callsFrom}.
+            </p>
+          {/if}
           <div class="flex flex-wrap gap-3 text-sm">
             {#if f.doc}
               <a href={f.doc} target="_blank" rel="noopener" class="text-primary hover:underline">How to fix this</a>

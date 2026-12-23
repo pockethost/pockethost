@@ -1,6 +1,6 @@
 import type { DuplicateFinding, DuplicateFindings } from '@pockethost/server/common'
 import { describe, expect, it } from 'vitest'
-import { findingsState, findingWhere, moreCount, sortedFindings } from './duplicateFindings'
+import { findingsState, findingWhere, isOutgoing, moreCount, sortedFindings } from './duplicateFindings'
 
 const f = (id: string, severity: 'blocks' | 'check', file?: string, line?: number): DuplicateFinding => ({
   id,
@@ -44,6 +44,7 @@ describe('helpers', () => {
     const r = report([f('a', 'check'), f('b', 'blocks', 'pb_hooks/main.pb.js', 3), f('c', 'blocks', 'package.json')])
     expect(sortedFindings(r).map((x) => x.id)).toEqual(['b', 'c', 'a'])
     expect(sortedFindings(r).map(findingWhere)).toEqual(['pb_hooks/main.pb.js:3', 'package.json', ''])
+    expect([f('outgoing-calls', 'check'), f('egress-private', 'blocks')].map(isOutgoing)).toEqual([true, false])
     expect(moreCount(report([], { more: { a: 2, b: 3 } }))).toBe(5)
   })
 })

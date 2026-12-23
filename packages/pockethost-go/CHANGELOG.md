@@ -27,6 +27,7 @@ the two version numbers don't match.
 
 ### Added
 
+- Edges report the public IPv4 and IPv6 addresses their instances' outgoing calls come from (`edges.outgoing_ipv4`, `outgoing_ipv6`), and signed-in customers can read them in `edge_regions`. The region move shows the new addresses, and a copy made in another region lists the services the app connects to (`outgoing-calls`), so an owner can update a service that only accepts known addresses.
 - **MCP server on the mothership** at `https://mcp.pockethost.io/mcp`: add it to any MCP client, sign in with your PocketHost account, and list, create, rename, power, domain, secrets, webhooks, options, duplicate and delete your instances, and see your account, SSH keys, API tokens and trusted IPs. Deleting an instance needs its subdomain as confirmation. The sign-in screen can limit a connection to the new `account` scope, `instances:read` or `instances`, and only the tools that connection can use are listed.
 - **MCP docs page** at [/docs/mcp](https://pockethost.io/docs/mcp): connecting an MCP client, access levels, what an agent can do, and disconnecting.
 - Bulk mail campaigns can be **Transactional (account notice)**: no unsubscribe footer or List-Unsubscribe headers, and unsubscribed addresses still get them (bounced and complained addresses are still skipped). For billing and account notices such as the PayPal switch email.

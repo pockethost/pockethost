@@ -2,8 +2,9 @@
   import { goto } from '$app/navigation'
   import { page } from '$app/stores'
   import DuplicateFindings from '$components/DuplicateFindings.svelte'
+  import OutgoingMoveNotice from '$components/OutgoingMoveNotice.svelte'
   import RegionSelect from '$components/RegionSelect.svelte'
-  import { findingsState, fixedInAdmin, sortedFindings } from '$lib/duplicateFindings'
+  import { findingsState, fixedInAdmin, isOutgoing, sortedFindings } from '$lib/duplicateFindings'
   import { INSTANCE_BARE_HOST, PUBLIC_HTTP_PROTOCOL } from '$lib/appEnv'
   import { copyStalled, migratedTo, moveCopyState } from '$lib/regionMove'
   import { findingForStartError, startError } from '$lib/startFailure'
@@ -11,7 +12,7 @@
   import { isInstanceFullyOff } from '$util/instancePower'
   import { freeCopyName, freeSuffixedName, nameProblem } from '$util/instanceName'
   import { flagOf, type Region } from '$util/regionGroups'
-  import { edgeRegionMap, isOnDockerServer, selectableRegions } from '$util/regions'
+  import { edgeRegionMap, isOnDockerServer, outgoingOfEdge, outgoingOfRegion, selectableRegions } from '$util/regions'
   import {
     globalInstancesStore,
     globalInstancesStoreReady,
@@ -129,6 +130,10 @@
   }
   $: noRoom = !!region && room?.[region] === false
 
+  // Outgoing calls come from other addresses in the new region
+  $: callsFrom = outgoingOfEdge(original?.edge)
+  $: callsTo = outgoingOfRegion(region)
+
   let name = ''
   let touched = false
   let suggestedFor = ''
@@ -175,6 +180,8 @@
     copyDone && (checkState === 'none' || (checked && checkState !== 'blocks' && checkState !== 'checking'))
   /** The copy has to run for findings fixed in its Admin. */
   $: adminFix = sortedFindings(copy?.duplicateFindings).some(fixedInAdmin)
+  /** The copy connects to other services, which may only accept known addresses. */
+  $: callsOut = (copy?.duplicateFindings?.findings ?? []).some(isOutgoing)
   const markChecked = async () => {
     checked = true
     await saveParams({ checked: '1' })
@@ -753,6 +760,9 @@ pockethost deploy</pre>
                         <a href="/support" class="text-primary hover:underline">contact support</a>.
                       </p>
                     {/if}
+                    {#if region}
+                      <OutgoingMoveNotice from={$callsFrom} to={$callsTo} />
+                    {/if}
                     <label class="text-xs font-semibold uppercase tracking-wider text-white/50" for="move-name"
                       >Name of the copy</label
                     >
@@ -828,7 +838,7 @@ pockethost deploy</pre>
                     <p class="text-sm text-white/70">Loading the copy…</p>
                   {/if}
                 {:else if n === 4 && copy}
-                  <DuplicateFindings {copy} adminUrl={instanceUrl(copy)} />
+                  <DuplicateFindings {copy} adminUrl={instanceUrl(copy)} moving />
                   {#if checkState === 'blocks'}
                     <p class="text-sm text-white/70">
                       Change your project's code, run <code>pocketone check</code> in its folder until nothing is left
@@ -858,6 +868,10 @@ pockethost deploy</pre>
                   <p class="text-sm text-white/70">
                     Turns {original.subdomain} back on (unchanged, where it was) and {copy?.subdomain} (in its new region).
                   </p>
+                  <p class="text-sm text-white/70">
+                    The copy uses the same settings and keys as the original, so its calls are real: scheduled jobs,
+                    payments, emails and messages run from both while both are on.
+                  </p>
                   <wa-button variant="brand" loading={busy} disabled={busy} onclick={powerOn}>Power both on</wa-button>
                 {:else if n === 6}
                   {@render healthLine(original, original.id, `${original.subdomain} (original)`)}
@@ -869,6 +883,11 @@ pockethost deploy</pre>
                     and files, and point your app at it. {original.subdomain} keeps running, unchanged. Come back here when
                     you're done.
                   </p>
+                  {#if callsOut}
+                    <p class="text-sm text-white/70">
+                      Try a call to each service that limits access by IP address. It's a real call to the real service.
+                    </p>
+                  {/if}
                   <div class="flex flex-wrap gap-2">
                     <wa-button variant="neutral" href={instanceUrl(copy)} target="_blank"
                       >Open {copy.subdomain}</wa-button

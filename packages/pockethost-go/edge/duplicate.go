@@ -74,7 +74,7 @@ func (d *Duplicator) Run(ctx context.Context) {
 }
 
 // pendingCopy is a copy to make: from a local original (source), or, when from is set, from an original on the edge
-// `from`, pulled with token.
+// `from`, pulled with token. A copy checked again (checkOnly) has from too when its original is on another edge.
 // sourceVersion is the original's PocketBase version, which gates the checks; checkOnly is a finished copy whose
 // owner asked for the checks to run again.
 type pendingCopy struct {
@@ -204,7 +204,9 @@ const (
 func (d *Duplicator) runChecks(ctx context.Context, p pendingCopy, dir string) json.RawMessage {
 	ctx, cancel := context.WithTimeout(ctx, checkBudget)
 	defer cancel()
-	opts := check.Options{From: p.sourceVersion, DB: true, Checker: "pockethost"}
+	// a copy on another edge than its original calls out from another IP address: list what it connects to
+	opts := check.Options{From: p.sourceVersion, DB: true, Checker: "pockethost",
+		Outgoing: p.from != "", OwnHosts: []string{strings.TrimPrefix(d.s.cfg.ApexDomain, ".")}}
 	r, err := check.Run(ctx, dir, opts)
 	if err != nil && ctx.Err() == nil {
 		// the database couldn't be read: keep the code findings and say the database wasn't checked

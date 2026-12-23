@@ -38,6 +38,9 @@ export const findingWhere = (f: DuplicateFinding) => (f.file ? (f.line ? `${f.fi
 /** Findings fixed in the copy's Admin rather than in its code (the copy has to run for that). */
 export const fixedInAdmin = (f: DuplicateFinding) => f.id === 'json-1mb'
 
+/** The services the copy connects to: only made for a copy that moved to another server. */
+export const isOutgoing = (f: DuplicateFinding) => f.id === 'outgoing-calls'
+
 /** How many findings were left out of the list, in all. */
 export const moreCount = (r: DuplicateFindings | null | undefined) =>
   Object.values(r?.more ?? {}).reduce((a, b) => a + b, 0)

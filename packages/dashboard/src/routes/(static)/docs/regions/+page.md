@@ -25,6 +25,8 @@ If the picker can't reach any region, it falls back to San Francisco.
 
 Your instance's region shows next to it in the dashboard. Its address doesn't change with the region: it's still `https://<name>.pockethost.io`, and a [custom domain](/docs/custom-domain) works the same in every region.
 
+Calls your app makes to other services do come from a different IP address in each region. The instance's page lists them under **Outgoing calls**. If a service only accepts certain IP addresses, see [Outgoing calls](/docs/duplicate-instance#outgoing-calls).
+
 Moving an existing instance to another region isn't in the dashboard yet.
 
 ## Agents and the API

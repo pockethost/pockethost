@@ -1,5 +1,6 @@
 import { client } from '$src/pocketbase-client'
 import { derived, get, writable, type Readable } from 'svelte/store'
+import { outgoingOf, type OutgoingAddresses, type OutgoingRow } from './outgoingAddresses'
 import { distinctRegions, DOCKER_REGION, type Region } from './regionGroups'
 import type { EdgeRuntime } from './runningVersion'
 
@@ -16,12 +17,15 @@ const edgeRegionsLoaded = writable(false)
 /** Edge record id -> what its instances run (runningVersion.ts), from the same view. */
 const edgeRuntimes = writable<Record<string, EdgeRuntime>>({})
 
+/** Edge record id -> its region and the addresses its instances' outgoing calls come from, from the same view. */
+const edgeOutgoing = writable<Record<string, OutgoingRow & { region: string }>>({})
+
 const REFETCH_MIN_MS = 30_000
 let loaded = false
 let inFlight: Promise<void> | undefined
 let lastFetch = 0
 
-type EdgeRegionRow = EdgeRuntime & { id: string; region: string; name: string; country: string }
+type EdgeRegionRow = EdgeRuntime & OutgoingRow & { id: string; region: string; name: string; country: string }
 
 const load = () => {
   if (inFlight) return inFlight
@@ -31,6 +35,7 @@ const load = () => {
     .getFullList<EdgeRegionRow>()
     .then((rows) => {
       edgeRegions.set(Object.fromEntries(rows.map((r) => [r.id, { id: r.region, name: r.name, country: r.country }])))
+      edgeOutgoing.set(Object.fromEntries(rows.map((r) => [r.id, r])))
       edgeRuntimes.set(
         Object.fromEntries(
           rows.map((r) => [
@@ -63,6 +68,20 @@ export const regionOfEdge = (edgeId: string | undefined): Readable<Region | unde
 export const runtimeOfEdge = (edgeId: string | undefined): Readable<EdgeRuntime | undefined> => {
   regionOfEdge(edgeId) // loads (or refetches for a new edge) the shared view
   return derived(edgeRuntimes, ($edgeRuntimes) => (edgeId ? $edgeRuntimes[edgeId] : undefined))
+}
+
+/** Where outgoing calls come from in a region: the addresses of every edge in it. */
+export const outgoingOfRegion = (region: string): Readable<OutgoingAddresses> =>
+  derived(edgeOutgoing, ($rows) => outgoingOf(Object.values($rows).filter((r) => r.region === region)))
+
+/**
+ * Where an instance's outgoing calls come from: its edge's addresses. An instance with no edge predates edges and runs
+ * in sfo.
+ */
+export const outgoingOfEdge = (edgeId: string | undefined): Readable<OutgoingAddresses> => {
+  regionOfEdge(edgeId) // loads (or refetches for a new edge) the shared view
+  if (!edgeId) return outgoingOfRegion(DOCKER_REGION)
+  return derived(edgeOutgoing, ($rows) => outgoingOf($rows[edgeId] ? [$rows[edgeId]] : []))
 }
 
 /**

@@ -236,7 +236,8 @@ func edgeRef(inst instanceRec) string { return ownerEdge(inst) }
 // edge than its original's (it has a duplicateToken) carries Private[duplicate_from] and [duplicate_token] instead,
 // and its original stays off this edge's set: this edge pulls the files from that one. Every copy carries
 // Private[duplicate_source_version] for the move checks. A finished copy whose owner asked to check it again
-// (duplicateCheck requested) carries Private[duplicate_check] and comes without its original.
+// (duplicateCheck requested) carries Private[duplicate_check] and comes without its original; when that is on another
+// edge it carries Private[duplicate_from] too, so the checks know the app moved to another server.
 func (r *Resolver) Standing(_ context.Context, edgeID string) (resolvev1.Standing, error) {
 	myEdge := r.edgeRecord(edgeID)
 	refs := []string{}
@@ -302,6 +303,9 @@ func (r *Resolver) Standing(_ context.Context, edgeID string) (resolvev1.Standin
 		}
 		if cp.DuplicateStatus != DuplicateCopying { // a check requested on a finished copy: no files to copy
 			extra[PrivateDuplicateCheck] = DuplicateCheckRequested
+			if src != nil && !isMine(*src, myEdge, edgeID) {
+				extra[PrivateDuplicateFrom] = ownerEdge(*src)
+			}
 			if err := add(cp, extra); err != nil {
 				return out, err
 			}

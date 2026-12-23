@@ -123,7 +123,7 @@ func TestStanding(t *testing.T) {
 		t.Fatalf("want only the copy to check: %+v", st.Instances)
 	}
 	if c := st.Instances[0]; c.Private[fleet.PrivateDuplicateCheck] != fleet.DuplicateCheckRequested ||
-		c.Private[fleet.PrivateDuplicateSourceVersion] != "0.22.10" || c.Blocked != nil {
+		c.Private[fleet.PrivateDuplicateSourceVersion] != "0.22.10" || c.Private[fleet.PrivateDuplicateFrom] != "" || c.Blocked != nil {
 		t.Errorf("copy to check: %+v %+v", c.Private, c.Blocked)
 	}
 }
@@ -152,6 +152,17 @@ func TestStandingRemoteCopy(t *testing.T) {
 	}
 	if st, _ := r.Standing(context.Background(), "sfo"); len(st.Instances) != 0 {
 		t.Errorf("sfo copies nothing: %+v", st.Instances)
+	}
+
+	// checked again once finished: the edge still learns that the original is on another one, without a pull token
+	m.Save(t, "instances", "copy11111111111", map[string]any{"duplicateStatus": fleet.DuplicateReady, "duplicateCheck": fleet.DuplicateCheckRequested})
+	st, err = r.Standing(context.Background(), "sjc-1")
+	if err != nil || len(st.Instances) != 1 {
+		t.Fatalf("%v %+v", err, st.Instances)
+	}
+	p = st.Instances[0].Private
+	if p[fleet.PrivateDuplicateCheck] != fleet.DuplicateCheckRequested || p[fleet.PrivateDuplicateFrom] != sfo.Id || p[fleet.PrivateDuplicateToken] != "" {
+		t.Fatalf("check again: %+v", p)
 	}
 }
 

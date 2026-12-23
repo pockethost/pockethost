@@ -258,13 +258,15 @@ func (s *Stats) flush() map[string]any {
 	return snap
 }
 
-// heartbeatBody is one heartbeat: who this edge is, the stats window it closes, and its runtime.
+// heartbeatBody is one heartbeat: who this edge is, the stats window it closes, its runtime, and the addresses its
+// instances' outgoing calls come from.
 func (s *Source) heartbeatBody(stats *Stats) map[string]any {
 	body := map[string]any{"edge_id": s.cfg.EdgeID, "label": s.cfg.EdgeID, "region": s.cfg.Region,
 		"internal_url": s.cfg.InternalURL, "status": "online", "stats": stats.flush()}
 	if r := stats.runtimeInfo(); r.Kind != "" {
 		body["runtime"], body["pocketone"], body["pocketbase"] = r.Kind, r.PocketOne, r.PocketBase
 	}
+	body["outgoing_ipv4"], body["outgoing_ipv6"] = outgoingAddrs()
 	return body
 }
 

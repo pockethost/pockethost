@@ -115,3 +115,25 @@ func TestApplyLiveInstancesAndReset(t *testing.T) {
 		t.Fatalf("reset %d, status %s", n, r.GetString("status"))
 	}
 }
+
+func TestSetEdgeOutgoing(t *testing.T) {
+	col := core.NewBaseCollection("edges")
+	col.Fields.Add(&core.TextField{Name: "outgoing_ipv4"}, &core.TextField{Name: "outgoing_ipv6"})
+	rec := core.NewRecord(col)
+	p := func(s string) *string { return &s }
+	for _, c := range []struct {
+		what, want4, want6 string
+		v4, v6             *string
+	}{
+		{"reported", "203.0.113.7", "2001:db8::7", p("203.0.113.7"), p("2001:db8::7")},
+		{"an older edge says nothing", "203.0.113.7", "2001:db8::7", nil, nil},
+		{"not public, or the wrong kind", "203.0.113.7", "2001:db8::7", p("10.0.0.4"), p("203.0.113.8")},
+		{"not an address", "203.0.113.7", "2001:db8::7", p("<b>"), p("fe80::1%eth0")},
+		{"replaced, now without IPv6", "203.0.113.9", "", p("203.0.113.9"), p("")},
+	} {
+		setEdgeOutgoing(rec, c.v4, c.v6)
+		if a, b := rec.GetString("outgoing_ipv4"), rec.GetString("outgoing_ipv6"); a != c.want4 || b != c.want6 {
+			t.Errorf("%s: %q %q", c.what, a, b)
+		}
+	}
+}

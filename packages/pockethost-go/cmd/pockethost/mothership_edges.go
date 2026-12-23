@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"net/http"
+	"net/netip"
 	"regexp"
 	"strings"
 	"time"
@@ -51,6 +52,9 @@ type heartbeatBody struct {
 	Runtime     string `json:"runtime"`
 	PocketOne   string `json:"pocketone"`
 	PocketBase  string `json:"pocketbase"`
+	// nil from an edge that doesn't report them
+	OutgoingIPv4 *string `json:"outgoing_ipv4"`
+	OutgoingIPv6 *string `json:"outgoing_ipv6"`
 }
 
 // edgeVersionRe is a version an edge may report for its runtime ("0.0.1-alpha.13", "0.0.2-dev+87f81fd2", "0.43.1").
@@ -72,6 +76,26 @@ func setEdgeRuntime(rec *core.Record, runtime, pocketone, pocketbase string) {
 	}
 	rec.Set("pocketone", ver(pocketone))
 	rec.Set("pocketbase", ver(pocketbase))
+}
+
+// setEdgeOutgoing keeps the addresses the edge's instances call out from. Customers read them in the edge_regions
+// view, to give to services that only accept known addresses. "" clears one (the edge has none of that kind); a
+// heartbeat without them, or with something that isn't a public address, leaves the last ones.
+func setEdgeOutgoing(rec *core.Record, v4, v6 *string) {
+	set := func(field string, v *string, is func(netip.Addr) bool) {
+		if v == nil {
+			return
+		}
+		if *v != "" {
+			a, err := netip.ParseAddr(*v)
+			if err != nil || !is(a) || a.Zone() != "" || !a.IsGlobalUnicast() || a.IsPrivate() {
+				return
+			}
+		}
+		rec.Set(field, *v)
+	}
+	set("outgoing_ipv4", v4, netip.Addr.Is4)
+	set("outgoing_ipv6", v6, netip.Addr.Is6)
 }
 
 func handleEdgeHeartbeat(re *core.RequestEvent) error {
@@ -114,6 +138,7 @@ func handleEdgeHeartbeat(re *core.RequestEvent) error {
 	}
 	rec.Set("stats", body.Stats)
 	setEdgeRuntime(rec, body.Runtime, body.PocketOne, body.PocketBase)
+	setEdgeOutgoing(rec, body.OutgoingIPv4, body.OutgoingIPv6)
 	if err := re.App.Save(rec); err != nil {
 		return err
 	}

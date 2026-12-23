@@ -2,6 +2,7 @@
   // The instance's Settings tab: everything an owner configures, as sections on one page.
   import DomainSection from './domain/Section.svelte'
   import Options from './Options.svelte'
+  import OutgoingCalls from './OutgoingCalls.svelte'
   import SecretsSection from './secrets/Section.svelte'
   import { instance } from './store'
   import WebhooksSection from './webhooks/Section.svelte'
@@ -25,6 +26,7 @@
   <section id="secrets"><SecretsSection /></section>
   <section id="webhooks"><WebhooksSection /></section>
   <section id="domain"><DomainSection /></section>
+  <OutgoingCalls />
   <section id="options"><Options /></section>
 </div>
 
@@ -36,11 +38,11 @@
     max-width: 48rem;
   }
 
-  .settings-sections > section {
+  .settings-sections > :global(section) {
     scroll-margin-top: 1.5rem;
   }
 
-  .settings-sections > section + section {
+  .settings-sections > :global(section + section) {
     padding-top: 3rem;
     border-top: 1px solid rgb(255 255 255 / 0.08);
   }

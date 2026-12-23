@@ -17,7 +17,7 @@ The copy counts as one of your instances, like any other.
 
 ## Checks on the copy
 
-Before the copy is ready, PocketHost reads its files and database and looks for things that won't work on the newest PocketBase: hooks written for PocketBase 0.22, PocketPages 0.9 and older, JSON values over 1 MB, and calls that PocketHost's regions don't allow. The copy's page and the region move list each finding with the file and line, what to change, and a **How to fix this** link.
+Before the copy is ready, PocketHost reads its files and database and looks for things that won't work on the newest PocketBase: hooks written for PocketBase 0.22, PocketPages 0.9 and older, JSON values over 1 MB, and calls that PocketHost's regions don't allow. When the copy goes into another region, it also lists the services your app connects to (see [Outgoing calls](#outgoing-calls)). The copy's page and the region move list each finding with the file and line, what to change, and a **How to fix this** link.
 
 - **Must change**: the copy won't start, or that part of your app fails every time, until you change it. When you move an instance into a region, the move waits at this step until nothing must change.
 - **Look at this**: it might work differently. Check it when you test the copy.
@@ -29,6 +29,23 @@ To fix a finding, change your project's code, deploy it to the copy, and select 
 Older instances don't have a region yet, so a copy of one goes into a region you choose. Duplicate shows a region picker for these instances: choose the region, then duplicate as above. PocketHost copies the files to the new region, so a large instance takes a few minutes. If a region doesn't have enough disk space for the copy, the page says so; [contact support](/support) in that case.
 
 This is how an instance gets a region: duplicate it into one, test the copy, then rename the two as below.
+
+## Outgoing calls
+
+When your app calls another service, such as a payment provider, a mail server or S3 storage, the call comes from the IP address of the server it runs on. That address is different in each region, so it changes when an instance moves into one. Most services don't mind. Some accept calls only from addresses you've given them.
+
+The region move shows the new addresses when you choose a region: an IPv4 address and, in most regions, an IPv6 address. A call can come from either one. If a service you call only accepts certain IP addresses:
+
+1. Add the new addresses there before you complete the migration. Keep the old one until then.
+2. When you test the copy, make a call to that service from it. These are real calls, so use a small payment or a test recipient.
+3. Once the migration is complete and the calls work, remove the old address.
+
+While the original and the copy are both on, both make their calls: scheduled jobs, payments, emails and messages run from both.
+
+You can look the addresses up again under **Outgoing calls** on the instance's page. Two things to know about them:
+
+- Other instances in the same region use the same addresses.
+- They can change if we replace the server. For a service that needs an address that never changes, use an API key instead, or send the calls through a proxy that has a fixed address.
 
 ## If the copy works
 
