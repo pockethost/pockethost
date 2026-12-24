@@ -45,7 +45,7 @@ import (
 // It is a standard PocketOne app: pocketone.yaml (./pocketone.yaml, else next to the binary, or --config) is read like
 // any PocketOne app's, its app section (standard.AppFromConfig) giving the defaults of --dir, --dev, --encryptionEnv
 // and --queryTimeout and the JS engine's limits (app.js_limits, each left out taking the mothership's defaults below),
-// and the standard extensions are registered (ext/standard: settings, API tokens, remotes, mcp, pitr, backups, ...),
+// and the standard extensions are registered (ext/standard: settings, API tokens, remotes, mcp, litestream, ...),
 // each switched off with `<name>: {enabled: false}`. The hooks and migrations always come from the binary.
 func mothership(args []string) {
 	if len(args) >= 1 && (args[0] == "version" || args[0] == "--version") {

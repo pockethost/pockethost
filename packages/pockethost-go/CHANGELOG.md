@@ -50,6 +50,7 @@ the two version numbers don't match.
 
 ### PocketOne
 
+- PocketOne main `97af0a5d6`: every running hook has its own JS stack, so an `onRecordEnrich` hook no longer locks up an app whose create hook calls `e.next()` while realtime clients are subscribed, and other JS runs while a hook waits. QuickJS 0.16 with faster JSON, an app's JS recovers after a call runs out of memory, WASM modules stay loaded between calls, and point-in-time restore is now **Litestream** (Settings → Extensions → Litestream; `litestream/v1` replaces `restore/v1`; an app with a `pitr` section in `pocketone.yaml` must rename it to `litestream` to start).
 - PocketOne main `ed0306494`: bulk mail's Pause and Cancel stick while a message is being sent (the sender no longer saves its stale copy of the campaign over them); the standard extensions gain llms-txt, robots-txt and sitemap-xml (a generated `/llms.txt`, `/robots.txt` and `/sitemap.xml` when the app has none of its own).
 - PocketOne main `b2ff39652`: `ext/ses`, mail.feedback/v1 as provider-neutral events, bulk mail's campaign attribution for feedback.
 - PocketOne main `d45d2dfdb`: bulk mail's transactional campaigns.
