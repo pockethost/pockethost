@@ -2,8 +2,7 @@
 
 Changes to the `pockethost` binary, newest first. `pockethost` is a PocketOne build with PocketHost's own commands;
 each release says which [PocketOne](https://github.com/pockethost/pocketone) release (and so which PocketBase version)
-it's built on. Every PocketOne release is followed by a PocketHost release, and PocketHost can release in between, so
-the two version numbers don't match.
+it's built on. The two are always released together, each with its own version number.
 
 ## How this file is kept
 
@@ -24,6 +23,12 @@ the two version numbers don't match.
      goreleaser, which leaves a draft GitHub release to publish.
 
 ## Unreleased
+
+## v5.0.0-alpha.14 (2026-12-24)
+
+### Upgrading
+
+- An app with a `pitr` section in its `pocketone.yaml` must rename it to `litestream`: point-in-time restore is now called Litestream, and `pockethost serve` and `dev` don't start with the old name. The command is `pockethost litestream` instead of `pockethost pitr`, and the flag `--litestream` instead of `--pitr`. Remove a `backups` section, and a `restore/v1` line under `providers`.
 
 ### Added
 
@@ -52,12 +57,12 @@ the two version numbers don't match.
 
 ### PocketOne
 
-- PocketOne main `97af0a5d6`: every running hook has its own JS stack, so an `onRecordEnrich` hook no longer locks up an app whose create hook calls `e.next()` while realtime clients are subscribed, and other JS runs while a hook waits. QuickJS 0.16 with faster JSON, an app's JS recovers after a call runs out of memory, WASM modules stay loaded between calls, and point-in-time restore is now **Litestream** (Settings → Extensions → Litestream; `litestream/v1` replaces `restore/v1`; an app with a `pitr` section in `pocketone.yaml` must rename it to `litestream` to start).
-- PocketOne main `ed0306494`: bulk mail's Pause and Cancel stick while a message is being sent (the sender no longer saves its stale copy of the campaign over them); the standard extensions gain llms-txt, robots-txt and sitemap-xml (a generated `/llms.txt`, `/robots.txt` and `/sitemap.xml` when the app has none of its own).
-- PocketOne main `b2ff39652`: `ext/ses`, mail.feedback/v1 as provider-neutral events, bulk mail's campaign attribution for feedback.
-- PocketOne main `d45d2dfdb`: bulk mail's transactional campaigns.
-- PocketOne main `ebe833897`: Billing's `CheckoutServer.FirstChargeAt` (nothing charged today, the full price on a set day; Stripe uses a billing cycle anchor without proration).
-- PocketOne main `462228799`: Billing's server-only checkout options (`CheckoutInput.Server`: trial days, metadata, off-sale products), bulk mail's repeating campaigns (Repeat every day to every 30 days, until a date; the campaigns collection gets three fields on start), and SKUs: `_billing_products` becomes `_billing_skus`, and Stripe's price ids move to `_stripe_skus` (the upgrade migrations copy them on first start).
+- Built on PocketOne [v0.0.1-alpha.17](https://github.com/pocketonehq/pocketone/releases/tag/v0.0.1-alpha.17) (PocketBase v0.43.3), up from v0.0.1-alpha.15, so this includes [v0.0.1-alpha.16](https://github.com/pocketonehq/pocketone/releases/tag/v0.0.1-alpha.16) too.
+- `pockethost login`, `link` and `clone` sign in a superuser with multi-factor authentication on: after the email and password, they ask for the one-time code PocketBase emails. When the app can't email one, the message says how to use a token instead.
+- `pockethost clone` no longer shows a superuser's password on screen as you type it.
+- `pockethost check [folder]` lists what to change in an app before it moves to the newest PocketBase, each with a fix.
+- Faster JavaScript hooks and WASM modules, and hooks that no longer hold each other up while one waits.
+- Bulk mail has mail templates, transactional campaigns, repeating campaigns with a run per send, and Pause and Cancel that stick while a message is being sent. Billing sells SKUs (`_billing_skus` replaces `_billing_products`; the migrations run on first start).
 
 ## v5.0.0-alpha.13 (2026-12-03)
 
