@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { MOTHERSHIP_URL, PROXIED_PATHS, PROXIED_PREFIXES, proxied } from './worker-proxy'
+import { API_PREFIX, MOTHERSHIP_URL, proxied } from './worker-proxy'
 
 describe('pockethost.io worker', () => {
   it('proxies an unsubscribe GET with its query string', () => {
@@ -41,22 +41,18 @@ describe('pockethost.io worker', () => {
     expect(new Uint8Array(await p!.arrayBuffer())).toEqual(body)
   })
 
-  it("proxies Billing's payment page", () => {
-    const p = proxied(new Request('https://pockethost.io/api/_c/billing/v1/pay?checkout=x'))
-    expect(p?.url).toBe(`${MOTHERSHIP_URL}/api/_c/billing/v1/pay?checkout=x`)
+  it('proxies the rest of the API', () => {
+    for (const path of ['/api/health', '/api/_c/billing/v1/pay?checkout=x', '/api/collections/users/records'])
+      expect(proxied(new Request(`https://pockethost.io${path}`))?.url).toBe(`${MOTHERSHIP_URL}${path}`)
   })
 
-  it('has every proxied path in run_worker_first', () => {
+  it('has the API in run_worker_first', () => {
     const config = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8')
-    for (const path of [...PROXIED_PATHS, ...PROXIED_PREFIXES.map((p) => `${p}*`)])
-      expect(config).toContain(`"${path}"`)
+    expect(config).toContain(`"run_worker_first": ["${API_PREFIX}*"]`)
   })
 
   it('leaves every other path to the assets', () => {
-    expect(proxied(new Request('https://pockethost.io/api/_c/billing/v1/processors'))).toBeNull()
-    expect(proxied(new Request('https://pockethost.io/api/_c/billing/v1/webhooks'))).toBeNull()
-    expect(proxied(new Request('https://pockethost.io/'))).toBeNull()
-    expect(proxied(new Request('https://pockethost.io/api/collections/users/records'))).toBeNull()
-    expect(proxied(new Request('https://pockethost.io/docs'))).toBeNull()
+    for (const path of ['/', '/docs', '/api', '/apis/x', '/docs/api/x'])
+      expect(proxied(new Request(`https://pockethost.io${path}`))).toBeNull()
   })
 })

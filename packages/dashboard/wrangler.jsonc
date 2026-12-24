@@ -1,5 +1,5 @@
 // pockethost.io as a Cloudflare Worker (replaces the Pages project `pockethost`): static assets, plus src/worker.ts
-// for the paths in run_worker_first (bulk mail links, payment and mail webhooks, proxied to the mothership).
+// for /api/*, proxied to the mothership.
 // Plan: private maintainer notes (dashboard-workers-migration)
 {
   "name": "pockethost-dashboard",
@@ -8,12 +8,7 @@
   "assets": {
     "directory": "./build",
     "binding": "ASSETS",
-    "run_worker_first": [
-      "/api/_c/mail.suppression/*",
-      "/api/_c/billing/v1/pay",
-      "/api/_c/billing/v1/webhook",
-      "/api/_c/mail.feedback.ses/v1/sns",
-    ],
+    "run_worker_first": ["/api/*"],
     // Unknown and dynamic paths (/instances/<id>, login token links) get build/404.html with status 404, and the
     // SvelteKit client renders the page, like Pages does today.
     "not_found_handling": "404-page",

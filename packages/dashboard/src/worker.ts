@@ -1,12 +1,8 @@
-// The pockethost.io Worker script. Everything is static assets except the paths in wrangler.jsonc's
-// assets.run_worker_first, which reach this script first.
+// The pockethost.io Worker script. Everything is static assets except /api/*, which is proxied to the mothership
+// (wrangler.jsonc's assets.run_worker_first sends it here first).
 //
-// /api/_c/mail.suppression/* is proxied to the mothership. Bulk mail sent on 2026-12-20 carried unsubscribe and
-// email settings links (and List-Unsubscribe headers) on https://pockethost.io, which serves no API. A proxy, not a
-// redirect, so the one-click unsubscribe POST (RFC 8058) arrives as a POST with its body.
-//
-// Billing's webhook and payment page and the SES endpoint are proxied too, so the addresses the mothership builds from
-// its Application URL work. Their bodies are signed and pass through unchanged.
+// The mothership's Application URL is https://pockethost.io, so links and webhook addresses it builds start there. A
+// proxy, not a redirect, so a POST (a one-click unsubscribe, a signed webhook) arrives as a POST with its body unchanged.
 
 import { proxied } from './worker-proxy'
 
