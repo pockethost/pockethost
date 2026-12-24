@@ -171,6 +171,15 @@ to send `POST /api/edge/live` every second, and relays each batch on the `mother
 it (`edge/live.go`, `cmd/pockethost/mothership_live_requests.go`). `FAKE_LIVE=1` makes the proxy inject made-up batches
 into the realtime stream, for working on the animation against a mothership or edges that don't send them yet.
 
+### The public activity feed
+
+`GET /api/fleet/activity/stream` (server-sent events, one a second) and `GET /api/fleet/activity` (a snapshot, cacheable
+for 10 s) give anyone a view of the fleet's traffic with nothing private in it: how busy each edge is against its own
+usual, which are offline, spurts, and roughly how much flows between edges. Steps, never counts
+(`cmd/pockethost/mothership_activity.go`). Both answer 404 until a superuser sets `fleet-activity/public` to `true` in the
+key-value store (`POST /api/_c/kv/v1/set`); `false` closes every open stream within a few seconds. While someone has the
+stream open, the edges send live samples, as for the admin's Live page.
+
 ## Releases
 
 `pockethost` has its own versions, starting at `v5.0.0-alpha.1` (above the npm `pockethost` CLI's 4.x, which it will

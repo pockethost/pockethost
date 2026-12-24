@@ -25,7 +25,8 @@ var regionSlugRe = regexp.MustCompile(`^[a-z][a-z0-9-]{1,14}$`)
 // POST /api/mirror (an edge's report of the instances it runs) and POST /api/instances/runtime/reset, all superuser.
 func registerEdgeRoutes(e *core.ServeEvent) {
 	e.Router.POST("/api/edge/heartbeat", handleEdgeHeartbeat).Bind(apis.RequireSuperuserAuth())
-	e.Router.POST("/api/edge/live", handleEdgeLive).Bind(apis.RequireSuperuserAuth())
+	// 30 a second while someone watches: only failures are logged
+	e.Router.POST("/api/edge/live", handleEdgeLive).Bind(apis.RequireSuperuserAuth(), apis.SkipSuccessActivityLog())
 	e.Router.POST("/api/mirror", handleMirrorReport).Bind(apis.Gzip(), apis.RequireSuperuserAuth())
 	e.Router.POST("/api/instances/runtime/reset", func(re *core.RequestEvent) error {
 		n, err := resetInstancesIdle(re.App)
@@ -142,7 +143,8 @@ func handleEdgeHeartbeat(re *core.RequestEvent) error {
 	if err := re.App.Save(rec); err != nil {
 		return err
 	}
-	// watch: a superuser has the Live page open, so the edge sends live request samples (POST /api/edge/live)
+	activity.heartbeat(body.EdgeID, body.Stats)
+	// watch: someone has the Live page or the public activity stream open, so the edge sends live request samples (POST /api/edge/live)
 	return re.JSON(http.StatusOK, map[string]any{"ok": true, "id": rec.Id, "watch": liveRequestsWatched(re.App)})
 }
 

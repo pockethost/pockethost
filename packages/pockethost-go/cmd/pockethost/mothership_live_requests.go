@@ -13,7 +13,8 @@ import (
 )
 
 // Live request samples (edge/live.go): the heartbeat answer tells each edge whether a superuser has the Live page
-// open (subscribed to liveRequestsTopic), and while one does, POST /api/edge/live relays each edge's batch to the
+// open (subscribed to liveRequestsTopic) or anyone has the public activity stream open (mothership_activity.go), and
+// while someone does, POST /api/edge/live relays each edge's batch to the
 // subscribers as it arrives. Nothing is stored.
 
 const liveBatchMax = 256 << 10
@@ -32,7 +33,7 @@ func liveRequestsWatched(app core.App) bool {
 	if time.Since(liveWatch.at) < 2*time.Second {
 		return liveWatch.watched
 	}
-	liveWatch.at, liveWatch.watched = time.Now(), false
+	liveWatch.at, liveWatch.watched = time.Now(), activity.watched()
 	for _, c := range app.SubscriptionsBroker().Clients() {
 		if c.HasSubscription(liveRequestsTopic) {
 			liveWatch.watched = true
@@ -52,11 +53,14 @@ func handleEdgeLive(re *core.RequestEvent) error {
 		return apis.NewApiError(http.StatusRequestEntityTooLarge, "Batch too large.", nil)
 	}
 	var batch struct {
-		EdgeID string `json:"edge_id"`
+		EdgeID string         `json:"edge_id"`
+		Total  int            `json:"total"`
+		Routes map[string]int `json:"routes"`
 	}
 	if err := json.Unmarshal(body, &batch); err != nil || batch.EdgeID == "" {
 		return apis.NewBadRequestError("edge_id is required", err)
 	}
+	activity.batch(batch.EdgeID, batch.Total, batch.Routes)
 	// Send waits for the subscriber's stream to take the message (or for it to go away), so a slow admin tab must not
 	// hold the edge's request open.
 	for _, c := range re.App.SubscriptionsBroker().Clients() {

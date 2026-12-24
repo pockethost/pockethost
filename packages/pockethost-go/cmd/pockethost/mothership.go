@@ -171,6 +171,7 @@ func mothership(args []string) {
 			}
 			registerMirror(e)              // GET /api/mirror, the edges' dump, in Go
 			registerEdgeRoutes(e)          // heartbeat, the edges' instance reports, stale edges, runtime reset
+			registerActivityRoutes(e)      // GET /api/fleet/activity and its stream: public, off until switched on
 			registerPublicRoutes(e)        // /stats.json, /api/unsubscribe, /api/user/trusted-ips
 			registerMailRoutes(e)          // POST /api/mail
 			registerSignupRoutes(e)        // GET/POST /api/signup
