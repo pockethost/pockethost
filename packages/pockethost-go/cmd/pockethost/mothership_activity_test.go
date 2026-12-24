@@ -15,12 +15,17 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	kvv1 "pocketone.dev/ext/contracts/kv/v1"
+	"pocketone.dev/ext/extkit"
+	"pocketone.dev/ext/kv"
 )
 
 // activityApp serves a fresh hub over HTTP, with two edges up and one offline.
 func activityApp(t *testing.T) (core.App, *activityHub, string) {
 	t.Helper()
 	app := hotApp(t)
+	if _, err := extkit.Setup(app, []extkit.Extension{kv.New()}, nil, nil); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := app.FindCollectionByNameOrId("edges"); err != nil {
 		edges := core.NewBaseCollection("edges")
 		edges.Fields.Add(&core.TextField{Name: "edge_id"}, &core.TextField{Name: "status"})
@@ -83,7 +88,7 @@ func TestActivityIsOffUntilSwitchedOn(t *testing.T) {
 			t.Fatalf("%s answered %d while off", p, res.StatusCode)
 		}
 	}
-	must(t, kvv1.Set(app, activityKey, true))
+	must(t, kvv1.SetObject(app, activityKey, true))
 	h.reread()
 	res := activityGet(t, url+"/api/fleet/activity/stream", "a")
 	if res.StatusCode != 200 || res.Header.Get("Content-Encoding") != "" {
@@ -93,7 +98,7 @@ func TestActivityIsOffUntilSwitchedOn(t *testing.T) {
 	if !liveRequestsWatched(app) {
 		t.Fatal("the edges aren't asked for samples while someone watches")
 	}
-	must(t, kvv1.Set(app, activityKey, false))
+	must(t, kvv1.SetObject(app, activityKey, false))
 	h.reread()
 	done := make(chan struct{})
 	go func() { _, _ = io.Copy(io.Discard, res.Body); close(done) }()
@@ -110,7 +115,7 @@ func TestActivityIsOffUntilSwitchedOn(t *testing.T) {
 
 func TestActivitySaysNothingPrivate(t *testing.T) {
 	app, h, url := activityApp(t)
-	must(t, kvv1.Set(app, activityKey, true))
+	must(t, kvv1.SetObject(app, activityKey, true))
 	res := activityGet(t, url+"/api/fleet/activity/stream", "a")
 	r := bufio.NewReader(res.Body)
 	raw, m := nextActivity(t, r)
@@ -161,7 +166,7 @@ func TestActivityBursts(t *testing.T) {
 
 func TestActivityStopsBeforeTheDatabaseCloses(t *testing.T) {
 	app, h, url := activityApp(t)
-	must(t, kvv1.Set(app, activityKey, true))
+	must(t, kvv1.SetObject(app, activityKey, true))
 	res := activityGet(t, url+"/api/fleet/activity/stream", "a")
 	if res.StatusCode != 200 {
 		t.Fatal(res.StatusCode)
@@ -181,7 +186,7 @@ func TestActivityStopsBeforeTheDatabaseCloses(t *testing.T) {
 
 func TestActivityLimits(t *testing.T) {
 	app, h, url := activityApp(t)
-	must(t, kvv1.Set(app, activityKey, true))
+	must(t, kvv1.SetObject(app, activityKey, true))
 	for i := range activityMaxPerIP {
 		if res := activityGet(t, url+"/api/fleet/activity/stream", "a"); res.StatusCode != 200 {
 			t.Fatalf("stream %d: %d", i, res.StatusCode)

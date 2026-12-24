@@ -189,7 +189,7 @@ func (h *activityHub) enabled(app core.App) bool {
 	}
 	h.readAt = time.Now()
 	on := false
-	if _, err := kvv1.Get(app, activityKey, &on); err != nil {
+	if _, err := kvv1.GetObject(app, activityKey, &on); err != nil {
 		on = false
 	}
 	if on {
