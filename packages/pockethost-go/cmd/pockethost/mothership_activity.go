@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"math"
@@ -12,6 +13,8 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	kvv1 "pocketone.dev/ext/contracts/kv/v1"
+	settingsv1 "pocketone.dev/ext/contracts/settings/v1"
+	"pocketone.dev/ext/extkit"
 )
 
 // The public view of the fleet's traffic, for a page anyone can open: how busy each edge is against its own usual,
@@ -23,13 +26,13 @@ import (
 // Everything sent is built from activityMessage, which has steps and never counts, and names no host, visitor, status
 // code, time of a request or Cloudflare data center. Only ids in the `edges` collection are named.
 //
-// Both answer 404 until a superuser turns them on, by setting activityKey to true in the key-value store (kv/v1); any
-// other value turns them off again, within activityRead. While someone has the stream open the edges send their live
+// Both answer 404 until a superuser turns them on in Settings → Extensions → Public activity feed (activitySettings);
+// turning them off again takes effect within activityRead. While someone has the stream open the edges send their live
 // samples (edge/live.go), as they do for the admin's Live page.
 const (
-	activityKey       = "fleet-activity/public"
-	activityRead      = 5 * time.Second // how often the switch and the edges' statuses are read, while asked for
-	activityMax       = 500             // open streams
+	activityKey       = "fleet-activity/public" // the switch in the key-value store: true or false
+	activityRead      = 5 * time.Second         // how often the switch and the edges' statuses are read, while asked for
+	activityMax       = 500                     // open streams
 	activityMaxPerIP  = 10
 	activityWriteWait = 10 * time.Second
 )
@@ -89,6 +92,42 @@ func newActivityHub() *activityHub {
 }
 
 var activity = newActivityHub()
+
+// activitySettings is the feed's switch, as a page in the dashboard's Settings (settings/v1).
+type activitySettings struct{ app core.App }
+
+type activityForm struct {
+	Public bool `json:"public"`
+}
+
+func registerActivitySettings(app core.App) { settingsv1.Add(app, activitySettings{app}) }
+
+func (activitySettings) Info() settingsv1.Info {
+	return settingsv1.Info{Extension: "fleet-activity", Title: "Public activity feed",
+		Description: "How busy each edge is, for anyone to see: steps, never counts, and no hostnames or visitors.",
+		ViewPath:    "/api/fleet/activity",
+		Fields: []settingsv1.Field{{Key: "public", Label: "Public", Type: settingsv1.FieldBool,
+			Help: "Off, the feed answers 404, and open streams close within a few seconds."}}}
+}
+
+func (s activitySettings) Get(context.Context) (json.RawMessage, error) {
+	var f activityForm
+	if _, err := kvv1.GetObject(s.app, activityKey, &f.Public); err != nil {
+		return nil, err
+	}
+	return json.Marshal(f)
+}
+
+func (s activitySettings) Save(ctx context.Context, values json.RawMessage) (json.RawMessage, error) {
+	var f activityForm
+	if err := json.Unmarshal(values, &f); err != nil {
+		return nil, &extkit.Error{Code: "bad_request", Message: `expected {"public": true}`, Status: 400}
+	}
+	if err := kvv1.SetObject(s.app, activityKey, f.Public); err != nil {
+		return nil, err
+	}
+	return s.Get(ctx)
+}
 
 func registerActivityRoutes(e *core.ServeEvent) {
 	e.App.OnTerminate().BindFunc(func(te *core.TerminateEvent) error {

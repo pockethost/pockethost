@@ -24,6 +24,10 @@ it's built on. The two are always released together, each with its own version n
 
 ## Unreleased
 
+### Changed
+
+- The public activity feed is turned on and off on the mothership's **Settings → Extensions → Public activity feed**, not in the key-value store, which no longer has an HTTP API. A feed that's on stays on.
+
 ### Fixed
 
 - On edges running Pocker, an app that fails to start, stops or restarts no longer stays in memory with its files open.

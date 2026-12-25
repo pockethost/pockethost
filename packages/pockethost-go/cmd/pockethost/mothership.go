@@ -143,6 +143,7 @@ func mothership(args []string) {
 	registerBillingItems(app)      // loyalty bonus, loyalty welcome and Discord notices for Billing items
 	registerBillingCount(app)      // a user's instance count after Billing writes one of their items
 	registerLSHubMoves(app)        // Stripe subscriptions Lemon Squeezy's Migration Hub made: their user and SKU
+	registerActivitySettings(app)  // the public activity feed's switch, in Settings
 	registerHackerLtd(app)         // Hacker LTD only for accounts that qualify; no discounts
 	registerSSHKeyHooks(app)       // ssh_keys: one ed25519 key, on instances the user owns
 	registerDPAHooks(app)          // dpa_acceptances: click-to-accept of the Data Processing Agreement

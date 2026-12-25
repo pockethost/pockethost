@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	kvv1 "pocketone.dev/ext/contracts/kv/v1"
+	settingsv1 "pocketone.dev/ext/contracts/settings/v1"
 	"pocketone.dev/ext/extkit"
 	"pocketone.dev/ext/kv"
 )
@@ -110,6 +112,34 @@ func TestActivityIsOffUntilSwitchedOn(t *testing.T) {
 	liveWatch.at = time.Time{}
 	if liveRequestsWatched(app) {
 		t.Fatal("still asking the edges for samples")
+	}
+}
+
+// The switch in Settings is the one the feed reads, and shows a value saved before there was a page for it.
+func TestActivitySettings(t *testing.T) {
+	app, h, _ := activityApp(t)
+	registerActivitySettings(app)
+	x, ok := settingsv1.SectionOf(app, "fleet-activity")
+	if !ok {
+		t.Fatal("no settings section")
+	}
+	ctx := context.Background()
+	is := func(on bool) {
+		t.Helper()
+		h.reread()
+		got, err := x.Get(ctx)
+		must(t, err)
+		if want := fmt.Sprintf(`{"public":%v}`, on); string(got) != want || h.enabled(app) != on {
+			t.Fatalf("settings %s, feed on %v, want %v", got, h.enabled(app), on)
+		}
+	}
+	is(false)
+	must(t, kvv1.SetString(app, activityKey, "true")) // as the key-value store's API stored it
+	is(true)
+	for _, on := range []bool{false, true} {
+		_, err := x.(settingsv1.Saver).Save(ctx, json.RawMessage(fmt.Sprintf(`{"public":%v}`, on)))
+		must(t, err)
+		is(on)
 	}
 }
 

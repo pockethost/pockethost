@@ -180,8 +180,8 @@ into the realtime stream, for working on the animation against a mothership or e
 `GET /api/fleet/activity/stream` (server-sent events, one a second) and `GET /api/fleet/activity` (a snapshot, cacheable
 for 10 s) give anyone a view of the fleet's traffic with nothing private in it: how busy each edge is against its own
 usual, which are offline, spurts, and roughly how much flows between edges. Steps, never counts
-(`cmd/pockethost/mothership_activity.go`). Both answer 404 until a superuser sets `fleet-activity/public` to `true` in the
-key-value store (`POST /api/_c/kv/v1/set` with `{"name": "fleet-activity/public", "value": "true"}`); `false` closes every open stream within a few seconds. While someone has the
+(`cmd/pockethost/mothership_activity.go`). Both answer 404 until a superuser turns on
+**Settings → Extensions → Public activity feed**; turning it off closes every open stream within a few seconds. While someone has the
 stream open, the edges send live samples, as for the admin's Live page.
 
 ## Releases
