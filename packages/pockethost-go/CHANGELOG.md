@@ -31,10 +31,11 @@ it's built on. The two are always released together, each with its own version n
 ### Fixed
 
 - On edges running Pocker, an app that fails to start, stops or restarts no longer stays in memory with its files open.
+- After an edge loses its connection to the mothership, a power-off, a suspension or a changed setting reaches the apps it's running as soon as it reconnects. It used to wait for the next request to the app, and the dashboard could stay at "Stopping..." until then.
 
 ### PocketOne
 
-- Built on PocketOne's main branch at `2ca19518c`, after v0.0.1-alpha.17. Two memory fixes: a stopped app, or one that failed to start, is freed, and so is its JavaScript engine.
+- Built on PocketOne's main branch at `e23435fc9`, after v0.0.1-alpha.17. Two memory fixes: a stopped app, or one that failed to start, is freed, and so is its JavaScript engine.
 - Hook files (`*.pb.js`) run in strict mode, as handlers do on PocketBase: assigning a variable that was never declared throws `ReferenceError`. Declare it with `let` or `const`. An operator can turn strict mode off for one instance with `{"quickjs": {"strict": false}}` in its `extensions`.
 - `$wasm` is gone. Load a `.pb.wasm` file with `require()` and call its `run()` or `runJSON()`.
 - Hooks get the standard `WebAssembly`, `fetch`, `Worker` and other web APIs, and Node's built-in modules.
