@@ -34,8 +34,10 @@ it's built on. The two are always released together, each with its own version n
 
 ### PocketOne
 
-- Built on PocketOne's main branch at `42e5c3cf0`, after v0.0.1-alpha.17. Two memory fixes: a stopped app, or one that failed to start, is freed, and so is its JavaScript engine.
-- Hook files (`*.pb.js`) run in strict mode, as handlers do on PocketBase: assigning a variable that was never declared throws `ReferenceError`. Declare it with `let` or `const`.
+- Built on PocketOne's main branch at `2ca19518c`, after v0.0.1-alpha.17. Two memory fixes: a stopped app, or one that failed to start, is freed, and so is its JavaScript engine.
+- Hook files (`*.pb.js`) run in strict mode, as handlers do on PocketBase: assigning a variable that was never declared throws `ReferenceError`. Declare it with `let` or `const`. An operator can turn strict mode off for one instance with `{"quickjs": {"strict": false}}` in its `extensions`.
+- `$wasm` is gone. Load a `.pb.wasm` file with `require()` and call its `run()` or `runJSON()`.
+- Hooks get the standard `WebAssembly`, `fetch`, `Worker` and other web APIs, and Node's built-in modules.
 - `$kv` and `$bulkmail` calls inside `$app.runInTransaction` are part of the transaction, and `$app.save()` there throws. Both used to wait forever.
 
 ## v5.0.0-alpha.14 (2026-12-24)
