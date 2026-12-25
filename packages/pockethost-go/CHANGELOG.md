@@ -30,7 +30,7 @@ it's built on. The two are always released together, each with its own version n
 
 ### PocketOne
 
-- Built on PocketOne v0.0.1-alpha.17 plus one fix from its `main` (a stopped app, or one that failed to start, is freed).
+- Built on PocketOne v0.0.1-alpha.17 plus two memory fixes: a stopped app, or one that failed to start, is freed, and so is its JavaScript engine.
 
 ## v5.0.0-alpha.14 (2026-12-24)
 
