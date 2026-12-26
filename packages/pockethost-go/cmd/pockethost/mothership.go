@@ -15,6 +15,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/plugins/migratecmd"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/hook"
 	"github.com/pockethost/pockethost/packages/pockethost-go/fleet"
+	livepage "github.com/pockethost/pockethost/packages/pockethost-go/live"
 	"github.com/pockethost/pockethost/packages/pockethost-go/mothershipapp"
 	apitokens "pocketone.dev/ext/api-tokens"
 	"pocketone.dev/ext/billing"
@@ -94,26 +95,7 @@ func mothership(args []string) {
 		// --hooksDir did).
 		hooks = fstest.MapFS{}
 	}
-	// The standard set, with the mothership's own JS (embedded hooks and migrations) on its JS engine. API tokens are
-	// for users and superusers, with the OAuth server on so MCP clients sign in to /mcp (mothershipTokens).
-	set := standard.New()
-	set.Providers = standard.ConfiguredProviders() // pocketone.yaml's providers: section
-	set.APITokens = apitokens.New(mothershipTokens)
-	// /mcp: PocketHost's own tools instead of the stock pb_* ones (mothership_mcp.go)
-	mcpCfg := mothershipMCP
-	mcpCfg.Version = Version
-	set.MCP = mcp.New(mcpCfg)
-	// bulk mail's limits (default 5 a second, 5,000 a day) sized for campaigns to every PocketHost user
-	set.BulkMail = bulkmail.New(bulkmail.Config{Rate: 10, Daily: 50000})
-	// SES bounces and complaints (SNS -> /api/_c/mail.feedback.ses/v1/sns) become mail.feedback/v1 events, which bulk
-	// mail turns into suppressions; topics and the API URL are set in Settings -> Mail -> Amazon SES. SES is a standard
-	// member, so it's set here, never Added: startup refuses two extensions named "ses".
-	set.SES = ses.New(ses.Config{})
-	set.Add(fleetExtensions()...) // instance.watch/v1: the edges' lazy mirror (one stream each, hostnames on demand)
-	// Billing (billing/v1 at /api/_c/billing/v1/, its own _billing_* collections and migrations) with Stripe as its
-	// processor, beside the mothership's own Lemon Squeezy and Stripe code (billing_items, /api/billing/*,
-	// /api/stripe/webhook), which it doesn't touch. Its keys are set on the admin's Billing page.
-	set.Add(billing.New(billing.Config{}), stripe.New(stripe.Config{}))
+	set := mothershipSet()
 	if err := set.Register(app, jsvm.Config{
 		Extensions: []any{bundle.Hooks(hooks), bundle.Migrations(mothershipapp.Migrations())},
 		VM:         mothershipJSLimits(appCfg.JS.VM),
@@ -291,4 +273,31 @@ func mothershipVersion() string {
 func fleetExtensions() []extkit.Extension {
 	on := true
 	return []extkit.Extension{fleet.Extension{Cfg: fleet.ConfigFromEnv()}, &p1mothership.Server{Enabled: &on}}
+}
+
+// mothershipSet is every extension the mothership runs. Superdash is in the standard set, which lets only superusers
+// sign in to it: the mothership's users are PocketHost's customers.
+func mothershipSet() *standard.Set {
+	// The standard set, with the mothership's own JS (embedded hooks and migrations) on its JS engine. API tokens are
+	// for users and superusers, with the OAuth server on so MCP clients sign in to /mcp (mothershipTokens).
+	set := standard.New()
+	set.Providers = standard.ConfiguredProviders() // pocketone.yaml's providers: section
+	set.APITokens = apitokens.New(mothershipTokens)
+	// /mcp: PocketHost's own tools instead of the stock pb_* ones (mothership_mcp.go)
+	mcpCfg := mothershipMCP
+	mcpCfg.Version = Version
+	set.MCP = mcp.New(mcpCfg)
+	// bulk mail's limits (default 5 a second, 5,000 a day) sized for campaigns to every PocketHost user
+	set.BulkMail = bulkmail.New(bulkmail.Config{Rate: 10, Daily: 50000})
+	// SES bounces and complaints (SNS -> /api/_c/mail.feedback.ses/v1/sns) become mail.feedback/v1 events, which bulk
+	// mail turns into suppressions; topics and the API URL are set in Settings -> Mail -> Amazon SES. SES is a standard
+	// member, so it's set here, never Added: startup refuses two extensions named "ses".
+	set.SES = ses.New(ses.Config{})
+	set.Add(fleetExtensions()...) // instance.watch/v1: the edges' lazy mirror (one stream each, hostnames on demand)
+	// Billing (billing/v1 at /api/_c/billing/v1/, its own _billing_* collections and migrations) with Stripe as its
+	// processor, beside the mothership's own Lemon Squeezy and Stripe code (billing_items, /api/billing/*,
+	// /api/stripe/webhook), which it doesn't touch. Its keys are set on the admin's Billing page.
+	set.Add(billing.New(billing.Config{}), stripe.New(stripe.Config{}))
+	set.Add(livepage.Extension{}) // the Live page in Superdash, /_/live; Superdash itself is a standard member
+	return set
 }

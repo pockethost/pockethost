@@ -1,0 +1,1 @@
+<%- include('live', { tab: 'platform' }) %>

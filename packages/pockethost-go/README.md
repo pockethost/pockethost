@@ -158,7 +158,21 @@ CGO_ENABLED=0 go build -trimpath -o pockethost ./cmd/pockethost
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o pockethost ./cmd/pockethost   # for the servers
 ```
 
-### The admin's Live page
+### The Live page in Superdash
+
+Superdash, PocketOne's second dashboard, is in every app. On the mothership it also has the Live page, at `/_/live`:
+sign in at `/_/login`, as a superuser. The page is in [`live/`](live/), and only the mothership has it (`mothershipSet`
+in `cmd/pockethost/mothership.go`). `superdash/` has the page (`_private/live.ets`), its scripts (`live.js` for the
+topics and tabs, `map.js` for the map) and its styles. The scripts call PocketBase's API with a one-minute token from
+`POST /_/live/token`, because Superdash's sign-in is a cookie that the API ignores.
+
+The Map tab animates a sample of live requests: while it's open the mothership tells the edges (in its heartbeat answer)
+to send `POST /api/edge/live` every second, and relays each batch on the `mothership/live/requests` topic without storing
+it (`edge/live.go`, `cmd/pockethost/mothership_live_requests.go`).
+
+### The Live page in PocketBase's dashboard
+
+The page it replaces is still in PocketBase's dashboard, at `/_/#/live`.
 
 `packages/server/src/mothership-app/pb_admin_ext/live/` (copied into `mothershipapp/app/` by `pnpm sync:mothership-embed`) is static JS and CSS. To work on it against the running mothership without a
 build or deploy:
@@ -170,10 +184,7 @@ node scripts/live-dev-proxy.mjs   # http://127.0.0.1:8099/_/#/live; PORT, UPSTRE
 It serves the local `live/` files and passes everything else to `UPSTREAM` (default `https://mothership.pockethost.io`).
 Sign in with a superuser of that mothership; anything the page writes goes there.
 
-The Map tab animates a sample of live requests: while it's open the mothership tells the edges (in its heartbeat answer)
-to send `POST /api/edge/live` every second, and relays each batch on the `mothership/live/requests` topic without storing
-it (`edge/live.go`, `cmd/pockethost/mothership_live_requests.go`). `FAKE_LIVE=1` makes the proxy inject made-up batches
-into the realtime stream, for working on the animation against a mothership or edges that don't send them yet.
+`FAKE_LIVE=1` makes the proxy inject made-up batches into the realtime stream, for working on the animation against a mothership or edges that don't send them yet.
 
 ### The public activity feed
 
@@ -182,7 +193,7 @@ for 10 s) give anyone a view of the fleet's traffic with nothing private in it: 
 usual, which are offline, spurts, and roughly how much flows between edges. Steps, never counts
 (`cmd/pockethost/mothership_activity.go`). Both answer 404 until a superuser turns on
 **Settings → Extensions → Public activity feed**; turning it off closes every open stream within a few seconds. While someone has the
-stream open, the edges send live samples, as for the admin's Live page.
+stream open, the edges send live samples, as for the Live page.
 
 ## Releases
 

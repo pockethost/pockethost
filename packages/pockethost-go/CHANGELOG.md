@@ -24,6 +24,10 @@ it's built on. The two are always released together, each with its own version n
 
 ## Unreleased
 
+### Added
+
+- The mothership's Superdash has the Live page (Map, Platform and Stats) at `/_/live`. The one in PocketBase's dashboard is still there.
+
 ### Changed
 
 - The public activity feed is turned on and off with the `fleet-activity` settings, through the settings API or the `settings_save` MCP tool, not in the key-value store, which no longer has an HTTP API. A feed that's on stays on.

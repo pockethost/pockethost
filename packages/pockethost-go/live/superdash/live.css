@@ -1,0 +1,70 @@
+/* The Live page. Its colors are the dashboard's, except on the maps, which are dark in Light too: the live requests are
+   drawn in light colors. */
+.live-map{display:flex;height:calc(100vh - 230px);min-height:420px;margin:0 0 12px;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);overflow:hidden}
+.live-view{position:relative;flex:1;min-width:0}
+.live-tiles{height:100%;background:#0a0e14;z-index:0;font:inherit}
+.live-tiles .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.82) contrast(.92) saturate(.75)}
+.live-tiles .leaflet-bar a{background:var(--card);color:var(--fg);border-color:var(--line)}
+.live-tiles .leaflet-bar a:hover{background:var(--sunk)}
+.live-tiles .leaflet-bar a.leaflet-disabled{color:var(--faint)}
+.live-tiles .leaflet-control-attribution{background:color-mix(in oklab,var(--card) 82%,transparent);color:var(--muted);font-size:10px}
+.live-tiles .leaflet-control-attribution a{color:inherit}
+.live-tiles .leaflet-tooltip{background:var(--card);border-color:var(--line);color:var(--fg);opacity:1!important}
+.live-tiles .leaflet-tooltip-top::before{border-top-color:var(--card)}
+.live-shots{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.live-legend{position:absolute;left:12px;bottom:12px;z-index:2;max-width:min(560px,calc(100% - 24px));padding:8px 12px;border:1px solid var(--line);border-radius:var(--r);background:color-mix(in oklab,var(--card) 92%,transparent);font-size:13px;line-height:1.7}
+.live-counts{display:flex;flex-wrap:wrap;gap:0 14px}
+
+.live-dot{--state:#2fb36d}.live-dot.risk{--state:#e8b339}.live-dot.down{--state:#e5484d}
+path.live-dot{fill:var(--state);stroke:#0a0e14}
+path.live-dot.selected{stroke:#fff;stroke-width:3}
+i.live-dot{display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%;background:var(--state)}
+path.live-hot{--heat:color-mix(in oklab,var(--accent) 45%,#9cc8ff);fill:var(--heat);stroke:var(--heat)}
+path.live-hot.most{--heat:#ffb020}
+
+.live-side{flex:none;width:0;overflow:hidden;background:var(--card);transition:width .25s ease}
+.live-map.open .live-side{width:440px;border-left:1px solid var(--line)}
+.live-edge{width:440px;height:100%;overflow-y:auto;padding:14px 16px}
+.live-edge-head{display:flex;align-items:flex-start;gap:8px}
+.live-edge-head>div{flex:1;min-width:0}
+.live-edge-head h2{margin:0 0 4px;overflow-wrap:anywhere}
+.live-edge p{margin:8px 0}
+.live-traffic{font-size:16px}
+.live-traffic strong+strong{margin-left:12px;color:var(--muted)}
+.live-traffic .some{color:var(--err)}
+.live-heat{height:220px;border-radius:var(--r)}
+.live-countries{display:flex;flex-wrap:wrap;gap:4px 14px}
+.live-edge :is(th,td):last-child:not(:only-child){text-align:right;font-variant-numeric:tabular-nums}
+.live-edge td{overflow-wrap:anywhere}
+#live-raw{max-height:260px;overflow:auto}
+
+.live-spark{display:block;height:40px;margin-top:6px}
+.live-spark svg{display:block;width:100%;height:100%;overflow:visible}
+.live-spark{--graph:color-mix(in oklab,var(--accent) 75%,var(--fg))}
+.live-spark:is([data-spark=running],[data-spark=starting],[data-spark=porting]){--graph:var(--ok)}
+.live-spark:is([data-spark=vacuuming],[data-spark=failed]){--graph:var(--warn)}
+.live-spark polygon{fill:var(--graph);opacity:.25}
+.live-spark polyline{fill:none;stroke:var(--graph);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.live-side .live-spark .line-0{stroke:var(--ok)}
+.live-side .live-spark .line-1{stroke:var(--err)}
+
+.live-growth{margin:0 0 12px;padding:14px 16px 10px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}
+.live-growth figcaption{display:flex;gap:18px;margin-bottom:12px;font-size:13px}
+.live-growth figcaption span[class]::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;background:var(--bar)}
+.live-growth .users{--bar:color-mix(in oklab,var(--accent) 80%,var(--fg))}
+.live-growth .instances{--bar:var(--ok)}
+.live-growth svg{display:block;width:100%;height:160px}
+.live-growth rect{fill:var(--bar)}
+.live-growth .hit{fill:transparent}
+.live-growth g:hover .hit{fill:var(--line)}
+.live-growth div div{display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+
+@media (max-width:760px){
+.live-map{display:block;height:auto;min-height:0}
+.live-view .live-tiles{height:55vh}
+.live-shots{height:55vh}
+.live-legend{position:static;max-width:none;border:0;border-radius:0;background:none}
+.live-side{width:auto;display:none}
+.live-map.open .live-side{display:block;width:auto;border:0;border-top:1px solid var(--line)}
+.live-edge{width:auto;height:auto}
+}

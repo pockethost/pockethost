@@ -21,6 +21,7 @@ require (
 	pocketone.dev/ext/config v0.0.0-20261226023901-efe1fb0705d5
 	pocketone.dev/ext/contracts v0.0.0-20261226023901-efe1fb0705d5
 	pocketone.dev/ext/deploy v0.0.0-20261226023901-efe1fb0705d5
+	pocketone.dev/ext/devusers v0.0.0-20261226023901-efe1fb0705d5
 	pocketone.dev/ext/docker v0.0.0-20261226023901-efe1fb0705d5
 	pocketone.dev/ext/edge v0.0.0-20261226023901-efe1fb0705d5
 	pocketone.dev/ext/extkit v0.0.0-20261226023901-efe1fb0705d5
@@ -37,6 +38,7 @@ require (
 	pocketone.dev/ext/standard v0.0.0-20261226023901-efe1fb0705d5
 	pocketone.dev/ext/stats v0.0.0-20261226023901-efe1fb0705d5
 	pocketone.dev/ext/stripe v0.0.0-20261226023901-efe1fb0705d5
+	pocketone.dev/ext/superdash v0.0.0-20261226023901-efe1fb0705d5
 	pocketone.dev/ext/upgrade v0.0.0-20261226023901-efe1fb0705d5
 )
 
@@ -132,7 +134,6 @@ require (
 	pocketone.dev/ext/api-url v0.0.0-20261226023901-efe1fb0705d5 // indirect
 	pocketone.dev/ext/autotls v0.0.0-20261226023901-efe1fb0705d5 // indirect
 	pocketone.dev/ext/desktop v0.0.0-20261226023901-efe1fb0705d5 // indirect
-	pocketone.dev/ext/devusers v0.0.0-20261226023901-efe1fb0705d5 // indirect
 	pocketone.dev/ext/litestream v0.0.0-20261226023901-efe1fb0705d5 // indirect
 	pocketone.dev/ext/llm v0.0.0-20261226023901-efe1fb0705d5 // indirect
 	pocketone.dev/ext/llm-chat v0.0.0-20261226023901-efe1fb0705d5 // indirect
@@ -147,7 +148,6 @@ require (
 	pocketone.dev/ext/sandbox v0.0.0-20261226023901-efe1fb0705d5 // indirect
 	pocketone.dev/ext/settings v0.0.0-20261226023901-efe1fb0705d5 // indirect
 	pocketone.dev/ext/sitemap-xml v0.0.0-20261226023901-efe1fb0705d5 // indirect
-	pocketone.dev/ext/superdash v0.0.0-20261226023901-efe1fb0705d5 // indirect
 	pocketone.dev/ext/templates v0.0.0-20261226023901-efe1fb0705d5 // indirect
 	pocketone.dev/ext/uicache v0.0.0-20261226023901-efe1fb0705d5 // indirect
 	pocketone.dev/ext/vacuum v0.0.0-20261226023901-efe1fb0705d5 // indirect
