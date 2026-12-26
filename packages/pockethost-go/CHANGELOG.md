@@ -26,7 +26,7 @@ it's built on. The two are always released together, each with its own version n
 
 ### Changed
 
-- The public activity feed is turned on and off on the mothership's **Settings → Extensions → Public activity feed**, not in the key-value store, which no longer has an HTTP API. A feed that's on stays on.
+- The public activity feed is turned on and off with the `fleet-activity` settings, through the settings API or the `settings_save` MCP tool, not in the key-value store, which no longer has an HTTP API. A feed that's on stays on.
 
 ### Fixed
 
@@ -35,7 +35,9 @@ it's built on. The two are always released together, each with its own version n
 
 ### PocketOne
 
-- Built on PocketOne's main branch at `e23435fc9`, after v0.0.1-alpha.17. Two memory fixes: a stopped app, or one that failed to start, is freed, and so is its JavaScript engine.
+- Every app has Superdash, a second dashboard. PocketBase's dashboard stays the default at `/_/`; **Try the new Superdash!** at its top switches, and each superuser's choice is saved. Only superusers can sign in to it.
+- Extension settings (**Settings → Extensions**, Mail and Billing) moved from PocketBase's dashboard to Superdash.
+- Built on PocketOne's main branch at `efe1fb070`, after v0.0.1-alpha.17. Two memory fixes: a stopped app, or one that failed to start, is freed, and so is its JavaScript engine.
 - Hook files (`*.pb.js`) run in strict mode, as handlers do on PocketBase: assigning a variable that was never declared throws `ReferenceError`. Declare it with `let` or `const`. An operator can turn strict mode off for one instance with `{"quickjs": {"strict": false}}` in its `extensions`.
 - `$wasm` is gone. Load a `.pb.wasm` file with `require()` and call its `run()` or `runJSON()`.
 - Hooks get the standard `WebAssembly`, `fetch`, `Worker` and other web APIs, and Node's built-in modules.
