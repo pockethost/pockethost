@@ -1,5 +1,6 @@
 import { InstanceFields, Logger, PocketBase, ensureInstanceDirectoryStructure } from '@'
-import { Mode, constants, createReadStream, createWriteStream } from 'fs'
+import { Mode, Stats, createReadStream, createWriteStream } from 'fs'
+import { FileHandle, lstat } from 'fs/promises'
 import { isAbsolute, join, normalize, resolve, sep } from 'path'
 import { INSTANCES_ROOT } from '../../constants'
 import { fetchOwner } from '../MothershipAdminClientService/instanceOwners'
@@ -7,6 +8,7 @@ import { InstanceVfsUserError, assertInstanceContext, isExpectedVfsClientError, 
 import * as fsAsync from './fs-async'
 import { POWERED_OFF_ONLY } from './guards'
 import { instanceOnEdge, movedInstanceMessage } from './localEdge'
+import { SafePath, SafePathOptions, followsLinks, modeToFlags, openFile, withSafePath } from './safePath'
 import { VfsScope, instanceAllowedByScope } from './scope'
 import { fileAccessSuspension } from './suspension'
 
@@ -23,10 +25,34 @@ export type VfsEntry = {
 
 export type ResolvedPath = {
   clientPath: string
+  /** For display only. It may pass through links, so never open it: use withResolved. */
   fsPath: string
   instance?: InstanceFields
   restOfVirtualPath: string[]
 }
+
+const toEntry = (name: string, stat: Stats): VfsEntry => ({
+  name,
+  isDirectory: stat.isDirectory(),
+  mode: stat.mode,
+  size: stat.size,
+  mtime: stat.mtimeMs,
+})
+
+const assertPoweredOff = (instance: InstanceFields, instanceRootDir?: string) => {
+  if (instanceRootDir && POWERED_OFF_ONLY.includes(instanceRootDir) && instance.power) {
+    throw new Error(`Instance must be powered off first`)
+  }
+}
+
+/** Refuses the instance's own folder. */
+const assertBelowInstance = (restOfVirtualPath: string[], action: string) => {
+  if (!restOfVirtualPath.some(Boolean)) {
+    throw new InstanceVfsUserError(`${action} the instance folder is not allowed.`)
+  }
+}
+
+const noSuchFile = (path: string) => Object.assign(new Error(`no such file or directory: ${path}`), { code: 'ENOENT' })
 
 export class InstanceVfs {
   private log: Logger
@@ -124,10 +150,7 @@ export class InstanceVfs {
       if (suspension) {
         throw new InstanceVfsUserError(suspension)
       }
-      const instanceRootDir = restOfVirtualPath[0]
-      if (instanceRootDir && POWERED_OFF_ONLY.includes(instanceRootDir) && instance.power) {
-        throw new Error(`Instance must be powered off first`)
-      }
+      assertPoweredOff(instance, restOfVirtualPath[0])
       fsPathParts.push(instance.id)
       ensureInstanceDirectoryStructure(instance.id, this.log)
       dbg({
@@ -160,48 +183,57 @@ export class InstanceVfs {
     } satisfies ResolvedPath
   }
 
-  private async readDirEntries(fsPath: string): Promise<VfsEntry[]> {
-    const fileNames = await fsAsync.readdir(fsPath)
-    const stats = await Promise.all(
-      fileNames.map(async (fileName) => {
-        const filePath = join(fsPath, fileName)
-        try {
-          await fsAsync.access(filePath, constants.F_OK)
-          const stat = await fsAsync.stat(filePath)
-          return {
-            name: fileName,
-            isDirectory: stat.isDirectory(),
-            mode: stat.mode,
-            size: stat.size,
-            mtime: stat.mtimeMs,
-          } satisfies VfsEntry
-        } catch {
-          return null
-        }
-      })
-    )
-    return stats.filter((stat): stat is VfsEntry => stat != null)
+  /** Runs `fn` on a resolved path inside the instance's folder. See withSafePath. */
+  private withResolved<T>(
+    instance: InstanceFields,
+    restOfVirtualPath: string[],
+    options: Omit<SafePathOptions, 'guard'>,
+    fn: (target: SafePath) => Promise<T>
+  ) {
+    const guard = (parts: string[]) => assertPoweredOff(instance, parts[0])
+    return withSafePath(join(this._root, instance.id), restOfVirtualPath, { ...options, guard }, fn)
+  }
+
+  private async readDirEntries(instance: InstanceFields, folder: SafePath): Promise<VfsEntry[]> {
+    const fileNames = await fsAsync.readdir(folder.path)
+    const stats = await Promise.all(fileNames.map((name) => lstat(join(folder.path, name)).catch(() => undefined)))
+
+    const entries: VfsEntry[] = []
+    for (const [i, name] of fileNames.entries()) {
+      let stat = stats[i]
+      if (stat?.isSymbolicLink()) {
+        // Links that are broken or lead outside are left out. One at a time: each walk holds folders open.
+        stat = await withSafePath(
+          join(this._root, instance.id),
+          [...folder.parts, name],
+          { follow: true },
+          async (target) => target.stat
+        ).catch(() => undefined)
+      }
+      if (stat) entries.push(toEntry(name, stat))
+    }
+    return entries
   }
 
   async chdir(path = '.') {
-    const { fsPath, clientPath } = await this.resolvePath(path)
+    const { clientPath, instance, restOfVirtualPath } = await this.resolvePath(path)
 
-    return fsAsync
-      .stat(fsPath)
-      .then((stat) => {
-        if (!stat.isDirectory()) throw new Error('Not a valid directory')
-      })
-      .then(() => {
-        this.cwd = clientPath
-        return this.currentDirectory()
-      })
-      .catch(() => {
-        throw new Error(`no such file or directory: ${path}`)
-      })
+    if (instance) {
+      const stat = await this.withResolved(
+        instance,
+        restOfVirtualPath,
+        { follow: true },
+        async (target) => target.stat
+      ).catch(() => undefined)
+      if (!stat?.isDirectory()) throw noSuchFile(path)
+    }
+
+    this.cwd = clientPath
+    return this.currentDirectory()
   }
 
   async list(path = '.'): Promise<VfsEntry[]> {
-    const { fsPath, instance } = await this.resolvePath(path)
+    const { instance, restOfVirtualPath } = await this.resolvePath(path)
 
     if (!instance) {
       const instances = await this.listAccessibleInstances()
@@ -214,11 +246,14 @@ export class InstanceVfs {
       }))
     }
 
-    return this.readDirEntries(fsPath)
+    // The trailing `.` makes the walk open the folder itself, so it can't be swapped before it is read
+    return this.withResolved(instance, [...restOfVirtualPath, '.'], { follow: true }, (folder) =>
+      this.readDirEntries(instance, folder)
+    )
   }
 
   async stat(fileName: string): Promise<VfsEntry> {
-    const { fsPath, instance } = await this.resolvePath(fileName)
+    const { instance, restOfVirtualPath } = await this.resolvePath(fileName)
 
     if (!instance) {
       return {
@@ -230,14 +265,20 @@ export class InstanceVfs {
       }
     }
 
-    const stat = await fsAsync.stat(fsPath)
-    return {
-      name: fileName.split('/').filter(Boolean).pop() || fileName,
-      isDirectory: stat.isDirectory(),
-      mode: stat.mode,
-      size: stat.size,
-      mtime: stat.mtimeMs,
-    }
+    const stat = await this.withResolved(instance, restOfVirtualPath, { follow: true }, async (target) => target.stat)
+    if (!stat) throw noSuchFile(fileName)
+    return toEntry(fileName.split('/').filter(Boolean).pop() || fileName, stat)
+  }
+
+  /** Opens a regular file with an fs mode string (`r`, `w`, `a+`, ...). The caller closes the handle. */
+  async open(path: string, mode: string): Promise<FileHandle> {
+    const { instance, restOfVirtualPath } = await this.resolvePath(path)
+    assertInstanceContext(instance)
+
+    const flags = modeToFlags(mode)
+    return this.withResolved(instance, restOfVirtualPath, { follow: followsLinks(flags) }, (target) =>
+      openFile(target, flags)
+    )
   }
 
   async write(fileName: string, options?: { append?: boolean; start?: number }) {
@@ -250,10 +291,11 @@ export class InstanceVfs {
 
     const { append, start } = options || {}
 
-    const stream = createWriteStream(fsPath, {
-      flags: !append ? 'w+' : 'a+',
-      start,
-    })
+    const flags = modeToFlags(!append ? 'w+' : 'a+')
+    const fd = await this.withResolved(instance, restOfVirtualPath, { follow: true }, (target) =>
+      openFile(target, flags)
+    )
+    const stream = createWriteStream(fsPath, { fd, start })
 
     stream.once('error', (e) => {
       if (isExpectedVfsClientError(e)) {
@@ -262,7 +304,9 @@ export class InstanceVfs {
         error(`write(${fileName}) error`)
         error(e)
       }
-      fsAsync.unlink(fsPath).catch(() => {})
+      this.withResolved(instance, restOfVirtualPath, { follow: true }, ({ path }) => fsAsync.unlink(path)).catch(
+        () => {}
+      )
     })
     stream.once('close', () => {
       const virtualPath = join(this.cwd, fileName)
@@ -281,13 +325,16 @@ export class InstanceVfs {
     const { dbg } = this.log.create(`read`).breadcrumb(this.cwd).breadcrumb(fileName)
     dbg(`read`)
 
-    const { fsPath, clientPath } = await this.resolvePath(fileName)
+    const { fsPath, clientPath, instance, restOfVirtualPath } = await this.resolvePath(fileName)
     const { start } = options || {}
 
-    const stat = await fsAsync.stat(fsPath)
-    if (stat.isDirectory()) throw new Error('Cannot read a directory')
+    if (!instance) throw new Error('Cannot read a directory')
+    const fd = await this.withResolved(instance, restOfVirtualPath, { follow: true }, async (target) => {
+      if (target.stat?.isDirectory()) throw new Error('Cannot read a directory')
+      return openFile(target, modeToFlags('r'))
+    })
 
-    const stream = createReadStream(fsPath, { flags: 'r', start })
+    const stream = createReadStream(fsPath, { fd, start })
     return {
       stream,
       clientPath,
@@ -299,15 +346,14 @@ export class InstanceVfs {
     const { dbg } = this.log.create(`delete`).breadcrumb(this.cwd).breadcrumb(path)
     dbg(`delete`)
 
-    const { fsPath, instance, restOfVirtualPath } = await this.resolvePath(path)
+    const { instance, restOfVirtualPath } = await this.resolvePath(path)
     assertInstanceContext(instance)
+    assertBelowInstance(restOfVirtualPath, 'Deleting')
 
     try {
-      const stat = await fsAsync.stat(fsPath)
-      if (stat.isDirectory()) {
-        return fsAsync.rmdir(fsPath)
-      }
-      return fsAsync.unlink(fsPath)
+      await this.withResolved(instance, restOfVirtualPath, { follow: false }, (target) =>
+        target.stat?.isDirectory() ? fsAsync.rmdir(target.path) : fsAsync.unlink(target.path)
+      )
     } catch (err) {
       if (isVfsNotFoundError(err)) {
         throw new Error(`no such file or directory: ${path}`)
@@ -323,19 +369,34 @@ export class InstanceVfs {
     const { fsPath, instance, restOfVirtualPath } = await this.resolvePath(path)
     assertInstanceContext(instance)
 
-    return fsAsync.mkdir(fsPath, { recursive: true }).then(() => fsPath)
+    return this.withResolved(instance, restOfVirtualPath, { follow: true, mkdir: true }, async ({ stat }) => {
+      if (!stat?.isDirectory()) {
+        throw Object.assign(new Error(`EEXIST: file already exists: ${path}`), { code: 'EEXIST' })
+      }
+      return fsPath
+    })
   }
 
+  /** Acts on links themselves, not on what they point to. */
   async rename(from: string, to: string) {
     const { dbg } = this.log.create(`rename`).breadcrumb(this.cwd).breadcrumb(from).breadcrumb(to)
     dbg(`rename`)
 
-    const { fsPath: fromPath, instance } = await this.resolvePath(from)
-    const { fsPath: toPath } = await this.resolvePath(to)
+    const source = await this.resolvePath(from)
+    const dest = await this.resolvePath(to)
+    const { instance: fromInstance } = source
+    const { instance: toInstance } = dest
 
-    assertInstanceContext(instance)
+    assertInstanceContext(fromInstance)
+    assertInstanceContext(toInstance)
+    assertBelowInstance(source.restOfVirtualPath, 'Renaming')
+    assertBelowInstance(dest.restOfVirtualPath, 'Replacing')
 
-    return fsAsync.rename(fromPath, toPath)
+    return this.withResolved(fromInstance, source.restOfVirtualPath, { follow: false }, (fromTarget) =>
+      this.withResolved(toInstance, dest.restOfVirtualPath, { follow: false }, (toTarget) =>
+        fsAsync.rename(fromTarget.path, toTarget.path)
+      )
+    )
   }
 
   async chmod(_path: string, _mode: Mode) {

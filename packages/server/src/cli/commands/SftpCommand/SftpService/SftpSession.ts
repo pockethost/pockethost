@@ -1,5 +1,5 @@
-import { InstanceFields, Logger } from '@'
-import { open, stat } from 'fs/promises'
+import { Logger } from '@'
+import type { FileHandle } from 'fs/promises'
 import ssh2 from 'ssh2'
 import {
   InstanceVfsUserError,
@@ -14,11 +14,8 @@ const { OPEN_MODE, STATUS_CODE, flagsToString } = ssh2.utils.sftp
 
 type FileHandleState = {
   type: 'file'
-  fh: Awaited<ReturnType<typeof open>>
-  fsPath: string
-  virtualPath: string
+  fh: FileHandle
   isWrite: boolean
-  instance?: InstanceFields
 }
 
 type DirHandleState = {
@@ -117,15 +114,9 @@ export const attachSftpSession = (sftp: SFTPWrapper, vfs: InstanceVfs, logger: L
       const vfsPath = toVfsPath(path)
       vfs
         .resolvePath(vfsPath)
-        .then(async ({ clientPath, fsPath }) => {
-          try {
-            const fileStat = await stat(fsPath)
-            if (fileStat.isDirectory()) {
-              await vfs.chdir(vfsPath)
-            }
-          } catch {
-            // Still return canonical path when stat fails (symlinks, virtual roots, etc.)
-          }
+        .then(async ({ clientPath }) => {
+          // Still return the canonical path when it isn't a directory
+          await vfs.chdir(vfsPath).catch(() => {})
           sftp.name(reqid, [
             {
               filename: clientPath,
@@ -186,24 +177,12 @@ export const attachSftpSession = (sftp: SFTPWrapper, vfs: InstanceVfs, logger: L
       )
     })
     .on('OPEN', (reqid, path, flags) => {
-      const vfsPath = toVfsPath(path)
       const mode = flagsToFsMode(flags)
       const isWrite = mode.includes('w') || mode.includes('a') || mode.includes('+')
 
       vfs
-        .resolvePath(vfsPath)
-        .then(async ({ fsPath, clientPath, instance }) => {
-          const fh = await open(fsPath, mode)
-          const handle = allocHandle({
-            type: 'file',
-            fh,
-            fsPath,
-            virtualPath: clientPath,
-            isWrite,
-            instance,
-          })
-          sftp.handle(reqid, handle)
-        })
+        .open(toVfsPath(path), mode)
+        .then((fh) => sftp.handle(reqid, allocHandle({ type: 'file', fh, isWrite })))
         .catch((err) => sftp.status(reqid, statusForError(err), messageForError(err)))
     })
     .on('READ', (reqid, handleBuf, offset, length) => {
@@ -271,12 +250,13 @@ export const attachSftpSession = (sftp: SFTPWrapper, vfs: InstanceVfs, logger: L
           entryToAttrs({ name: '.', isDirectory: true, mode: 0o755, size: 0, mtime: Date.now() })
         )
       }
-      stat(state.fsPath)
+      state.fh
+        .stat()
         .then((fileStat) =>
           sftp.attrs(
             reqid,
             entryToAttrs({
-              name: state.virtualPath.split('/').pop() || state.virtualPath,
+              name: '',
               isDirectory: fileStat.isDirectory(),
               mode: fileStat.mode,
               size: fileStat.size,

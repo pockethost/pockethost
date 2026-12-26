@@ -1,5 +1,5 @@
 import { Logger } from '@'
-import { existsSync, mkdirSync, readdirSync } from 'fs'
+import { existsSync, lstatSync, mkdirSync, readdirSync } from 'fs'
 import { join } from 'path'
 import { mkInstanceDataPath } from '../constants'
 
@@ -17,7 +17,8 @@ export function ensureInstanceDirectoryStructure(instanceId: string, logger: Log
   const { dbg } = logger
   ;['pb_data', 'pb_migrations', 'pb_public', 'logs', 'pb_hooks'].forEach((dir) => {
     const path = mkInstanceDataPath(instanceId, dir)
-    if (!existsSync(path)) {
+    // lstat, not existsSync: a link counts as present wherever it points
+    if (!lstatSync(path, { throwIfNoEntry: false })) {
       dbg(`Creating ${path}`)
       mkdirSync(path, { recursive: true })
     }
