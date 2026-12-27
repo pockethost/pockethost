@@ -19,7 +19,7 @@ On [Create New Instance](/instances/new), the Region picker pings every region f
 
 The picker measures from where you are. If the people using your app are somewhere else, pick the region closest to them instead. A shop for customers in Germany belongs in Frankfurt even if you build it from California.
 
-If the picker can't reach any region, it falls back to San Francisco.
+If the picker can't reach any region, it falls back to Silicon Valley.
 
 ## After you create it
 
@@ -27,8 +27,8 @@ Your instance's region shows next to it in the dashboard. Its address doesn't ch
 
 Calls your app makes to other services do come from a different IP address in each region. The instance's page lists them under **Outgoing calls**. If a service only accepts certain IP addresses, see [Outgoing calls](/docs/duplicate-instance#outgoing-calls).
 
-Moving an existing instance to another region isn't in the dashboard yet.
+An instance in San Francisco can move to another region from the dashboard: see [Instances without a region](/docs/duplicate-instance#instances-without-a-region). Moving between the other regions isn't in the dashboard yet.
 
 ## Agents and the API
 
-The [MCP server](/docs/mcp) takes a region when it creates an instance, using the short region code, for example `fra` for Frankfurt or `nrt` for Tokyo. Leave it out and the instance goes to San Francisco (`sfo`).
+The [MCP server](/docs/mcp) takes a region when it creates an instance, using the short region code, for example `fra` for Frankfurt or `nrt` for Tokyo. Leave it out and the instance goes to Silicon Valley (`sjc`).
