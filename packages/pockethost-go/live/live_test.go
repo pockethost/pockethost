@@ -7,30 +7,32 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
+
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tests"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/subscriptions"
 
 	"github.com/pockethost/pockethost/packages/pockethost-go/live"
+	"github.com/pockethost/pockethost/packages/pockethost-go/live/platform"
+	"github.com/pockethost/pockethost/packages/pockethost-go/live/stats"
 	"pocketone.dev/ext/devusers"
 	"pocketone.dev/ext/superdash/superdashtest"
 )
 
-var tabs = map[string]string{"/_/live": "map", "/_/live/platform": "platform", "/_/live/stats": "stats"}
-
 func TestPages(t *testing.T) {
 	t.Parallel()
-	s := superdashtest.New(t, nil, live.Extension{})
+	s := superdashtest.New(t, nil, live.Extension{}, platform.New(), stats.New())
 	super, user := s.SignedIn(devusers.SuperuserEmail), s.SignedIn(devusers.UserEmail)
 
-	files := regexp.MustCompile(`(?:href|src)="(/_/(?:live|collections)/[^"]+\.(?:js|css))"`)
-	for path, tab := range tabs {
-		page := s.Page(path, super, 200, []string{`href="/_/live/platform"`, `href="/_/live/stats"`, `data-live="` + tab + `" aria-label=`}, []string{` style="`, "<script>"})
-		for _, other := range tabs {
-			section := regexp.MustCompile(`<section data-live="` + other + `"[^>]*>`).FindString(page)
-			if section == "" || strings.Contains(section, " hidden") != (other != tab) {
-				t.Errorf("%s: %s", path, section)
-			}
-		}
+	files := regexp.MustCompile(`(?:href|src)="(/_/(?:live|platform|platform-stats)/[^"]+\.(?:js|css))"`)
+	for path, want := range map[string]struct {
+		has   string
+		files int
+	}{"/_/platform/": {"data-recount", 3}, "/_/platform-stats/": {`data-n="totalProSubscribers"`, 2}} {
+		page := s.Page(path, super, 200, []string{want.has, `href="/_/platform/"`, `href="/_/platform-stats/"`}, []string{` style="`, "<script>"})
 		found := files.FindAllStringSubmatch(page, -1)
-		if len(found) != 5 {
+		if len(found) != want.files {
 			t.Errorf("%s: files %v", path, found)
 		}
 		for _, f := range found {
@@ -38,36 +40,70 @@ func TestPages(t *testing.T) {
 				t.Errorf("%s: %d", f[1], res.StatusCode)
 			}
 		}
-		s.Page(path, user, 404, nil, []string{"data-live"})
-		if res := s.Do("GET", path, nil, nil); strings.Contains(s.Body(res), "data-live") {
+		s.Page(path, user, 404, nil, []string{want.has})
+		if res := s.Do("GET", path, nil, nil); strings.Contains(s.Body(res), want.has) {
 			t.Errorf("%s: shown signed out", path)
 		}
 	}
-	s.Page("/_/", super, 200, []string{`href="/_/live/"`}, nil)
-	s.Page("/_/", user, 200, nil, []string{`href="/_/live/`})
+	s.Page("/_/", super, 200, []string{"Fleet"}, []string{`href="/_/live/"`})
+	s.Page("/_/", user, 200, nil, []string{"Fleet"})
 }
 
-// Only this page may load the map's pictures from OpenStreetMap.
-func TestMapTiles(t *testing.T) {
-	t.Parallel()
-	s := superdashtest.New(t, nil, live.Extension{})
-	super := s.SignedIn(devusers.SuperuserEmail)
-	allowed := func(path string) bool {
-		policy := s.Do("GET", path, nil, super).Header.Get("Content-Security-Policy")
-		if policy == "" {
-			t.Errorf("%s: no policy", path)
-		}
-		return strings.Contains(policy, "https://tile.openstreetmap.org")
+func TestTopic(t *testing.T) {
+	app, err := tests.NewTestApp()
+	if err != nil {
+		t.Fatal(err)
 	}
-	for path := range tabs {
-		if !allowed(path) {
-			t.Errorf("%s: no map tiles", path)
+	defer app.Cleanup()
+	topic := live.NewTopic(app, "counts")
+	next := func(c *subscriptions.DefaultClient) string {
+		select {
+		case m := <-c.Channel():
+			return m.Name + string(m.Data)
+		case <-time.After(2 * time.Second):
+			return "nothing"
 		}
 	}
-	for _, path := range []string{"/_/", "/_/logs/", "/_/collections/users"} {
-		if allowed(path) {
-			t.Errorf("%s: may load map tiles", path)
+	subscribe := func(topics ...string) *subscriptions.DefaultClient {
+		c := subscriptions.NewDefaultClient()
+		app.SubscriptionsBroker().Register(c)
+		e := &core.RealtimeSubscribeRequestEvent{RequestEvent: &core.RequestEvent{App: app}, Client: c, Subscriptions: topics}
+		e.Auth, _ = app.FindAuthRecordByEmail(core.CollectionNameSuperusers, "test@example.com")
+		go func() {
+			_ = app.OnRealtimeSubscribeRequest().Trigger(e, func(e *core.RealtimeSubscribeRequestEvent) error { c.Subscribe(topics...); return e.Next() })
+		}()
+		return c
+	}
+	send := func(n int) {
+		if err := topic.Send(map[string]int{"n": n}); err != nil {
+			t.Fatal(err)
 		}
+	}
+	first := subscribe("counts")
+	for !first.HasSubscription("counts") {
+		time.Sleep(time.Millisecond)
+	}
+	send(1)
+	if got := next(first); got != `counts{"n":1}` {
+		t.Errorf("a new value: %s", got)
+	}
+	app.SubscriptionsBroker().Unregister(first.Id())
+	late := subscribe("counts") // 1 has gone out, so it comes only once
+	if got := next(late); got != `counts{"n":1}` {
+		t.Errorf("on subscribing: %s", got)
+	}
+	send(2)
+	time.Sleep(50 * time.Millisecond) // 2 is on its way, and nobody has taken it
+	for n := 3; n <= 9; n++ {
+		send(n) // none of these wait
+	}
+	if got := next(late) + next(late); got != `counts{"n":2}counts{"n":9}` {
+		t.Errorf("while the browser was slow: %s", got)
+	}
+
+	anyone := &core.RealtimeSubscribeRequestEvent{RequestEvent: &core.RequestEvent{App: app}, Client: subscriptions.NewDefaultClient(), Subscriptions: []string{"counts"}}
+	if err := app.OnRealtimeSubscribeRequest().Trigger(anyone, func(e *core.RealtimeSubscribeRequestEvent) error { return e.Next() }); err == nil {
+		t.Error("anyone may subscribe")
 	}
 }
 

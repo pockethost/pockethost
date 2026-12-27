@@ -184,33 +184,3 @@ func TestUnsubscribeSync(t *testing.T) {
 		t.Fatal("the two hooks settle without re-adding the suppression")
 	}
 }
-
-func TestLiveStatsCounts(t *testing.T) {
-	app := hotApp(t)
-	l := registerLiveStats(app)
-	col, _ := app.FindCollectionByNameOrId("instances")
-	a := core.NewRecord(col)
-	a.Set("version", "0.40.*")
-	a.Set("status", "idle")
-	must(t, app.Save(a))
-
-	// views the recount reads
-	for _, name := range []string{"verified_users", "unverified_users"} {
-		v := core.NewViewCollection(name)
-		v.ViewQuery = "SELECT id FROM users WHERE verified = " + map[string]string{"verified_users": "1", "unverified_users": "0"}[name]
-		must(t, app.Save(v))
-	}
-	p, err := countLivePlatform(app)
-	must(t, err)
-	l.platform = p
-	if p.StatusCounts["idle"] != 1 {
-		t.Fatalf("counted %v", p.StatusCounts)
-	}
-	a, _ = app.FindRecordById("instances", a.Id)
-	a.Set("status", "running")
-	must(t, app.Save(a))
-	newUser(t, app, "c@example.com")
-	if l.platform.StatusCounts["idle"] != 0 || l.platform.StatusCounts["running"] != 1 || l.platform.TotalUsers != 1 || l.platform.UnverifiedUsers != 1 {
-		t.Fatalf("after changes: %+v", l.platform)
-	}
-}

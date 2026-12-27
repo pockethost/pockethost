@@ -26,7 +26,8 @@ it's built on. The two are always released together, each with its own version n
 
 ### Added
 
-- The mothership's Superdash has the Live page (Map, Platform and Stats) at `/_/live`. The one in PocketBase's dashboard is still there.
+- The mothership's Superdash has a **Fleet** item with three tabs: Map, Platform and Stats. The Live page in PocketBase's dashboard is still there.
+- Edges report their request counts to the mothership for the map, and a sample of their requests while someone has it open. Upgrade the mothership first: an edge that can't report logs one warning and works as before.
 
 ### Changed
 
@@ -41,10 +42,14 @@ it's built on. The two are always released together, each with its own version n
 
 - Every app has Superdash, a second dashboard. PocketBase's dashboard stays the default at `/_/`; **Try the new Superdash!** at its top switches, and each superuser's choice is saved. Only superusers can sign in to it.
 - Extension settings (**Settings → Extensions**, Mail and Billing) moved from PocketBase's dashboard to Superdash.
-- Built on PocketOne's main branch at `efe1fb070`, after v0.0.1-alpha.17. Two memory fixes: a stopped app, or one that failed to start, is freed, and so is its JavaScript engine.
+- Built on PocketOne's main branch at `d9403343e`, after v0.0.1-alpha.17. Two memory fixes: a stopped app, or one that failed to start, is freed, and so is its JavaScript engine.
 - Hook files (`*.pb.js`) run in strict mode, as handlers do on PocketBase: assigning a variable that was never declared throws `ReferenceError`. Declare it with `let` or `const`. An operator can turn strict mode off for one instance with `{"quickjs": {"strict": false}}` in its `extensions`.
 - `$wasm` is gone. Load a `.pb.wasm` file with `require()` and call its `run()` or `runJSON()`.
 - Hooks get the standard `WebAssembly`, `fetch`, `Worker` and other web APIs, and Node's built-in modules.
+- A deploy that would leave less than 512 MB free on the server's disk (5% of the disk, if that's less) is refused, with an error that says how much space it needs. The app stays as it was.
+- The deploy cache no longer keeps a second copy of the deployed files, and a failed deploy's uploads are deleted 30 minutes after the last one.
+- `enabled: false` in an extension's section always means it isn't loaded, its commands included. `vacuum: {enabled: false}` used to mean no schedule, and now removes **Compact now** too.
+- Requests to an app are faster: Robots.txt no longer reads its settings from the database each time.
 - `$kv` and `$bulkmail` calls inside `$app.runInTransaction` are part of the transaction, and `$app.save()` there throws. Both used to wait forever.
 
 ## v5.0.0-alpha.14 (2026-12-24)

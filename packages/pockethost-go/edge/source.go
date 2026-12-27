@@ -49,7 +49,9 @@ func NewSource(cfg Config, log *slog.Logger) *Source {
 	lazy := mclient.New(mclient.Config{
 		URL: cfg.MothershipURL, Email: cfg.AdminUser, Password: cfg.AdminPassword, Self: cfg.EdgeID,
 		Heartbeat: -1, // PocketHost's own heartbeat (POST /api/edge/heartbeat) registers and marks the edge
-		Logger:    log,
+		// how RouteConfig marks a forwarded request: the client counts requests (edge.traffic/v1) where they entered
+		ForwardedByHeader: ForwardedByHeader,
+		Logger:            log,
 	})
 	s := &Source{cfg: cfg, c: newClient(cfg.MothershipURL, cfg.AdminUser, cfg.AdminPassword), log: log, Lazy: lazy}
 	s.look, s.fleet, s.standing, s.selfRec = lazy, lazy, lazy.Standing, lazy.SelfRecord

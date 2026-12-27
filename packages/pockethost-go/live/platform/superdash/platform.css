@@ -1,0 +1,18 @@
+/* The Platform page. */
+.live-spark{display:block;height:40px;margin-top:6px}
+.live-spark svg{display:block;width:100%;height:100%;overflow:visible}
+.live-spark{--graph:color-mix(in oklab,var(--accent) 75%,var(--fg))}
+.live-spark:is([data-spark=running],[data-spark=starting],[data-spark=porting]){--graph:var(--ok)}
+.live-spark:is([data-spark=vacuuming],[data-spark=failed]){--graph:var(--warn)}
+.live-spark polygon{fill:var(--graph);opacity:.25}
+.live-spark polyline{fill:none;stroke:var(--graph);stroke-width:1.5;vector-effect:non-scaling-stroke}
+.live-growth{margin:0 0 12px;padding:14px 16px 10px;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}
+.live-growth figcaption{display:flex;gap:18px;margin-bottom:12px;font-size:13px}
+.live-growth figcaption span[class]::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px;background:var(--bar)}
+.live-growth .users{--bar:color-mix(in oklab,var(--accent) 80%,var(--fg))}
+.live-growth .instances{--bar:var(--ok)}
+.live-growth svg{display:block;width:100%;height:160px}
+.live-growth rect{fill:var(--bar)}
+.live-growth .hit{fill:transparent}
+.live-growth g:hover .hit{fill:var(--line)}
+.live-growth div div{display:flex;justify-content:space-between;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted)}

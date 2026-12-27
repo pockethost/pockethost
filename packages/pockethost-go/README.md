@@ -158,21 +158,29 @@ CGO_ENABLED=0 go build -trimpath -o pockethost ./cmd/pockethost
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o pockethost ./cmd/pockethost   # for the servers
 ```
 
-### The Live page in Superdash
+### The Fleet pages in Superdash
 
-Superdash, PocketOne's second dashboard, is in every app. On the mothership it also has the Live page, at `/_/live`:
-sign in at `/_/login`, as a superuser. The page is in [`live/`](live/), and only the mothership has it (`mothershipSet`
-in `cmd/pockethost/mothership.go`). `superdash/` has the page (`_private/live.ets`), its scripts (`live.js` for the
-topics and tabs, `map.js` for the map) and its styles. The scripts call PocketBase's API with a one-minute token from
-`POST /_/live/token`, because Superdash's sign-in is a cookie that the API ignores.
+Superdash, PocketOne's second dashboard, is in every app. On the mothership its sidebar also has **Fleet**: sign in at
+`/_/login`, as a superuser. Each of its tabs is an extension that `mothershipSet` adds (`cmd/pockethost/mothership.go`):
 
-The Map tab animates a sample of live requests: while it's open the mothership tells the edges (in its heartbeat answer)
-to send `POST /api/edge/live` every second, and relays each batch on the `mothership/live/requests` topic without storing
-it (`edge/live.go`, `cmd/pockethost/mothership_live_requests.go`).
+| Tab | Extension | Its data |
+|---|---|---|
+| Map, `/_/fleet-map` | PocketOne's `ext/fleet-map` | `edge.traffic/v1`, which the edges report to |
+| Platform, `/_/platform` | [`live/platform`](live/platform/) | record hooks, and a count every minute |
+| Stats, `/_/platform-stats` | [`live/stats`](live/stats/) | the `stats` view, every minute |
+
+To add a tab, write an extension with its page in a `superdash/` folder and add it to `mothershipSet`. The folder's
+`+superdash.ts` puts it in the sidebar: `heading: 'Fleet'` makes it a tab of this item, and `order` says where.
+
+For numbers that change while the page is open, the extension makes a `live.NewTopic(app, name)` and calls its `Send`.
+The page loads `/live/live.js` and calls `live.follow({ [name]: (value) => { ... } })`. Topics are for superusers.
 
 ### The Live page in PocketBase's dashboard
 
-The page it replaces is still in PocketBase's dashboard, at `/_/#/live`.
+The page these replace is still in PocketBase's dashboard, at `/_/#/live`. Its map has samples of its own: while it's
+open, or the public activity feed is, the mothership tells the edges (in its heartbeat answer) to send
+`POST /api/edge/live` every second, and relays each batch on the `mothership/live/requests` topic without storing it
+(`edge/live.go`, `cmd/pockethost/mothership_live_requests.go`).
 
 `packages/server/src/mothership-app/pb_admin_ext/live/` (copied into `mothershipapp/app/` by `pnpm sync:mothership-embed`) is static JS and CSS. To work on it against the running mothership without a
 build or deploy:

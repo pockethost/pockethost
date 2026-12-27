@@ -15,7 +15,9 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/plugins/migratecmd"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/hook"
 	"github.com/pockethost/pockethost/packages/pockethost-go/fleet"
-	livepage "github.com/pockethost/pockethost/packages/pockethost-go/live"
+	"github.com/pockethost/pockethost/packages/pockethost-go/live"
+	"github.com/pockethost/pockethost/packages/pockethost-go/live/platform"
+	"github.com/pockethost/pockethost/packages/pockethost-go/live/stats"
 	"github.com/pockethost/pockethost/packages/pockethost-go/mothershipapp"
 	apitokens "pocketone.dev/ext/api-tokens"
 	"pocketone.dev/ext/billing"
@@ -23,6 +25,7 @@ import (
 	"pocketone.dev/ext/bundle"
 	"pocketone.dev/ext/config"
 	"pocketone.dev/ext/extkit"
+	fleetmap "pocketone.dev/ext/fleet-map"
 	"pocketone.dev/ext/jsvm"
 	"pocketone.dev/ext/mcp"
 	p1mothership "pocketone.dev/ext/mothership"
@@ -116,20 +119,20 @@ func mothership(args []string) {
 		Automigrate:  false,
 	})
 
-	registerTokens(app)            // API tokens (pbt_...) for deploys, checked by the edges; OAuth for MCP clients
-	registerMCPTools(app)          // PocketHost's tools on /mcp
-	registerOwnerFields(app)       // what instances get from their owners, so edges never read users
-	registerInstanceRules(app)     // autoVacuum, selectable versions (sfo-2), custom domains, edge moves
-	registerUserHooks(app)         // bonus_instances, the welcome email, notifications, unsubscribe <-> suppressions
-	registerBillingGuests(app)     // a pay-first buyer's claim and welcome email
-	registerBillingItems(app)      // loyalty bonus, loyalty welcome and Discord notices for Billing items
-	registerBillingCount(app)      // a user's instance count after Billing writes one of their items
-	registerLSHubMoves(app)        // Stripe subscriptions Lemon Squeezy's Migration Hub made: their user and SKU
-	registerActivitySettings(app)  // the public activity feed's switch, in Settings
-	registerHackerLtd(app)         // Hacker LTD only for accounts that qualify; no discounts
-	registerSSHKeyHooks(app)       // ssh_keys: one ed25519 key, on instances the user owns
-	registerDPAHooks(app)          // dpa_acceptances: click-to-accept of the Data Processing Agreement
-	live := registerLiveStats(app) // the `live` add-on's counts and realtime topics
+	registerTokens(app)           // API tokens (pbt_...) for deploys, checked by the edges; OAuth for MCP clients
+	registerMCPTools(app)         // PocketHost's tools on /mcp
+	registerOwnerFields(app)      // what instances get from their owners, so edges never read users
+	registerInstanceRules(app)    // autoVacuum, selectable versions (sfo-2), custom domains, edge moves
+	registerUserHooks(app)        // bonus_instances, the welcome email, notifications, unsubscribe <-> suppressions
+	registerBillingGuests(app)    // a pay-first buyer's claim and welcome email
+	registerBillingItems(app)     // loyalty bonus, loyalty welcome and Discord notices for Billing items
+	registerBillingCount(app)     // a user's instance count after Billing writes one of their items
+	registerLSHubMoves(app)       // Stripe subscriptions Lemon Squeezy's Migration Hub made: their user and SKU
+	registerActivitySettings(app) // the public activity feed's switch, in Settings
+	registerHackerLtd(app)        // Hacker LTD only for accounts that qualify; no discounts
+	registerSSHKeyHooks(app)      // ssh_keys: one ed25519 key, on instances the user owns
+	registerDPAHooks(app)         // dpa_acceptances: click-to-accept of the Data Processing Agreement
+	registerLiveRequests(app)     // the edges' live request samples, for superusers
 
 	app.OnServe().Bind(&hook.Handler[*core.ServeEvent]{
 		Func: func(e *core.ServeEvent) error {
@@ -165,7 +168,6 @@ func mothership(args []string) {
 			registerLSMoveRoutes(e)        // GET/POST /api/billing/ls-move: a Lemon Squeezy PayPal subscription to Stripe
 			registerHackerLtdRoutes(e)     // GET/POST /api/billing/hacker-ltd: the $99 offer until March 1
 			registerAccountDeleteRoutes(e) // POST /api/user/delete: self-serve account deletion
-			live.serve(e)                  // first count, the per-minute refresh, POST /api/admin/live/platform/refresh
 			scheduleUsage(e.App)           // owners' disk use from the edges' instance_stats
 			schedulePolicy(e.App)          // a dry run of the over-limit policy, logged hourly
 			return e.Next()
@@ -293,11 +295,13 @@ func mothershipSet() *standard.Set {
 	// mail turns into suppressions; topics and the API URL are set in Settings -> Mail -> Amazon SES. SES is a standard
 	// member, so it's set here, never Added: startup refuses two extensions named "ses".
 	set.SES = ses.New(ses.Config{})
-	set.Add(fleetExtensions()...) // instance.watch/v1: the edges' lazy mirror (one stream each, hostnames on demand)
+	set.Add(fleetExtensions()...) // instance.watch/v1, the edges' lazy mirror (one stream each, hostnames on demand), and edge.traffic/v1
 	// Billing (billing/v1 at /api/_c/billing/v1/, its own _billing_* collections and migrations) with Stripe as its
 	// processor, beside the mothership's own Lemon Squeezy and Stripe code (billing_items, /api/billing/*,
 	// /api/stripe/webhook), which it doesn't touch. Its keys are set on the admin's Billing page.
 	set.Add(billing.New(billing.Config{}), stripe.New(stripe.Config{}))
-	set.Add(livepage.Extension{}) // the Live page in Superdash, /_/live; Superdash itself is a standard member
+	// The Fleet item in Superdash's sidebar. Each of these names it in its +superdash.ts, and is a tab of it: PocketOne's
+	// map, then PocketHost's own pages, which share live's files.
+	set.Add(fleetmap.New(), live.Extension{}, platform.New(), stats.New())
 	return set
 }

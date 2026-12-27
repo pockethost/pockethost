@@ -10,6 +10,8 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/subscriptions"
+
+	"github.com/pockethost/pockethost/packages/pockethost-go/live"
 )
 
 // Live request samples (edge/live.go): the heartbeat answer tells each edge whether a superuser has the Live page
@@ -18,6 +20,11 @@ import (
 // subscribers as it arrives. Nothing is stored.
 
 const liveBatchMax = 256 << 10
+
+// liveRequestsTopic carries the batches, for superusers, to the `live` admin add-on. Superdash's map has edge.traffic/v1.
+const liveRequestsTopic = "mothership/live/requests"
+
+func registerLiveRequests(app core.App) { live.NewTopic(app, liveRequestsTopic) } // only superusers may subscribe
 
 // liveWatch caches whether anyone subscribes to the requests topic, so heartbeats (every 10 s from every edge) don't
 // each walk every realtime client.

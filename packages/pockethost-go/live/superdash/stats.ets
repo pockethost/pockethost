@@ -1,1 +1,0 @@
-<%- include('live', { tab: 'stats' }) %>
