@@ -107,7 +107,7 @@ func recomputeBonusInstances(app core.App, uid string) {
 		return // deleted (its grants cascade), or already right
 	}
 	user.Set("bonus_instances", total)
-	if err := app.Save(user); err != nil {
+	if err := saveChanged(app, user); err != nil {
 		app.Logger().Error("mothership: save bonus_instances", "user", uid, "error", err)
 		return
 	}
@@ -319,5 +319,5 @@ func syncSuppressionToUser(app core.App, s *core.Record, suppressed bool) error 
 		return nil
 	}
 	user.Set("unsubscribe", suppressed)
-	return app.Save(user)
+	return saveChanged(app, user)
 }

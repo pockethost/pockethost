@@ -209,8 +209,13 @@ func storedCreatedAt(r *core.Record) time.Time {
 }
 
 // reconcileBillingUser recomputes the user's instance count and plan fields from both tables and saves them
-// (reconcileUser in billingStore.ts). A user that no longer exists is skipped.
+// (reconcileUser in billingStore.ts). A user that no longer exists is skipped. It runs in a transaction, so of two
+// recounts at once the later one reads what the earlier one saved.
 func reconcileBillingUser(app core.App, userID string) error {
+	return app.RunInTransaction(func(tx core.App) error { return recountBillingUser(tx, userID) })
+}
+
+func recountBillingUser(app core.App, userID string) error {
 	user, err := app.FindRecordById("users", userID)
 	if err != nil {
 		return nil
@@ -240,7 +245,7 @@ func reconcileBillingUser(app core.App, userID string) error {
 		user.Set("billing_provider", provider)
 	}
 	// only billing fields change, so a legacy row with e.g. an invalid email still gets its count
-	return app.SaveNoValidate(user)
+	return app.SaveNoValidate(user.IgnoreUnchangedFields(true))
 }
 
 // registerBillingCount recomputes a user's instance count whenever Billing creates, changes or deletes one of their

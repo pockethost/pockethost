@@ -75,7 +75,7 @@ func registerPublicRoutes(e *core.ServeEvent) {
 		} else {
 			user.Set("trusted_ips", nil)
 		}
-		if err := re.App.Save(user); err != nil {
+		if err := saveChanged(re.App, user); err != nil {
 			return err
 		}
 		return re.JSON(http.StatusOK, map[string]any{"trusted_ips": list})
@@ -145,7 +145,7 @@ func handleOutpostUnsubscribe(re *core.RequestEvent) error {
 	user, err := re.App.FindRecordById("users", id)
 	if err == nil {
 		user.Set("unsubscribe", true)
-		err = re.App.Save(user)
+		err = saveChanged(re.App, user)
 	}
 	if err != nil {
 		audit(re.App, "UNSUBSCRIBE_ERR", fmt.Sprintf("User %s not found", id), nil)

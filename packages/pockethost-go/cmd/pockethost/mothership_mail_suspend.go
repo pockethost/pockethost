@@ -60,7 +60,7 @@ func suspendForMail(app core.App, email, reason string) error {
 		return nil
 	}
 	u.Set("suspension", text)
-	if err := app.Save(u); err != nil {
+	if err := saveChanged(app, u); err != nil {
 		return err
 	}
 	app.Logger().Info("mail feedback: account suspended", "user", u.Id, "email", email, "reason", reason)

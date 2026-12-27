@@ -289,6 +289,14 @@ func finishLSMove(app core.App, it billingv1.Item, cancel func(id string) error)
 	if err := cancel(lsID); err != nil {
 		return fmt.Errorf("cancel Lemon Squeezy subscription %s: %w", lsID, err)
 	}
+	// the cancel took a while: read the row again, and leave it when Lemon Squeezy's webhook already recorded the cancel
+	if row, err = app.FindRecordById("billing_items", row.Id); err != nil {
+		return fmt.Errorf("record the cancel of Lemon Squeezy subscription %s: %w", lsID, err)
+	}
+	switch readLSData(row).Status {
+	case "cancelled", "expired":
+		return nil
+	}
 	var data map[string]any
 	if json.Unmarshal([]byte(row.GetString("provider_data")), &data) != nil || data == nil {
 		data = map[string]any{}
@@ -296,7 +304,7 @@ func finishLSMove(app core.App, it billingv1.Item, cancel func(id string) error)
 	data["status"] = "cancelled"
 	row.Set("provider_data", data)
 	row.Set("status", "cancelled")
-	if err := app.SaveNoValidate(row); err != nil {
+	if err := app.SaveNoValidate(row.IgnoreUnchangedFields(true)); err != nil {
 		return fmt.Errorf("record the cancel of Lemon Squeezy subscription %s: %w", lsID, err)
 	}
 	app.Logger().Info("billing: moved a Lemon Squeezy subscription to Stripe", "ls_subscription", lsID,

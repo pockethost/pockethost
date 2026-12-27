@@ -134,7 +134,7 @@ func welcomeGuest(app core.App, userID, checkoutID, email string, created bool, 
 		return nil // already told (the processor resent the event)
 	}
 	user.Set("claim_hash", hash)
-	if err := app.SaveNoValidate(user); err != nil {
+	if err := app.SaveNoValidate(user.IgnoreUnchangedFields(true)); err != nil {
 		return err
 	}
 	if user.GetBool("claim_open") {
