@@ -11,7 +11,7 @@ export const toc: BlogTocEntry[] = [
     title: 'Instance Data Is Now Encrypted at Rest',
     path: '/blog/encryption-at-rest',
     description:
-      "Your instance's databases, files and logs are now encrypted on disk in every region except San Francisco. The key is kept at a different company, so a stolen drive can't be read.",
+      "Your instance's databases, files and logs are now encrypted on disk in every region. The key is kept at a different company, so a stolen drive can't be read.",
     date: 'Dec 27, 2026',
     author: 'capn',
   },

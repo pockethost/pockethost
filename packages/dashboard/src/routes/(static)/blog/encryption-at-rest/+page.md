@@ -4,7 +4,7 @@ It's on for every plan at no extra cost, and there's nothing to set up.
 
 ### Why we built it
 
-A customer with strict security requirements asked us about encryption at rest, and we didn't have it. You could encrypt fields inside your own app, and PocketBase can [encrypt its settings](/docs/encryption), but your database and uploads sat on our servers as ordinary files. So we built it, and turned it on for everyone in those regions.
+A customer with strict security requirements asked us about encryption at rest, and we didn't have it. You could encrypt fields inside your own app, and PocketBase can [encrypt its settings](/docs/encryption), but your database and uploads sat on our servers as ordinary files. So we built it, and turned it on in every region.
 
 ### How it works
 
