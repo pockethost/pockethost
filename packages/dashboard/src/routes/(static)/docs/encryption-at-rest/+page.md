@@ -23,7 +23,7 @@ The hosting provider's daily backups of the server hold this data only in its en
 
 Each server keeps its instances' data on an encrypted drive, using LUKS2 with AES-256 in XTS mode. PocketBase reads and writes files as usual.
 
-Each server has its own key, which isn't stored on the server. When the server boots, it fetches the key from a separate service at a different company than the one that hosts the servers. The service gives a key only to the right server, which it checks by the server's address and a secret token.
+Each server has its own key, which isn't written to the server's disk. When the server boots, it fetches the key from a separate service at a different company than the one that hosts the servers. The service gives a key only to the right server, which it checks by the server's address and a secret token.
 
 ## What it protects against
 

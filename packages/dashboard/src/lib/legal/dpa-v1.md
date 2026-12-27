@@ -2,7 +2,7 @@
 
 # PocketHost Data Processing Agreement
 
-**Version 1 · Last updated: December 12, 2026**
+**Version 1 · Last updated: December 27, 2026**
 
 This Data Processing Agreement ("**DPA**") is between **Allfree Group LLC**, doing business as PocketHost, 255 North
 Sierra, Reno, Nevada 89501, USA ("**PocketHost**", "**we**"), and the customer that accepts it while on a paid PocketHost plan
@@ -281,9 +281,12 @@ These are the measures in place today. PocketHost does not claim any security ce
   servers over TLS.
 - Traffic between PocketHost servers (between regions, and to the control server) travels over WireGuard encrypted
   tunnels.
-- Customer Data on servers is not encrypted by PocketHost at rest. IDrive e2, which holds cold storage and archives,
-  states that it encrypts stored data at rest. You can encrypt fields inside your app, and you can have PocketBase
-  encrypt your instance's settings with a key you set ([Settings Encryption](/docs/encryption)).
+- Customer Data on the servers of every region except San Francisco is stored on drives encrypted by PocketHost (LUKS2,
+  AES-256). Each server's key is held by a separate key service and is not written to the server's disk. Customer Data
+  on servers in the San Francisco region, and on the control server, is not encrypted by PocketHost at rest.
+- IDrive e2, which holds cold storage and archives, states that it encrypts stored data at rest.
+- You can encrypt fields inside your app, and you can have PocketBase encrypt your instance's settings with a key you set
+  ([Settings Encryption](/docs/encryption)).
 
 **Access control**
 
@@ -300,7 +303,7 @@ These are the measures in place today. PocketHost does not claim any security ce
 
 - Point-in-time recovery history for 72 hours on PocketHost's newer servers. It is kept on the same server as the
   instance.
-- Daily server volume snapshots in the San Francisco region. Other regions have no PocketHost copy off the server.
+- Daily server volume snapshots in the San Francisco region, and daily server backups in the other regions.
 - Older PocketBase backup files kept in cold storage for 180 days (San Francisco region).
 - Customers can make and download their own PocketBase backups at any time.
 

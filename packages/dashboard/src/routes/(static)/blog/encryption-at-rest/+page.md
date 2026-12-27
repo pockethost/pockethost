@@ -10,7 +10,7 @@ A customer with strict security requirements asked us about encryption at rest, 
 
 Each region's server keeps its instances' data on an encrypted drive. It uses LUKS2, the standard disk encryption on Linux, with AES-256 in XTS mode. PocketBase reads and writes its files as usual, and Linux encrypts them on the way to the disk.
 
-The key isn't stored on the server. Each server has its own key, and it fetches that key when it boots from a separate service, at a different company than the one that hosts our servers. The service checks that the request comes from the right server's address and carries that server's secret token. Then the server unlocks the drive and starts running instances.
+The key isn't written to the server's disk. Each server has its own key, and it fetches that key when it boots from a separate service, at a different company than the one that hosts our servers. The service checks that the request comes from the right server's address and carries that server's secret token. Then the server unlocks the drive and starts running instances.
 
 So if a drive is stolen, thrown out or copied, the key doesn't come with it. Starting the stolen server somewhere else doesn't work either, because it would be asking from the wrong address. We tested that by sending one server's token from a different server, and the service refused it.
 
