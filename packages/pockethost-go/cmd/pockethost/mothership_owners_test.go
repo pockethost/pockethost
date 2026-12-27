@@ -219,6 +219,39 @@ func TestOwnerChangesRewriteInstances(t *testing.T) {
 }
 
 // Deleting a user deletes their instances (instances.uid's cascade did before ownership moved to instance_owners).
+func TestOwnerRefreshKeepsConcurrentChanges(t *testing.T) {
+	for name, change := range map[string]func(t *testing.T, app core.App, u *core.Record, id string){
+		"refreshOwnerInstances": func(t *testing.T, app core.App, u *core.Record, _ string) {
+			updateUser(t, app, u, func(r *core.Record) { r.Set("suspension", "abuse") })
+		},
+		"refreshInstance": func(t *testing.T, app core.App, _ *core.Record, id string) {
+			row, err := app.FindFirstRecordByData("instance_owners", "instance", id)
+			must(t, err)
+			row.Set("sync_login", true)
+			must(t, app.Save(row))
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app, u := ownersApp(t)
+			id := saveInstance(t, app, u.Id, false)
+			changeDuringSave(app, "instances", "subdomain", "new")
+			change(t, app, u, id)
+			v := viewOwner(t, app, id)
+			if name == "refreshOwnerInstances" && (v.Blocked == nil || v.Blocked.Message != "abuse") {
+				t.Errorf("not blocked: %+v", v.Blocked)
+			}
+			if name == "refreshInstance" && len(v.Superusers) != 1 {
+				t.Errorf("login not synced: %+v", v.Superusers)
+			}
+			r, err := app.FindRecordById("instances", id)
+			must(t, err)
+			if got := r.GetString("subdomain"); got != "new" {
+				t.Errorf("the owner's change was overwritten: subdomain %q", got)
+			}
+		})
+	}
+}
+
 func TestDeletedUserTakesTheirInstances(t *testing.T) {
 	app, u := ownersApp(t)
 	a := saveInstance(t, app, u.Id, true)

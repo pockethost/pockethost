@@ -216,7 +216,8 @@ func ownerFieldsChanged(u *core.Record) bool {
 	return false
 }
 
-// refreshInstance rewrites one instance's owner-derived fields and saves it when they changed.
+// refreshInstance rewrites one instance's owner-derived fields and saves it when they changed. Only those fields are
+// written, so an owner's setting saved since the instance was loaded stays.
 func refreshInstance(app core.App, instanceID string) error {
 	inst, err := app.FindRecordById("instances", instanceID)
 	if err != nil {
@@ -226,11 +227,11 @@ func refreshInstance(app core.App, instanceID string) error {
 	if !applyOwner(inst, resolveOwner(owner, syncLogin, mothershipAppURL(app))) {
 		return nil
 	}
-	return app.SaveNoValidate(inst)
+	return app.SaveNoValidate(inst.IgnoreUnchangedFields(true))
 }
 
 // refreshOwnerInstances rewrites the owner-derived fields of owner's instances and saves the ones that changed, so
-// edges get them as instance updates. It returns how many it saved.
+// edges get them as instance updates. Like refreshInstance, it writes only those fields. It returns how many it saved.
 func refreshOwnerInstances(app core.App, owner *core.Record) (int, error) {
 	rows, err := app.FindAllRecords("instance_owners", dbx.HashExp{"user": owner.Id})
 	if err != nil {
@@ -245,7 +246,7 @@ func refreshOwnerInstances(app core.App, owner *core.Record) (int, error) {
 		if !applyOwner(inst, resolveOwner(owner, row.GetBool("sync_login"), appURL)) {
 			continue
 		}
-		if err := app.SaveNoValidate(inst); err != nil {
+		if err := app.SaveNoValidate(inst.IgnoreUnchangedFields(true)); err != nil {
 			return n, err
 		}
 		n++
