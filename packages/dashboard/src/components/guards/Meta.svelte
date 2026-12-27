@@ -21,6 +21,8 @@
 
     <!-- Twitter Meta Tags -->
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@benallfree" />
+    <meta name="twitter:creator" content="@benallfree" />
     <meta property="twitter:domain" content={APP_URL()} />
     <meta property="twitter:url" content={baseUrl} />
     <meta name="twitter:title" content="PocketHost" />

@@ -9,8 +9,8 @@
       <Logo />
     </a>
 
-    <div class="mx-4 hidden h-5 w-px bg-white/15 md:block"></div>
-    <div class="hidden items-center gap-3 text-neutral-500 sm:flex">
+    <div class="mx-4 hidden h-5 w-px bg-white/15 lg:block"></div>
+    <div class="hidden items-center gap-3 text-neutral-500 sm:flex md:hidden lg:flex">
       <a
         href="https://github.com/pockethost/pockethost"
         rel="noreferrer"
@@ -37,6 +37,15 @@
         aria-label="Discord"
       >
         <wa-icon name="discord" family="brands"></wa-icon>
+      </a>
+      <a
+        href="https://x.com/benallfree"
+        rel="noreferrer"
+        target="_blank"
+        class="transition-colors hover:text-white"
+        aria-label="X"
+      >
+        <wa-icon name="x-twitter" family="brands"></wa-icon>
       </a>
       <a
         href="https://www.youtube.com/@pocketba5ed"

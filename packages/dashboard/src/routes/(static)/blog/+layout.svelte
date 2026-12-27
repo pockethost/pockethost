@@ -24,6 +24,8 @@
   {/if}
 
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@benallfree" />
+  <meta name="twitter:creator" content="@benallfree" />
   <meta property="twitter:url" content={data.url} />
   <meta name="twitter:title" content={pageTitle} />
   {#if description}
