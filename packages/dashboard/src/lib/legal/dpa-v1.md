@@ -100,18 +100,18 @@ in the United States and is not certified under the EU-US Data Privacy Framework
 - Clause 18: disputes under the SCCs go to the courts of Ireland.
 - Annexes I, II and III of the SCCs are filled in by Annexes I, II and III of this DPA.
 
-6.2 **UK.** For transfers subject to the UK GDPR, the International Data Transfer Addendum to the EU SCCs issued by the
-UK Information Commissioner (version B1.0) applies, including its Part 2 Mandatory Clauses. Table 1: the parties and contacts in Annex I, with the date of
-acceptance as the start date. Table 2: the SCCs as selected in section 6.1. Table 3: Annexes I to III of this DPA.
-Table 4: the Importer and the Exporter may each end the Addendum as set out in its Section 19.
+  6.2 **UK.** For transfers subject to the UK GDPR, the International Data Transfer Addendum to the EU SCCs issued by the
+  UK Information Commissioner (version B1.0) applies, including its Part 2 Mandatory Clauses. Table 1: the parties and contacts in Annex I, with the date of
+  acceptance as the start date. Table 2: the SCCs as selected in section 6.1. Table 3: Annexes I to III of this DPA.
+  Table 4: the Importer and the Exporter may each end the Addendum as set out in its Section 19.
 
-6.3 **Switzerland.** For transfers subject to the FADP, the SCCs apply with these changes. The Swiss Federal Data
-Protection and Information Commissioner is the competent authority for those transfers. References to the GDPR
-include the FADP. References to the EU, the Union and a Member State include Switzerland where
-the FADP applies. The term "Member State" does not prevent data subjects in Switzerland from bringing claims where
-they habitually reside, as Clause 18(c) allows.
+  6.3 **Switzerland.** For transfers subject to the FADP, the SCCs apply with these changes. The Swiss Federal Data
+  Protection and Information Commissioner is the competent authority for those transfers. References to the GDPR
+  include the FADP. References to the EU, the Union and a Member State include Switzerland where
+  the FADP applies. The term "Member State" does not prevent data subjects in Switzerland from bringing claims where
+  they habitually reside, as Clause 18(c) allows.
 
-6.4 If the SCCs conflict with this DPA or the Terms, the SCCs win.
+  6.4 If the SCCs conflict with this DPA or the Terms, the SCCs win.
 
 ## 7. Where Customer Data is stored
 
@@ -283,7 +283,8 @@ These are the measures in place today. PocketHost does not claim any security ce
   tunnels.
 - Customer Data on the servers of every region except San Francisco is stored on drives encrypted by PocketHost (LUKS2,
   AES-256). Each server's key is held by a separate key service and is not written to the server's disk. Customer Data
-  on servers in the San Francisco region, and on the control server, is not encrypted by PocketHost at rest.
+  in the San Francisco region is stored on a DigitalOcean volume, which DigitalOcean states it encrypts at rest.
+  Customer Data on the control server is not encrypted by PocketHost at rest.
 - IDrive e2, which holds cold storage and archives, states that it encrypts stored data at rest.
 - You can encrypt fields inside your app, and you can have PocketBase encrypt your instance's settings with a key you set
   ([Settings Encryption](/docs/encryption)).
@@ -333,14 +334,14 @@ These are the measures in place today. PocketHost does not claim any security ce
 
 ## Annex III: Sub-processors
 
-| Sub-processor | What it does for PocketHost | Where Customer Data is processed |
-|---|---|---|
-| The Constant Company, LLC (Vultr), USA | Servers for every region except San Francisco, and PocketHost's control server | The region you choose, any region a request passes through on the way to your instance (Annex I.D), and the United States (New Jersey) for the control server |
-| DigitalOcean, LLC, USA | Servers and volume snapshots for the San Francisco region | United States |
-| Cloudflare, Inc., USA | DNS, TLS, network protection and routing of requests to your app | Cloudflare's global network |
-| IDrive Inc. (IDrive e2), USA | Cold storage for older backups and archives of inactive instances, backups of the control server (instance settings and environment variables), and file storage PocketHost set up for some instances | United States (Oregon) |
-| Google LLC (Google Workspace), USA | Support email, if you include Customer Data in a support request | United States and Google's other data centre locations |
-| Anthropic, PBC, USA | AI assistance PocketHost uses to handle support and operations, which may see Customer Data in a support case | United States |
+| Sub-processor                          | What it does for PocketHost                                                                                                                                                                           | Where Customer Data is processed                                                                                                                              |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Constant Company, LLC (Vultr), USA | Servers for every region except San Francisco, and PocketHost's control server                                                                                                                        | The region you choose, any region a request passes through on the way to your instance (Annex I.D), and the United States (New Jersey) for the control server |
+| DigitalOcean, LLC, USA                 | Servers and volume snapshots for the San Francisco region                                                                                                                                             | United States                                                                                                                                                 |
+| Cloudflare, Inc., USA                  | DNS, TLS, network protection and routing of requests to your app                                                                                                                                      | Cloudflare's global network                                                                                                                                   |
+| IDrive Inc. (IDrive e2), USA           | Cold storage for older backups and archives of inactive instances, backups of the control server (instance settings and environment variables), and file storage PocketHost set up for some instances | United States (Oregon)                                                                                                                                        |
+| Google LLC (Google Workspace), USA     | Support email, if you include Customer Data in a support request                                                                                                                                      | United States and Google's other data centre locations                                                                                                        |
+| Anthropic, PBC, USA                    | AI assistance PocketHost uses to handle support and operations, which may see Customer Data in a support case                                                                                         | United States                                                                                                                                                 |
 
 Not sub-processors: Stripe and Lemon Squeezy sell PocketHost plans as merchants of record and process your payment
 details as independent controllers. Amazon Web Services sends PocketHost's own account emails, which are account data,

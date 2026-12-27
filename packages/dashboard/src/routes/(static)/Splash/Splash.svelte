@@ -70,7 +70,7 @@
       icon: 'shield-halved',
       title: 'Encrypted at Rest',
       description:
-        "Each new instance's databases, uploaded files and logs are encrypted on disk. The key is kept at a different company than the servers, so a stolen drive can't be read.",
+        "Your instance's databases, uploaded files and logs are encrypted on disk in every region. A stolen drive can't be read.",
     },
     {
       icon: 'download',

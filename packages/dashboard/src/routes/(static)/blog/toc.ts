@@ -8,10 +8,10 @@ export type BlogTocEntry = {
 
 export const toc: BlogTocEntry[] = [
   {
-    title: 'Instance Data Is Now Encrypted at Rest',
+    title: 'Why We Encrypt Your Data Ourselves',
     path: '/blog/encryption-at-rest',
     description:
-      "Your instance's databases, files and logs are now encrypted on disk in every region. The key is kept at a different company, so a stolen drive can't be read.",
+      'We used to rely on our hosting provider for encryption at rest. Now PocketHost does it, with the keys kept at a different company than the servers.',
     date: 'Dec 27, 2026',
     author: 'capn',
   },

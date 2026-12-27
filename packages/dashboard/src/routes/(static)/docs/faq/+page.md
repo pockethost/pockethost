@@ -2,6 +2,7 @@
 title: FAQ
 description: Frequently Asked Questions about PocketHost
 ---
+
 # FAQ
 
 ## About
@@ -40,7 +41,7 @@ PocketHost makes every effort to protect your data, but we recommend keeping you
 
 Yes, your data on pockethost.io is as secure as it would be on your own server. It may be more so, given that our infrastructure is rigorously tested. Access to the pockethost.io infrastructure is secured via SSH with RSA-2048 encryption.
 
-Your instance's data is encrypted on disk in every region except San Francisco. See [Encryption at Rest](/docs/encryption-at-rest) for how it works and what it covers. You can always back up and download your data from **Settings → Backups** in your instance's PocketBase admin.
+Your instance's data is encrypted on disk in every region. See [Encryption at Rest](/docs/encryption-at-rest) for how it works and what it covers. You can always back up and download your data from **Settings → Backups** in your instance's PocketBase admin.
 
 ### Can I import data into PocketHost?
 
@@ -60,16 +61,18 @@ PocketHost offers flexible pricing tailored to how many PocketBase instances you
 See the full details on the [Pricing Page](https://pockethost.io/pricing).
 
 ### Usage Restrictions
+
 PocketHost enforces restrictions to ensure a fair and reliable experience for all users:
 
 **Fair Use**  
 Your app should consume roughly the same bandwidth, storage, and CPU as the average active app on our platform. Low-traffic apps coexist efficiently with high-traffic apps through dynamic resource management.
 
-**Prohibited Activities**  
-- Illegal content or content disallowed by our partners (e.g., payment/hosting providers)  
-- Spamming  
-- Crypto mining  
-- Any use other than hosting PocketBase for web or mobile applications  
+**Prohibited Activities**
+
+- Illegal content or content disallowed by our partners (e.g., payment/hosting providers)
+- Spamming
+- Crypto mining
+- Any use other than hosting PocketBase for web or mobile applications
 - Misuse of resources or activities that severely affect system performance or other users’ experience
 
 See the full details on [Terms of Service](https://pockethost.io/terms).

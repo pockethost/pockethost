@@ -68,7 +68,7 @@ On PocketHost's newer servers, each instance runs in a sandbox that separates it
 
 #### Data at Rest
 
-- **Encryption at Rest**: In every region except San Francisco, PocketHost stores your instance's data, including SQLite databases, uploaded files and logs, on encrypted drives. See [Encryption at Rest](/docs/encryption-at-rest). Data in the San Francisco region, and the instance settings and environment variables on our control server, are not encrypted at rest by PocketHost. You can encrypt fields inside your app, and you can have PocketBase encrypt your instance's settings with a key you set.
+- **Encryption at Rest**: In every region except San Francisco, PocketHost stores your instance's data, including SQLite databases, uploaded files and logs, on encrypted drives. See [Encryption at Rest](/docs/encryption-at-rest). Data in the San Francisco region is stored on a DigitalOcean volume, which DigitalOcean states it encrypts at rest. The instance settings and environment variables on our control server are not encrypted at rest by PocketHost. You can encrypt fields inside your app, and you can have PocketBase encrypt your instance's settings with a key you set.
 
 - **Potential Risks**: Encrypted drives are unlocked while a server runs, so a breach of administrative access to a server could expose the data in your PocketBase instance.
 

@@ -5,7 +5,7 @@ description: How PocketHost encrypts your instance's data on disk, where the key
 
 # Encryption at Rest
 
-PocketHost encrypts your instance's data on disk in every [region](/docs/regions) except San Francisco. It's on for every plan at no extra cost, and there's nothing to configure.
+Your instance's data is encrypted on disk in every [region](/docs/regions). It's on for every plan at no extra cost, and there's nothing to configure.
 
 ## What's encrypted
 
@@ -40,4 +40,4 @@ To encrypt the settings PocketBase stores in its database, such as SMTP and S3 c
 
 ## Instances in San Francisco
 
-An instance is in San Francisco if your dashboard shows **Choose Region** for it. Its data isn't encrypted at rest by PocketHost. To change that, select **Choose Region** and move it: the copy is stored encrypted in its new region. The original stays in San Francisco, unencrypted, until you delete it. See [Instances without a region](/docs/duplicate-instance#instances-without-a-region).
+An instance is in San Francisco if your dashboard shows **Choose Region** for it. Its data is on a DigitalOcean volume, which [DigitalOcean encrypts](https://docs.digitalocean.com/products/volumes/details/features/), so the key setup above doesn't apply to it. When you move it to another region, the copy goes onto a drive that PocketHost encrypts. See [Instances without a region](/docs/duplicate-instance#instances-without-a-region).
