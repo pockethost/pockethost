@@ -2,7 +2,7 @@
 
 # Privacy Policy
 
-**Last Updated: December 20, 2026**
+**Last Updated: December 27, 2026**
 
 At PocketHost, we are committed to protecting your privacy and ensuring the security of your data. This Privacy Policy outlines how we collect, use, and safeguard your information when you use our services.
 
@@ -68,9 +68,9 @@ On PocketHost's newer servers, each instance runs in a sandbox that separates it
 
 #### Data at Rest
 
-- **Unencrypted Data Storage**: PocketHost does not encrypt data at rest on its servers. Data in each instance, including SQLite databases and uploaded files, is stored unencrypted. You can encrypt fields inside your app, and you can have PocketBase encrypt your instance's settings with a key you set.
+- **Encryption at Rest**: In every region except San Francisco, PocketHost stores your instance's data, including SQLite databases, uploaded files and logs, on encrypted drives. See [Encryption at Rest](/docs/encryption-at-rest). Data in the San Francisco region, and the instance settings and environment variables on our control server, are not encrypted at rest by PocketHost. You can encrypt fields inside your app, and you can have PocketBase encrypt your instance's settings with a key you set.
 
-- **Potential Risks**: A breach of administrative access to the server could potentially expose unencrypted user data within your PocketBase instance.
+- **Potential Risks**: Encrypted drives are unlocked while a server runs, so a breach of administrative access to a server could expose the data in your PocketBase instance.
 
 #### Backups
 
