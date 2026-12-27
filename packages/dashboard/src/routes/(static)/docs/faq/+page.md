@@ -40,7 +40,7 @@ PocketHost makes every effort to protect your data, but we recommend keeping you
 
 Yes, your data on pockethost.io is as secure as it would be on your own server. It may be more so, given that our infrastructure is rigorously tested. Access to the pockethost.io infrastructure is secured via SSH with RSA-2048 encryption.
 
-While the data volume is not encrypted at the OS level (see [#143](https://github.com/benallfree/pockethost/issues/143) for details), the VPS itself is encrypted by Digital Ocean. You can always back up and download your data from **Settings → Backups** in your instance's PocketBase admin.
+Your instance's data is encrypted on disk in every region except San Francisco. See [Encryption at Rest](/docs/encryption-at-rest) for how it works and what it covers. You can always back up and download your data from **Settings → Backups** in your instance's PocketBase admin.
 
 ### Can I import data into PocketHost?
 

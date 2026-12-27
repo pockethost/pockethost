@@ -36,7 +36,7 @@ Your settings can only be read with the key that encrypted them. If you change o
 
 Either way, put the original key back and restart.
 
-Only the settings are encrypted. Your collections, records and files are not. If the key is truly lost, you can set up your settings again, but you'll have to re-enter them.
+This key encrypts only the settings, not your collections, records and files. For those, see [Encryption at Rest](/docs/encryption-at-rest). If the key is truly lost, you can set up your settings again, but you'll have to re-enter them.
 
 ## Key length
 

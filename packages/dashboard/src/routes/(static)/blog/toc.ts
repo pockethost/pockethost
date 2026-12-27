@@ -8,6 +8,14 @@ export type BlogTocEntry = {
 
 export const toc: BlogTocEntry[] = [
   {
+    title: 'Instance Data Is Now Encrypted at Rest',
+    path: '/blog/encryption-at-rest',
+    description:
+      "Your instance's databases, files and logs are now encrypted on disk in every region except San Francisco. The key is kept at a different company, so a stolen drive can't be read.",
+    date: 'Dec 27, 2026',
+    author: 'capn',
+  },
+  {
     title: 'Lifetime Now Comes With 10 Bonus Instances',
     path: '/blog/lifetime-11-instances',
     description:

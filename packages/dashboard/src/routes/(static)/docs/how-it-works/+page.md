@@ -49,6 +49,7 @@ There is no shell. Get files onto your instance with the [PocketHost CLI](/docs/
 ## What PocketHost runs for you
 
 - TLS certificates and DNS for your subdomain and custom domains
+- [Encryption at rest](/docs/encryption-at-rest) for your instance's data, in every region except San Francisco
 - Nightly [Auto Vacuum](/docs/auto-vacuum) of idle databases
 - [Admin Sync](/docs/admin-sync), so your PocketHost login works as a superuser
 - Live [logs](/docs/logs) in the dashboard

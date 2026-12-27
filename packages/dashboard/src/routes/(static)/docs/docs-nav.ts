@@ -70,6 +70,7 @@ export const docsNav: DocNavSection[] = [
       { slug: 'limits', title: 'Limits' },
       { slug: 'trusted-ips', title: 'Trusted IPs' },
       { slug: 'logs', title: 'Logging' },
+      { slug: 'encryption-at-rest', title: 'Encryption at Rest' },
       { slug: 'auto-vacuum', title: 'Auto Vacuum' },
       { slug: 'troubleshooting', title: 'Troubleshooting' },
     ],

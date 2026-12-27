@@ -67,6 +67,12 @@
       description: `Run each instance in one of ${PUBLIC_REGIONS.length} regions across North America, South America, Europe, Africa, Asia and Oceania, close to the people using your app.`,
     },
     {
+      icon: 'shield-halved',
+      title: 'Encrypted at Rest',
+      description:
+        "Each new instance's databases, uploaded files and logs are encrypted on disk. The key is kept at a different company than the servers, so a stolen drive can't be read.",
+    },
+    {
       icon: 'download',
       title: 'Self-host',
       description:
