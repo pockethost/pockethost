@@ -288,9 +288,7 @@ func handleInstanceUpdate(re *core.RequestEvent) error {
 		if f.Secrets != nil {
 			return apis.NewBadRequestError("Send either secrets or secretsPatch, not both.", nil)
 		}
-		current := map[string]string{}
-		_ = json.Unmarshal([]byte(rec.GetString("secrets")), &current)
-		secrets = applySecretsPatch(current, f.SecretsPatch)
+		secrets = applySecretsPatch(instanceSecrets(rec), f.SecretsPatch)
 	}
 	if secrets != nil {
 		if bad := invalidSecretKey(secrets); bad != "" {
@@ -334,28 +332,36 @@ func handleInstanceUpdate(re *core.RequestEvent) error {
 		}
 	}
 
-	if f.Subdomain != nil {
-		rec.Set("subdomain", *f.Subdomain)
-	}
-	if f.Power != nil {
-		rec.Set("power", *f.Power)
-	}
-	if secrets != nil {
-		rec.Set("secrets", secrets)
-	}
-	if len(f.Webhooks) > 0 && string(f.Webhooks) != "null" {
-		rec.Set("webhooks", f.Webhooks)
-	}
-	if f.AutoVacuum != nil {
-		rec.Set("autoVacuum", *f.AutoVacuum)
-	}
-	if f.Dev != nil {
-		rec.Set("dev", *f.Dev)
-	}
-	if newCname != nil {
-		rec.Set("cname", *newCname)
-	}
 	if err := re.App.RunInTransaction(func(tx core.App) error {
+		// load it again: an edge's report or another edit may have been saved since (Cloudflare can take seconds)
+		rec, err := tx.FindRecordById("instances", rec.Id)
+		if err != nil {
+			return err
+		}
+		if f.Subdomain != nil {
+			rec.Set("subdomain", *f.Subdomain)
+		}
+		if f.Power != nil {
+			rec.Set("power", *f.Power)
+		}
+		if f.SecretsPatch != nil {
+			secrets = applySecretsPatch(instanceSecrets(rec), f.SecretsPatch)
+		}
+		if secrets != nil {
+			rec.Set("secrets", secrets)
+		}
+		if len(f.Webhooks) > 0 && string(f.Webhooks) != "null" {
+			rec.Set("webhooks", f.Webhooks)
+		}
+		if f.AutoVacuum != nil {
+			rec.Set("autoVacuum", *f.AutoVacuum)
+		}
+		if f.Dev != nil {
+			rec.Set("dev", *f.Dev)
+		}
+		if newCname != nil {
+			rec.Set("cname", *newCname)
+		}
 		if err := tx.Save(rec); err != nil {
 			return err
 		}
@@ -367,6 +373,12 @@ func handleInstanceUpdate(re *core.RequestEvent) error {
 		return err
 	}
 	return re.JSON(http.StatusOK, map[string]any{"status": "ok"})
+}
+
+func instanceSecrets(rec *core.Record) map[string]string {
+	secrets := map[string]string{}
+	_ = json.Unmarshal([]byte(rec.GetString("secrets")), &secrets)
+	return secrets
 }
 
 // applySecretsPatch applies { KEY: value | null } to a secrets map (null removes the key).
@@ -502,7 +514,7 @@ func handleDuplicateCheck(re *core.RequestEvent) error {
 		return apis.NewBadRequestError(msg, nil)
 	}
 	rec.Set("duplicateCheck", "requested")
-	if err := re.App.Save(rec); err != nil {
+	if err := saveChanged(re.App, rec); err != nil {
 		return err
 	}
 	re.App.Logger().Info("instance: duplicate check requested", "instance", rec.Id)
