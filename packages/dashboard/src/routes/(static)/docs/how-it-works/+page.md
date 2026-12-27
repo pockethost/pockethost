@@ -40,11 +40,11 @@ There is no shell. Get files onto your instance with the [PocketHost CLI](/docs/
 
 ## Applying changes
 
-| Change                     | When it takes effect                                                 |
-| -------------------------- | -------------------------------------------------------------------- |
-| Files in `pb_hooks`        | Right away. PocketBase watches the folder and reloads.               |
-| [Secrets](/docs/secrets)   | The next time the instance starts. Power it off and on to apply now. |
-| [CORS Origins](/docs/cors) | Within seconds, no restart.                                          |
+| Change | When it takes effect |
+| --- | --- |
+| Files in `pb_hooks` | Right away. PocketBase watches the folder and reloads. |
+| [Secrets](/docs/secrets) | The next time the instance starts. Power it off and on to apply now. |
+| [CORS Origins](/docs/cors) | Within seconds, no restart. |
 
 ## What PocketHost runs for you
 

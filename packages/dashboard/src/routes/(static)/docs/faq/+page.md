@@ -2,7 +2,6 @@
 title: FAQ
 description: Frequently Asked Questions about PocketHost
 ---
-
 # FAQ
 
 ## About
@@ -61,18 +60,16 @@ PocketHost offers flexible pricing tailored to how many PocketBase instances you
 See the full details on the [Pricing Page](https://pockethost.io/pricing).
 
 ### Usage Restrictions
-
 PocketHost enforces restrictions to ensure a fair and reliable experience for all users:
 
 **Fair Use**  
 Your app should consume roughly the same bandwidth, storage, and CPU as the average active app on our platform. Low-traffic apps coexist efficiently with high-traffic apps through dynamic resource management.
 
-**Prohibited Activities**
-
-- Illegal content or content disallowed by our partners (e.g., payment/hosting providers)
-- Spamming
-- Crypto mining
-- Any use other than hosting PocketBase for web or mobile applications
+**Prohibited Activities**  
+- Illegal content or content disallowed by our partners (e.g., payment/hosting providers)  
+- Spamming  
+- Crypto mining  
+- Any use other than hosting PocketBase for web or mobile applications  
 - Misuse of resources or activities that severely affect system performance or other users’ experience
 
 See the full details on [Terms of Service](https://pockethost.io/terms).
