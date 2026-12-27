@@ -1,11 +1,15 @@
 package main
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/router"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 )
 
@@ -113,6 +117,91 @@ func TestApplyLiveInstancesAndReset(t *testing.T) {
 	r, _ = app.FindRecordById("instances", on)
 	if n != 1 || r.GetString("status") != "idle" {
 		t.Fatalf("reset %d, status %s", n, r.GetString("status"))
+	}
+}
+
+// changeDuringSave writes value to field of every record in collection while an update of one is under way: after the
+// updater loaded it, before its own write.
+func changeDuringSave(app core.App, collection, field, value string) {
+	app.OnRecordUpdate(collection).BindFunc(func(e *core.RecordEvent) error {
+		if _, err := e.App.DB().Update(collection, dbx.Params{field: value}, nil).Execute(); err != nil {
+			return err
+		}
+		return e.Next()
+	})
+}
+
+func TestInstanceStatusSavesKeepConcurrentChanges(t *testing.T) {
+	for name, c := range map[string]struct {
+		from, to string
+		run      func(app core.App, id string) (int, error)
+	}{
+		"applyLiveInstances": {"idle", "running", func(app core.App, id string) (int, error) {
+			return applyLiveInstances(app, []map[string]any{{"id": id, "status": "running"}})
+		}},
+		"resetInstancesIdle": {"running", "idle", func(app core.App, _ string) (int, error) {
+			return resetInstancesIdle(app)
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app := edgesApp(t)
+			col, _ := app.FindCollectionByNameOrId("instances")
+			r := core.NewRecord(col)
+			r.Set("version", "0.40.*")
+			r.Set("status", c.from)
+			r.Set("power", true)
+			r.Set("cname", "old.example.com")
+			must(t, app.Save(r))
+			changeDuringSave(app, "instances", "cname", "new.example.com")
+			n, err := c.run(app, r.Id)
+			must(t, err)
+			r, err = app.FindRecordById("instances", r.Id)
+			must(t, err)
+			if n != 1 || r.GetString("status") != c.to {
+				t.Errorf("updated %d, status %s, want %s", n, r.GetString("status"), c.to)
+			}
+			if got := r.GetString("cname"); got != "new.example.com" {
+				t.Errorf("the owner's change was overwritten: cname %s", got)
+			}
+		})
+	}
+}
+
+func TestEdgeSavesKeepConcurrentChanges(t *testing.T) {
+	for name, c := range map[string]struct {
+		status string
+		run    func(app core.App) error
+	}{
+		"markStaleEdges": {"offline", func(app core.App) error { return markStaleEdges(app, time.Now()) }},
+		"heartbeat": {"online", func(app core.App) error {
+			req := httptest.NewRequest(http.MethodPost, "/api/edge/heartbeat", strings.NewReader(`{"edge_id":"e1"}`))
+			req.Header.Set("Content-Type", "application/json")
+			return handleEdgeHeartbeat(&core.RequestEvent{App: app, Event: router.Event{Request: req, Response: httptest.NewRecorder()}})
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			app := edgesApp(t)
+			col, _ := app.FindCollectionByNameOrId("edges")
+			col.Fields.Add(&core.TextField{Name: "label"}, &core.JSONField{Name: "stats"})
+			must(t, app.Save(col))
+			r := core.NewRecord(col)
+			r.Set("edge_id", "e1")
+			r.Set("label", "old")
+			r.Set("status", "stale")
+			seen, _ := types.ParseDateTime(time.Now().Add(-5 * time.Minute))
+			r.Set("last_seen", seen)
+			must(t, app.Save(r))
+			changeDuringSave(app, "edges", "label", "new")
+			must(t, c.run(app))
+			r, err := app.FindRecordById("edges", r.Id)
+			must(t, err)
+			if got := r.GetString("status"); got != c.status {
+				t.Errorf("status %s, want %s", got, c.status)
+			}
+			if got := r.GetString("label"); got != "new" {
+				t.Errorf("the superuser's change was overwritten: label %s", got)
+			}
+		})
 	}
 }
 

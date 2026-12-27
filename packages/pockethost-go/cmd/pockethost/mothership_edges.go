@@ -99,6 +99,12 @@ func setEdgeOutgoing(rec *core.Record, v4, v6 *string) {
 	set("outgoing_ipv6", v6, netip.Addr.Is6)
 }
 
+// saveChanged saves only the fields of rec that changed since it was loaded, so a write to its other fields in the
+// meantime (an owner's setting, a block) stays.
+func saveChanged(app core.App, rec *core.Record) error {
+	return app.Save(rec.IgnoreUnchangedFields(true))
+}
+
 func handleEdgeHeartbeat(re *core.RequestEvent) error {
 	var body heartbeatBody
 	if err := re.BindBody(&body); err != nil || body.EdgeID == "" {
@@ -140,7 +146,7 @@ func handleEdgeHeartbeat(re *core.RequestEvent) error {
 	rec.Set("stats", body.Stats)
 	setEdgeRuntime(rec, body.Runtime, body.PocketOne, body.PocketBase)
 	setEdgeOutgoing(rec, body.OutgoingIPv4, body.OutgoingIPv6)
-	if err := re.App.Save(rec); err != nil {
+	if err := saveChanged(re.App, rec); err != nil {
 		return err
 	}
 	activity.heartbeat(body.EdgeID, body.Stats)
@@ -184,7 +190,7 @@ func markStaleEdges(app core.App, now time.Time) error {
 		}
 		if rec.GetString("status") != status {
 			rec.Set("status", status)
-			if err := app.Save(rec); err != nil {
+			if err := saveChanged(app, rec); err != nil {
 				return err
 			}
 		}
@@ -232,7 +238,7 @@ func applyLiveInstances(app core.App, live []map[string]any) (int, error) {
 			continue
 		}
 		rec.Set("status", status)
-		if err := app.Save(rec); err != nil {
+		if err := saveChanged(app, rec); err != nil {
 			return updated, err
 		}
 		updated++
@@ -248,7 +254,7 @@ func resetInstancesIdle(app core.App) (int, error) {
 	}
 	for i, rec := range recs {
 		rec.Set("status", "idle")
-		if err := app.Save(rec); err != nil {
+		if err := saveChanged(app, rec); err != nil {
 			return i, err
 		}
 	}
