@@ -1,4 +1,4 @@
-Your instance's data is now encrypted on disk in every PocketHost region except our original San Francisco data center. That covers databases, uploaded files, logs, hooks and the rest of your app's files. If somebody steals a drive, or the whole server, they can't read what's on it.
+Your instance's data is now encrypted on disk in every PocketHost region. That covers databases, uploaded files, logs, hooks and the rest of your app's files. If somebody steals a drive, or the whole server, they can't read what's on it.
 
 It's on for every plan at no extra cost, and there's nothing to set up.
 
