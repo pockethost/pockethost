@@ -116,28 +116,6 @@ func (v *Vacuumer) candidates(ctx context.Context) map[string]candidate {
 	return out
 }
 
-// instanceDir finds id's folder, looking it up first when the runtime doesn't have it yet (an idle instance this
-// edge hasn't served since it started): the lookup hands it to the runtime.
-func (v *Vacuumer) instanceDir(ctx context.Context, m Instances, id, host string) (string, bool) {
-	if dir, ok := m.InstanceDir(id); ok {
-		return dir, true
-	}
-	if inst, ok := v.s.lookup(ctx, host); !ok || inst.ID != id || inst.Remote != "" {
-		return "", false
-	}
-	for i := 0; i < 30; i++ { // the host applies the lookup's change on its own goroutine
-		if dir, ok := m.InstanceDir(id); ok {
-			return dir, true
-		}
-		select {
-		case <-ctx.Done():
-			return "", false
-		case <-time.After(100 * time.Millisecond):
-		}
-	}
-	return "", false
-}
-
 // Sweep vacuums every eligible database once, one instance at a time.
 func (v *Vacuumer) Sweep(ctx context.Context) VacuumSummary {
 	var sum VacuumSummary
@@ -151,7 +129,7 @@ func (v *Vacuumer) Sweep(ctx context.Context) VacuumSummary {
 			break
 		}
 		on := c.on
-		dir, ok := v.instanceDir(ctx, m, id, c.host)
+		dir, ok := v.s.instanceDir(ctx, m, id, c.host)
 		if !ok {
 			continue
 		}

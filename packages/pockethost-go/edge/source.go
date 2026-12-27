@@ -73,13 +73,35 @@ func (s *Source) lookup(ctx context.Context, host string) (pocker.Instance, bool
 // myEdge is this edge's record id at the mothership ("" until the first stream).
 func (s *Source) myEdge() string { return s.selfRec() }
 
-// webhookHost is the hostname scheduled calls and vacuum lookups use for an instance: its subdomain, else its id,
+// webhookHost is the hostname scheduled calls and background jobs use for an instance: its subdomain, else its id,
 // under the apex.
 func (s *Source) webhookHost(id, subdomain string) string {
 	if subdomain = strings.TrimSpace(subdomain); subdomain != "" {
 		return subdomain + "." + s.cfg.ApexDomain
 	}
 	return id + "." + s.cfg.ApexDomain
+}
+
+// instanceDir finds id's folder, looking it up first when the runtime doesn't have it yet (an idle instance this
+// edge hasn't served since it started): the lookup hands it to the runtime.
+func (s *Source) instanceDir(ctx context.Context, m Instances, id, host string) (string, bool) {
+	if dir, ok := m.InstanceDir(id); ok {
+		return dir, true
+	}
+	if inst, ok := s.lookup(ctx, host); !ok || inst.ID != id || inst.Remote != "" {
+		return "", false
+	}
+	for i := 0; i < 30; i++ { // the host applies the lookup's change on its own goroutine
+		if dir, ok := m.InstanceDir(id); ok {
+			return dir, true
+		}
+		select {
+		case <-ctx.Done():
+			return "", false
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	return "", false
 }
 
 // localRec is one of this edge's instance records, with the few fields background jobs read.
@@ -92,7 +114,8 @@ type localRec struct {
 
 // localInstances lists this edge's instance records at the mothership (only fields), narrowed by extra (a PocketBase
 // filter; "" for all). Background jobs use it instead of a mirror of every instance: the webhook scheduler each
-// minute (instances with webhooks, a few hundred at most), the vacuum once a night.
+// minute (instances with webhooks, a few hundred at most), the vacuum once a night, the
+// deploy cache sweep once at start.
 func (s *Source) localInstances(ctx context.Context, extra, fields string) ([]localRec, error) {
 	mine := ""
 	if rec := s.myEdge(); rec != "" {
