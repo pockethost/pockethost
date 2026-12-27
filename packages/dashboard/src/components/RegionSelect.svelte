@@ -10,9 +10,11 @@
     /** The chosen region slug (bindable). */
     value: string
     disabled?: boolean
+    /** The customer chose `value` before (on an earlier visit), so the fastest region doesn't replace it. */
+    keep?: boolean
   }
 
-  let { value = $bindable(), disabled = false }: Props = $props()
+  let { value = $bindable(), disabled = false, keep = false }: Props = $props()
 
   const regions = selectableRegions()
   let groups = $derived(groupRegions($regions ?? []))
@@ -35,6 +37,7 @@
     if (!list || list.length === 0 || started) return
     started = true
     if (!list.some((r) => r.id === value)) value = initialRegion(list)
+    else if (keep) picked = true
     monitor(list)
   })
 

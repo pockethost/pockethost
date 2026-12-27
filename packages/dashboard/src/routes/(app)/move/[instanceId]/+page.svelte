@@ -28,8 +28,8 @@
    * copy it into the region, check what the move checks found in the copy (fixing the copy until nothing blocks), power
    * both on, check both answer /api/health, test the copy by hand, then migrate (the original is powered off and
    * renamed <name>-legacy; the copy takes the original's name and custom domain) and check it answers under that name.
-   * Progress is kept in the URL, so a reload picks up where it was: copy=<copy id>, checked=1, tested=1, as=<the
-   * original's name>, legacy=<its new name>, cname=<its custom domain>, live=1.
+   * Progress is kept in the URL, so a reload picks up where it was: region= and name= (step 1's choices), copy=<copy
+   * id>, checked=1, tested=1, as=<the original's name>, legacy=<its new name>, cname=<its custom domain>, live=1.
    */
 
   const { deleteInstance, duplicateInstance, getDuplicateOptions, updateInstance, watchInstanceLog } = client()
@@ -119,7 +119,9 @@
   $: displayName = asName || (tested && origName) || original?.subdomain || ''
 
   // Step 1: region and name
-  let region = ''
+  let region = param('region')
+  /** The region was chosen with Next, in this visit or an earlier one. */
+  let regionChosen = !!region
   let room: Record<string, boolean> | undefined
   let roomFor = ''
   $: if (original && onDocker && roomFor !== original.id) {
@@ -134,10 +136,11 @@
   $: callsFrom = outgoingOfEdge(original?.edge)
   $: callsTo = outgoingOfRegion(region)
 
-  let name = ''
-  let touched = false
+  let name = param('name')
+  let touched = !!name
   let suggestedFor = ''
-  $: if (original && !copyId && suggestedFor !== original.subdomain) {
+  // Not over a name that's already there: both would ask about names at once, and one request cancels the other.
+  $: if (original && !copyId && !touched && suggestedFor !== original.subdomain) {
     suggestedFor = original.subdomain
     freeCopyName(original.subdomain).then((n) => {
       if (n && !touched) name = n
@@ -154,7 +157,7 @@
       if (checkedName === n) nameError = problem
     })
   }
-  let chosen = false
+  let chosen = !!region && !!name
   $: nameDone = chosen || !!copyId
 
   // Step 2: power the original off
@@ -295,7 +298,9 @@
     if (!region || noRoom || nameError !== '') return
     name = name.trim().toLowerCase()
     chosen = true
+    regionChosen = true
     copyRemoved = false
+    void saveParams({ region, name })
   }
 
   const powerOff = () => run(() => setPower(original!, false))
@@ -753,7 +758,7 @@ pockethost deploy</pre>
                     </p>
                   {/if}
                   <form class="flex flex-col gap-3" onsubmit={choose}>
-                    <RegionSelect bind:value={region} />
+                    <RegionSelect bind:value={region} keep={regionChosen} />
                     {#if noRoom}
                       <p class="text-sm text-warning">
                         There isn't enough disk space in this region for a copy of this instance right now. Please
@@ -800,7 +805,8 @@ pockethost deploy</pre>
                 {:else if n === 3}
                   {#if !copyId}
                     <p class="text-sm text-white/70">
-                      Makes {name} in {region} with a copy of {original.subdomain}'s data, files and settings.
+                      Makes {name} in {($regions ?? []).find((r) => r.id === region)?.name || region} with a copy of {original.subdomain}'s
+                      data, files and settings.
                     </p>
                     <p class="text-sm text-white/70">
                       The copy doesn't use up an instance on your plan. While the original is on the old server, the two
@@ -962,7 +968,7 @@ pockethost deploy</pre>
                 {#if error}
                   <p class="text-sm text-warning">{error}</p>
                 {/if}
-                {#if !asName && (copyId ? n > 3 || copyFailed || copyStuck || copyState === 'unknown' : n === 2 && !original.power)}
+                {#if !asName && (copyId ? n > 3 || copyFailed || copyStuck || copyState === 'unknown' : n === 2 || n === 3)}
                   <button
                     type="button"
                     class="self-start text-sm text-white/50 hover:text-white underline cursor-pointer"
