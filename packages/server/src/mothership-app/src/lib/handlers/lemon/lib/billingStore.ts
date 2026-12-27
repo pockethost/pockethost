@@ -285,7 +285,7 @@ export const rememberLsEmails = (app: core.App, userRec: core.Record, emails: st
   links.lemonsqueezy = links.lemonsqueezy || {}
   links.lemonsqueezy.emails = [...new Set([...(links.lemonsqueezy.emails || []).map(lc), ...add])]
   userRec.set(`billing_links`, links)
-  app.saveNoValidate(userRec)
+  app.saveNoValidate(userRec.ignoreUnchangedFields(true))
   return true
 }
 
@@ -411,27 +411,31 @@ const applyEntitlement = (userRec: core.Record, e: ReconciledEntitlement) => {
 
 /**
  * Recompute the user's entitlement from all their items (`billing_items` and Billing's `_billing_items`) and save it.
- * The Go side (mothership_billing.go) does the same when Billing writes an item.
+ * The Go side (mothership_billing.go) does the same when Billing writes an item. The user is loaded again in a
+ * transaction, so a change saved since the caller loaded `userRec` (a suspension, a setting, another recount) stays.
+ * `userRec` itself is not updated: save it afterwards only with `ignoreUnchangedFields(true)`.
  */
-export const reconcileUser = (
-  app: core.App,
-  userRec: core.Record,
-  items = endReplacedItems(
-    [...loadBillingItems(app, userRec.id), ...loadBillingV1Items(app, userRec.id)],
-    loadLsReplacements(app, userRec.id)
-  )
-) => {
-  const before = userRec.getInt(`subscription_quantity`)
-  const entitlement = reconcileEntitlement(items, new Date())
-  applyEntitlement(userRec, entitlement)
-  // Lemon Squeezy wins while an account has any: its subscriptions still renew there until they migrate.
-  if (items.some((i) => i.provider === `lemonsqueezy`)) {
-    userRec.set(`billing_provider`, `lemonsqueezy`)
-  } else if (items.some((i) => i.provider === `stripe`)) {
-    userRec.set(`billing_provider`, `stripe`)
-  }
-  // Only billing fields change here; skip full-record validation so a legacy row with e.g. an invalid email
-  // can still have its entitlement corrected.
-  app.saveNoValidate(userRec)
+export const reconcileUser = (app: core.App, userRec: core.Record) => {
+  let before = 0
+  let entitlement!: ReconciledEntitlement
+  app.runInTransaction((tx) => {
+    const user = tx.findRecordById(`users`, userRec.id)
+    const items = endReplacedItems(
+      [...loadBillingItems(tx, user.id), ...loadBillingV1Items(tx, user.id)],
+      loadLsReplacements(tx, user.id)
+    )
+    before = user.getInt(`subscription_quantity`)
+    entitlement = reconcileEntitlement(items, new Date())
+    applyEntitlement(user, entitlement)
+    // Lemon Squeezy wins while an account has any: its subscriptions still renew there until they migrate.
+    if (items.some((i) => i.provider === `lemonsqueezy`)) {
+      user.set(`billing_provider`, `lemonsqueezy`)
+    } else if (items.some((i) => i.provider === `stripe`)) {
+      user.set(`billing_provider`, `stripe`)
+    }
+    // Only billing fields change here; skip full-record validation so a legacy row with e.g. an invalid email
+    // can still have its entitlement corrected.
+    tx.saveNoValidate(user)
+  })
   return { before, after: entitlement.subscription_quantity, entitlement }
 }

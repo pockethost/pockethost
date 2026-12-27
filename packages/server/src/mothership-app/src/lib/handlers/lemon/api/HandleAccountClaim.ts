@@ -63,7 +63,7 @@ export const HandleClaimComplete = (e: core.RequestEvent) => {
   }
   user.setPassword(password)
   closeClaim(user)
-  $app.save(user)
+  $app.save(user.ignoreUnchangedFields(true))
 
   if (!user.verified()) {
     try {

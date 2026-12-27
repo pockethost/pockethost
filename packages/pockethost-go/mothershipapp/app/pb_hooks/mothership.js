@@ -1108,7 +1108,7 @@ const rememberLsEmails = (app, userRec, emails) => {
 	links.lemonsqueezy = links.lemonsqueezy || {};
 	links.lemonsqueezy.emails = [...new Set([...(links.lemonsqueezy.emails || []).map(lc$2), ...add])];
 	userRec.set(`billing_links`, links);
-	app.saveNoValidate(userRec);
+	app.saveNoValidate(userRec.ignoreUnchangedFields(true));
 	return true;
 };
 /**
@@ -1220,15 +1220,23 @@ const applyEntitlement = (userRec, e) => {
 };
 /**
 * Recompute the user's entitlement from all their items (`billing_items` and Billing's `_billing_items`) and save it.
-* The Go side (mothership_billing.go) does the same when Billing writes an item.
+* The Go side (mothership_billing.go) does the same when Billing writes an item. The user is loaded again in a
+* transaction, so a change saved since the caller loaded `userRec` (a suspension, a setting, another recount) stays.
+* `userRec` itself is not updated: save it afterwards only with `ignoreUnchangedFields(true)`.
 */
-const reconcileUser = (app, userRec, items = endReplacedItems([...loadBillingItems(app, userRec.id), ...loadBillingV1Items(app, userRec.id)], loadLsReplacements(app, userRec.id))) => {
-	const before = userRec.getInt(`subscription_quantity`);
-	const entitlement = reconcileEntitlement(items, /* @__PURE__ */ new Date());
-	applyEntitlement(userRec, entitlement);
-	if (items.some((i) => i.provider === `lemonsqueezy`)) userRec.set(`billing_provider`, `lemonsqueezy`);
-	else if (items.some((i) => i.provider === `stripe`)) userRec.set(`billing_provider`, `stripe`);
-	app.saveNoValidate(userRec);
+const reconcileUser = (app, userRec) => {
+	let before = 0;
+	let entitlement;
+	app.runInTransaction((tx) => {
+		const user = tx.findRecordById(`users`, userRec.id);
+		const items = endReplacedItems([...loadBillingItems(tx, user.id), ...loadBillingV1Items(tx, user.id)], loadLsReplacements(tx, user.id));
+		before = user.getInt(`subscription_quantity`);
+		entitlement = reconcileEntitlement(items, /* @__PURE__ */ new Date());
+		applyEntitlement(user, entitlement);
+		if (items.some((i) => i.provider === `lemonsqueezy`)) user.set(`billing_provider`, `lemonsqueezy`);
+		else if (items.some((i) => i.provider === `stripe`)) user.set(`billing_provider`, `stripe`);
+		tx.saveNoValidate(user);
+	});
 	return {
 		before,
 		after: entitlement.subscription_quantity,
@@ -1359,7 +1367,7 @@ const rememberBrowserClaim = (app, userRec, browserClaim) => {
 	const hash = hashClaimToken(browserClaim);
 	if (userRec.getString(`claim_hash`) === hash) return;
 	userRec.set(`claim_hash`, hash);
-	app.saveNoValidate(userRec);
+	app.saveNoValidate(userRec.ignoreUnchangedFields(true));
 };
 /**
 * Email straight to an address from a message template. Platform notifications skip unverified accounts; a buyer's new
@@ -1496,7 +1504,7 @@ const HandleClaimComplete = (e) => {
 	} else if (body.t) user.setVerified(true);
 	user.setPassword(password);
 	closeClaim(user);
-	$app.save(user);
+	$app.save(user.ignoreUnchangedFields(true));
 	if (!user.verified()) try {
 		$mails.sendRecordVerification($app, user);
 	} catch (err) {

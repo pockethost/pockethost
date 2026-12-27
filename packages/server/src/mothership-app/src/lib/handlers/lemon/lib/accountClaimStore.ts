@@ -78,7 +78,7 @@ export const rememberBrowserClaim = (app: core.App, userRec: core.Record, browse
   const hash = hashClaimToken(browserClaim)
   if (userRec.getString(`claim_hash`) === hash) return
   userRec.set(`claim_hash`, hash)
-  app.saveNoValidate(userRec)
+  app.saveNoValidate(userRec.ignoreUnchangedFields(true))
 }
 
 /**
