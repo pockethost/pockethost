@@ -24,6 +24,8 @@ it's built on. The two are always released together, each with its own version n
 
 ## Unreleased
 
+## v5.0.0-alpha.15 (2026-12-27)
+
 ### Upgrading
 
 - `pockethost remote` is gone. Drop the word `remote` and add `--remote`: `pockethost remote settings list` is `pockethost settings list --remote`. `logs` and `restart` need `--remote` too, and commands that delete data on a linked app need `--yes` in scripts.
