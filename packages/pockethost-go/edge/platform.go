@@ -26,6 +26,7 @@ func Setup(cfg Config) func(inst pocker.Instance, app core.App) error {
 
 		token := backupToken(cfg.BackupTokenSecret, inst.ID)
 		app.OnServe().BindFunc(func(e *core.ServeEvent) error {
+			bindVisitorIP(e)
 			e.Router.GET("/api/ph/backup", func(re *core.RequestEvent) error {
 				got := re.Request.Header.Get("x-ph-backup-token")
 				if token == "" || subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {

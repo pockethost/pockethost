@@ -17,8 +17,11 @@ These files are added to your instance each time it starts. They're read-only an
 | `pb_hooks/_ph_lib.js` | Shared code for the hooks above. |
 | `pb_migrations/1699198734_pockethost_defaults.js` | Runs once. Replaces PocketBase's placeholder settings with your instance's own: app name `Acme` becomes your instance name, the app URL becomes your instance URL, and the email sender becomes your instance name at `<instance>@pockethost.io`. |
 | `pb_migrations/1794167719_pockethost_app_url.js` | Runs once. Sets the app URL on instances that still had PocketBase's `http://localhost:8090` placeholder, so links in verification and password reset emails work. |
+| `pb_migrations/1798329600_pockethost_visitor_ip.js` | Runs once, on PocketBase 0.23 and newer. Adds `X-Forwarded-For` to the trusted proxy headers, so your logs, rate limits and `e.realIP()` show each visitor's IP address. It changes nothing if you already set trusted proxy headers or superuser IPs. |
 
-The migrations only replace PocketBase's exact placeholder values. A setting you changed yourself is never touched. Like any migration, each one runs once and is recorded in PocketBase's migration history.
+The migrations only replace PocketBase's placeholder or empty values. A setting you changed yourself is never touched. Like any migration, each one runs once and is recorded in PocketBase's migration history.
+
+PocketHost sets `X-Forwarded-For` itself on every request, so visitors can't fake it. If you later run your app somewhere without a proxy that does the same, remove it from the trusted proxy headers in your PocketBase settings.
 
 Avoid giving your own files these names. PocketHost's file takes the place of yours.
 

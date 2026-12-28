@@ -35,6 +35,8 @@ it's built on. The two are always released together, each with its own version n
 
 ### Fixed
 
+- On edges running Docker, apps on PocketBase 0.23 and newer see each visitor's IP address in their logs, rate limits and `e.realIP()`. They used to see the address of PocketHost's proxy for everyone. An app whose owner set the trusted proxy headers or superuser IPs is left as it is.
+- The mothership sees each visitor's IP address, so its sign-in limits, logs and DPA acceptances use the visitor's own address.
 - On edges running Pocker, an app that fails to start, stops or restarts no longer stays in memory with its files open.
 - After an edge loses its connection to the mothership, a power-off, a suspension or a changed setting reaches the apps it's running as soon as it reconnects. It used to wait for the next request to the app, and the dashboard could stay at "Stopping..." until then.
 - **edge:** when an edge starts, it deletes uploads that failed or unfinished deploys left before it stopped, and shrinks deploy caches made by older versions. They used to stay until the instance's next deploy.

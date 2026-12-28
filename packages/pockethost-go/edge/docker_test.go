@@ -16,7 +16,8 @@ func TestWriteInstanceApp(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"pb_hooks/_ph_admin_sync.pb.js", "pb_hooks/_ph_backup.pb.js", "pb_hooks/_ph_lib.js",
-		"pb_migrations/1699198734_pockethost_defaults.js", "pb_migrations/1794167719_pockethost_app_url.js"}
+		"pb_migrations/1699198734_pockethost_defaults.js", "pb_migrations/1794167719_pockethost_app_url.js",
+		"pb_migrations/1798329600_pockethost_visitor_ip.js"}
 	if len(binds) != len(want) {
 		t.Fatalf("binds: %v", binds)
 	}

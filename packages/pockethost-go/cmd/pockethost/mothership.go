@@ -155,6 +155,7 @@ func mothership(args []string) {
 			if _, err := refreshPublicStats(e.App); err != nil {
 				e.App.Logger().Error("mothership: public stats", "error", err)
 			}
+			registerVisitorIP(e)           // the visitor's address on requests through the Cloudflare Tunnel
 			registerMirror(e)              // GET /api/mirror, the edges' dump, in Go
 			registerEdgeRoutes(e)          // heartbeat, the edges' instance reports, stale edges, runtime reset
 			registerActivityRoutes(e)      // GET /api/fleet/activity and its stream: public, off until switched on
