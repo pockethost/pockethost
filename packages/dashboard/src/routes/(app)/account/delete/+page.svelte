@@ -110,6 +110,12 @@
           <a href="/login/password-reset" class="account-stat-link text-sm">Forgot your password?</a>
         </div>
 
+        {#if !blocked}
+          <p class="text-sm text-white/60">
+            Enter your account email and password to turn on the Delete account button.
+          </p>
+        {/if}
+
         <div class="flex items-center gap-4 mt-6">
           <wa-button type="submit" variant="danger" disabled={!canSubmit} loading={isSubmitting}>
             <wa-icon slot="start" name="trash"></wa-icon>
