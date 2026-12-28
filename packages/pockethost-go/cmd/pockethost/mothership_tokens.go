@@ -13,6 +13,7 @@ import (
 	"github.com/pockethost/pockethost/packages/pockethost-go/edge"
 	apitokens "pocketone.dev/ext/api-tokens"
 	verifyv1 "pocketone.dev/ext/contracts/api-tokens/verify/v1"
+	scopesv1 "pocketone.dev/ext/contracts/scopes/v1"
 	granttypesv1 "pocketone.dev/ext/contracts/types/grant/v1"
 	"pocketone.dev/ext/extkit"
 )
@@ -52,7 +53,9 @@ func registerTokens(app core.App) *apitokens.Tokens {
 		}
 		return nil
 	}
-	registerScopes(tk, &apitokens.ScopeValues{Description: "an instance id", Check: owns})
+	if err := declareScopes(app, &scopesv1.Values{Description: "an instance id", Check: owns}); err != nil {
+		panic(err)
+	}
 
 	// A token without scopes would have its owner's full rights on the mothership (billing, keys, other tokens):
 	// PocketHost tokens always carry a scope. The one exception is an MCP connection made through the OAuth consent

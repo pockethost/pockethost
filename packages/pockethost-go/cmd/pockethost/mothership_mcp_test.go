@@ -11,8 +11,11 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 	apitokens "pocketone.dev/ext/api-tokens"
+	"pocketone.dev/ext/extkit"
+	"pocketone.dev/ext/kv"
 	"pocketone.dev/ext/mcp"
 	oauthserver "pocketone.dev/ext/oauth-server"
+	"pocketone.dev/ext/scopes"
 )
 
 // mcpHarness is a test app set up as the mothership sets up /mcp: its tokens, MCP config and tools, the instances
@@ -32,6 +35,8 @@ func newMCPHarness(t *testing.T) *mcpHarness {
 		t.Fatal(err)
 	}
 	t.Cleanup(app.Cleanup)
+	extkit.MustRegister(app, kv.New())
+	extkit.MustRegister(app, scopes.New())
 	apitokens.MustRegister(app, mothershipTokens)
 	oauthserver.MustRegister(app, oauthserver.Config{})
 	registerTokens(app)

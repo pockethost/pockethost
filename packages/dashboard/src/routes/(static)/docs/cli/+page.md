@@ -87,12 +87,12 @@ pockethost deploy
 | `pockethost deploy [remote]`       | Upload your project once                                                  |
 | `pockethost dev [remote]`          | Keep your project and the instance in step both ways, and stream its logs |
 | `pockethost pull [remote] [paths]` | Download the instance's code into your project                            |
-| `pockethost logs [remote]`         | Stream the instance's logs                                                |
-| `pockethost restart [remote]`      | Restart the instance so new migrations and packages apply                 |
-| `pockethost remote list`           | List the project's remotes and whether you're signed in                   |
-| `pockethost remote status`         | Show whether the instance is running, its versions and uptime             |
+| `pockethost logs --remote`         | Stream the instance's logs                                                |
+| `pockethost restart --remote`      | Restart the instance so new migrations and packages apply                 |
+| `pockethost link`                  | List the project's remotes and whether you're signed in                   |
+| `pockethost status --remote`       | Show whether the instance is running, its versions and uptime             |
 
-`[remote]` is a remote's name (`default` unless you named it with `link --name`) or an instance URL. Without it, commands use the project's default remote. Run any command with `--help` for all its flags.
+`[remote]` is a remote's name (`default` unless you named it with `link --name`) or an instance URL. Without it, commands use the project's default remote. `logs`, `restart` and `status` take the name after `--remote`, as in `pockethost logs --remote=staging`. Without `--remote`, they're for an app running in the folder on your computer. Run any command with `--help` for all its flags.
 
 Everything else about an instance (power, custom domains, secrets, webhooks, settings, creating and deleting) is in the [dashboard](/dashboard).
 
@@ -107,7 +107,7 @@ pockethost link https://my-app-staging.pockethost.io --name staging
 pockethost deploy staging
 ```
 
-`pockethost remote default <name>` changes which remote commands use when you don't name one.
+`pockethost link --default <name>` changes which remote commands use when you don't name one.
 
 To start from an instance that already has code on it, `clone` does it in one step:
 
@@ -127,7 +127,7 @@ Sends every `pb_*` folder except `pb_data` (so `pb_hooks`, `pb_migrations`, `pb_
 
 **Your project is the source of truth.** A deploy makes the instance's code match your project, so files on the instance that aren't in your project are removed. If a file changed on the instance since your last deploy, pull or `dev` (a migration the PocketBase admin wrote when you edited a collection, say), the deploy stops, lists those files and sends nothing. Bring them down with `pockethost pull`, then deploy again, or pass `--force` to overwrite them.
 
-**When changes take effect.** Hooks, pages and public files take effect right away. Migrations and packages apply when the instance restarts: pass `--restart`, or run `pockethost restart` afterwards.
+**When changes take effect.** Hooks, pages and public files take effect right away. Migrations and packages apply when the instance restarts: pass `--restart`, or run `pockethost restart --remote` afterwards.
 
 `deploy` accepts:
 
@@ -154,7 +154,7 @@ If a file changed on both sides, your copy wins and the instance's copy is saved
 ```bash
 pockethost pull                         # pb_hooks, pb_migrations, pb_pages, pb_public, pb_templates, package.json, the lockfile, patches/
 pockethost pull default pb_hooks pb_public/index.html
-pockethost logs                         # the last 100 lines, then follow
+pockethost logs --remote                # the last 100 lines, then follow
 ```
 
 `pull` never downloads `pb_data`. To get a copy of your data, or to bring an existing `pb_data` in, use backups in the PocketBase admin: see [Your data](#your-data).
@@ -197,7 +197,7 @@ pockethost deploy --restart
 - **With a superuser's token**, for a superuser with multi-factor authentication. In your instance's admin, open the superuser in the `_superusers` collection, choose **Impersonate** and generate a token, then run `pockethost login --token-stdin` and paste it. It can deploy, read and restart until it expires.
 - **With a PocketHost API token** from **[Account → API Tokens](/account/tokens)**: pass it after the URL (`pockethost link <url> <token>`), with `--token`, or with `--token-stdin`. Each token can be limited to specific instances, can be read-only, and can be revoked at any time. `deploy`, `dev` and `restart` need write access; `pull` and `logs` work with a read-only token.
 
-`pockethost remote list` shows each remote and whether you're signed in. `pockethost logout` forgets a saved login.
+`pockethost link` shows each remote and whether you're signed in. `pockethost logout` forgets a saved login.
 
 ## Deploy from CI
 
@@ -231,7 +231,7 @@ A CI run deploys without the "changed on the instance" check, since it has no re
 
 ### Not signed in
 
-Run `pockethost login` (or `pockethost remote list` to see which remote it means). In CI, check that `POCKETHOST_TOKEN` is set and that the token hasn't been revoked or expired.
+Run `pockethost login` (or `pockethost link` to see which remote it means). In CI, check that `POCKETHOST_TOKEN` is set and that the token hasn't been revoked or expired.
 
 ### The deploy stops and lists files that changed on the instance
 
@@ -239,4 +239,4 @@ Someone (or the PocketBase admin) changed them since your last deploy. Run `pock
 
 ### `Migrations or packages changed`
 
-They apply when the instance restarts. Run `pockethost restart`, or deploy with `--restart`.
+They apply when the instance restarts. Run `pockethost restart --remote`, or deploy with `--restart`.

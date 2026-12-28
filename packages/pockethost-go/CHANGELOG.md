@@ -24,6 +24,12 @@ it's built on. The two are always released together, each with its own version n
 
 ## Unreleased
 
+### Upgrading
+
+- `pockethost remote` is gone. Drop the word `remote` and add `--remote`: `pockethost remote settings list` is `pockethost settings list --remote`. `logs` and `restart` need `--remote` too, and commands that delete data on a linked app need `--yes` in scripts.
+- In `pocketone.yaml`, rename an `access` section to `scopes`. The app doesn't start until you do.
+- If your hooks or API rules use `$apiTokens` or an `x_token_scope_` header, change them to `$scopes` and `@request.auth.scopes` ([steps](https://github.com/pocketonehq/pocketone/blob/main/ext/api-tokens/CHANGELOG.md)).
+
 ### Added
 
 - The mothership's Superdash has a **Fleet** item with three tabs: Map, Platform and Stats. The Live page in PocketBase's dashboard is still there.
@@ -43,9 +49,11 @@ it's built on. The two are always released together, each with its own version n
 
 ### PocketOne
 
-- Every app has Superdash, a second dashboard. PocketBase's dashboard stays the default at `/_/`; **Try the new Superdash!** at its top switches, and each superuser's choice is saved. Only superusers can sign in to it.
-- Extension settings (**Settings → Extensions**, Mail and Billing) moved from PocketBase's dashboard to Superdash.
-- Built on PocketOne's main branch at `d9403343e`, after v0.0.1-alpha.17. Two memory fixes: a stopped app, or one that failed to start, is freed, and so is its JavaScript engine.
+- Built on PocketOne v0.0.1-alpha.18.
+- Every app has Superdash, a second dashboard. PocketBase's dashboard stays the default at `/_/`; **Try the new Superdash!** at its top switches, and each superuser's choice is saved. The extensions' settings pages, Mail and Billing are in both. Only superusers can sign in until an app lets its own users in.
+- Superusers can read an app's code and logs and download them on the **Files** page, in both dashboards.
+- Apps can give their users roles, such as Editor, made of scopes that the app's code checks with `$scopes.can` or `@request.auth.scopes`.
+- Two memory fixes: a stopped app, or one that failed to start, is freed, and so is its JavaScript engine.
 - Hook files (`*.pb.js`) run in strict mode, as handlers do on PocketBase: assigning a variable that was never declared throws `ReferenceError`. Declare it with `let` or `const`. An operator can turn strict mode off for one instance with `{"quickjs": {"strict": false}}` in its `extensions`.
 - `$wasm` is gone. Load a `.pb.wasm` file with `require()` and call its `run()` or `runJSON()`.
 - Hooks get the standard `WebAssembly`, `fetch`, `Worker` and other web APIs, and Node's built-in modules.

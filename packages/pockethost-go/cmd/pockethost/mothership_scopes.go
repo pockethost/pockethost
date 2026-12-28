@@ -10,7 +10,9 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/pockethost/pockethost/packages/pockethost-go/edge"
-	apitokens "pocketone.dev/ext/api-tokens"
+	scopesv1 "pocketone.dev/ext/contracts/scopes/v1"
+	granttypesv1 "pocketone.dev/ext/contracts/types/grant/v1"
+	"pocketone.dev/ext/extkit"
 )
 
 // What PocketHost's token scopes reach on the mothership itself. On the edges `instances` and `instances:read` mean
@@ -63,15 +65,34 @@ func matchAccount(e *core.RequestEvent) bool {
 	return false
 }
 
-// registerScopes registers PocketHost's scopes (users only) with what they reach on the mothership.
-func registerScopes(tk *apitokens.Tokens, values *apitokens.ScopeValues) {
+// declareScopes declares PocketHost's scopes (scopes/v1) with what they reach on the mothership. Every account in users
+// holds them, and a token can be limited to some.
+func declareScopes(app core.App, values *scopesv1.Values) error {
 	users := []string{"users"}
-	tk.MustRegisterScope(apitokens.Scope{Name: edge.ScopeInstances, Collections: users, Values: values, Match: matchInstances,
-		Description: "Create, change and delete your instances; deploy to them, read their files and logs, and restart them"})
-	tk.MustRegisterScope(apitokens.Scope{Name: edge.ScopeInstancesRead, Collections: users, Values: values, Match: matchInstancesRead,
-		Description: "See your instances, and read their files and logs"})
-	tk.MustRegisterScope(apitokens.Scope{Name: scopeAccount, Collections: users, Match: matchAccount,
-		Description: "See your account; list and remove your SSH keys and API tokens; change your trusted IPs"})
+	return scopesv1.DeclareApp(app, "pockethost",
+		scopesv1.Scope{Name: edge.ScopeInstances, Label: "Manage your instances", Collections: users, For: users, Values: values, Match: matchInstances,
+			Description: "Create, change and delete your instances; deploy to them, read their files and logs, and restart them"},
+		scopesv1.Scope{Name: edge.ScopeInstancesRead, Label: "See your instances", Collections: users, For: users, Values: values, Match: matchInstancesRead,
+			Description: "See your instances, and read their files and logs"},
+		scopesv1.Scope{Name: scopeAccount, Label: "See your account", Collections: users, For: users, Match: matchAccount,
+			Description: "See your account; list and remove your SSH keys and API tokens; change your trusted IPs"})
+}
+
+// scopeValues is which instances the request may use the scope on: all of them (all), or those its token is limited to
+// ("instances=abc123"). A dashboard session and an unscoped token aren't limited. Whose the instances are is checked apart
+// from this ([ownedInstance] and the collection's rules).
+func scopeValues(re *core.RequestEvent, scope string) (values []string, all bool) {
+	if re.Auth == nil {
+		return nil, false
+	}
+	limit, limited := extkit.AuthLimit(re.Auth)
+	switch {
+	case !limited:
+		return nil, true
+	case len(limit) == 0: // limited to nothing; ValuesOf takes an empty list for every scope
+		return nil, false
+	}
+	return granttypesv1.ValuesOf(limit, scope)
 }
 
 // mcpAudience reports whether a token's audience (RFC 8707 resource) is this app's MCP endpoint.
@@ -89,7 +110,7 @@ func instanceScopeAllows(re *core.RequestEvent, id string, write bool) bool {
 		names = append(names, edge.ScopeInstancesRead)
 	}
 	for _, n := range names {
-		vals, all := apitokens.ValuesFor(re, n)
+		vals, all := scopeValues(re, n)
 		if all || (id != "" && slices.Contains(vals, id)) {
 			return true
 		}
@@ -110,7 +131,7 @@ func guardInstanceValues(e *core.ServeEvent) {
 		}
 		var allowed []string
 		for _, n := range []string{edge.ScopeInstances, edge.ScopeInstancesRead} {
-			vals, all := apitokens.ValuesFor(re, n)
+			vals, all := scopeValues(re, n)
 			if all {
 				return re.Next()
 			}

@@ -38,7 +38,7 @@ The agent lists every tool your access might allow. If a call isn't allowed for 
 
 The agent never sees your secrets' values, only their names. Deleting an instance needs the instance's subdomain as confirmation, so the agent has to name the instance it means. Always check before you let it delete anything: a deleted instance's data is gone.
 
-Deploying code and reading logs stay in the [PocketHost CLI](/docs/cli). An agent that can run commands on your computer can use `pockethost deploy` and `pockethost logs` in your app's folder.
+Deploying code and reading logs stay in the [PocketHost CLI](/docs/cli). An agent that can run commands on your computer can use `pockethost deploy` and `pockethost logs --remote` in your app's folder.
 
 ## Disconnect
 

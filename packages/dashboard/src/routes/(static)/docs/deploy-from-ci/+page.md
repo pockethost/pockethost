@@ -126,4 +126,4 @@ Create a token with **Deploy + read** access, and check that its instance list i
 
 ### `Migrations or packages changed`
 
-Deploy with `--restart`, or run `pockethost restart` afterwards.
+Deploy with `--restart`, or run `pockethost restart --remote` afterwards.

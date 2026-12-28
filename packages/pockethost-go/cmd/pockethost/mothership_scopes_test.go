@@ -9,7 +9,10 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 	apitokens "pocketone.dev/ext/api-tokens"
+	"pocketone.dev/ext/extkit"
+	"pocketone.dev/ext/kv"
 	oauthserver "pocketone.dev/ext/oauth-server"
+	"pocketone.dev/ext/scopes"
 )
 
 func TestScopeMatchers(t *testing.T) {
@@ -76,6 +79,8 @@ func scopesApp(t *testing.T) (*tests.TestApp, *apitokens.Tokens, *core.Record, *
 		t.Fatal(err)
 	}
 	t.Cleanup(app.Cleanup)
+	extkit.MustRegister(app, kv.New())
+	extkit.MustRegister(app, scopes.New())
 	apitokens.MustRegister(app, mothershipTokens)
 	oauthserver.MustRegister(app, oauthserver.Config{})
 	tk := registerTokens(app)
@@ -194,5 +199,33 @@ func TestMothershipScopes(t *testing.T) {
 		s.TestAppFactory = factory
 		s.DisableTestAppCleanup = true
 		s.Test(t)
+	}
+}
+
+func TestScopeValues(t *testing.T) {
+	account := func() *core.RequestEvent {
+		e := &core.RequestEvent{}
+		e.Auth = core.NewRecord(core.NewAuthCollection("users"))
+		return e
+	}
+	if _, all := scopeValues(&core.RequestEvent{}, "instances"); all {
+		t.Error("signed out: every instance")
+	}
+	if _, all := scopeValues(account(), "instances"); !all {
+		t.Error("a dashboard session is limited")
+	}
+	for _, c := range []struct {
+		limit []string
+		vals  string
+		all   bool
+	}{
+		{nil, "", false}, {[]string{"account"}, "", false}, {[]string{"instances:read"}, "", false},
+		{[]string{"instances"}, "", true}, {[]string{"instances=a", "instances=b", "account"}, "a,b", false},
+	} {
+		e := account()
+		extkit.LimitAuth(e.Auth, c.limit)
+		if vals, all := scopeValues(e, "instances"); all != c.all || strings.Join(vals, ",") != c.vals {
+			t.Errorf("limited to %v: %v, all %v", c.limit, vals, all)
+		}
 	}
 }

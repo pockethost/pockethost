@@ -11,6 +11,9 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 	apitokens "pocketone.dev/ext/api-tokens"
+	"pocketone.dev/ext/extkit"
+	"pocketone.dev/ext/kv"
+	"pocketone.dev/ext/scopes"
 )
 
 // tokensApp is a bare app with the mothership's users, instances and old api_tokens collections, and ext/api-tokens
@@ -22,6 +25,8 @@ func tokensApp(t *testing.T) (core.App, *apitokens.Tokens, *core.Record) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { app.ResetBootstrapState() })
+	extkit.MustRegister(app, kv.New())
+	extkit.MustRegister(app, scopes.New())
 	apitokens.MustRegister(app, mothershipTokens) // as the standard set registers it
 	tk := registerTokens(app)
 	if err := apitokens.EnsureSchema(app); err != nil {

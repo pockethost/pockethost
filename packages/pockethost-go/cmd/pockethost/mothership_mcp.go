@@ -33,7 +33,7 @@ var mothershipMCP = mcp.Config{
 	Description: "Manage your PocketHost instances: list, create, change, power, duplicate and delete them.",
 	Instructions: `PocketHost hosts PocketBase apps. Each instance is one app at https://<subdomain>.pockethost.io (and its custom domain, if set).
 - Instances: list and get them, create, rename, power on/off, set a custom domain, secrets (environment variables), webhooks and options, duplicate, delete.
-- Deploying code, reading logs and files: use the pockethost command line tool (pockethost deploy, pockethost logs) in the app's folder; there are no tools for those here.
+- Deploying code, reading logs and files: use the pockethost command line tool (pockethost deploy, pockethost logs --remote) in the app's folder; there are no tools for those here.
 - Deleting an instance deletes its data. Always ask the user before deleting, and pass the instance's subdomain as confirm.
 - The pb_* tools are PocketBase's own API on the PocketHost platform: collection rules decide what each account may read or change, as they do over REST. Superusers reach every collection, as in the admin UI (bulk mail campaigns, topics and templates are records in _bulkmail_* collections; send them with the bulkmail_* tools). Use the billing_* tools for billing changes, not raw record edits.
 - A refused call (403, or "only ... can") means this account can't do that. Don't retry it.`,
