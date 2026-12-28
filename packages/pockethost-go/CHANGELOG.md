@@ -31,6 +31,14 @@ it's built on. The two are always released together, each with its own version n
 - `pockethost remote` is gone. Drop the word `remote` and add `--remote`: `pockethost remote settings list` is `pockethost settings list --remote`. `logs` and `restart` need `--remote` too, and commands that delete data on a linked app need `--yes` in scripts.
 - In `pocketone.yaml`, rename an `access` section to `scopes`. The app doesn't start until you do.
 - If your hooks or API rules use `$apiTokens` or an `x_token_scope_` header, change them to `$scopes` and `@request.auth.scopes` ([steps](https://github.com/pocketonehq/pocketone/blob/main/ext/api-tokens/CHANGELOG.md)).
+- The key-value store has no HTTP API any more: `/api/_c/kv/v1`, its MCP tools, its token scopes and the `onKv...` hooks are gone. To reach it from outside the app, add a route in `pb_hooks` that uses `$kv`.
+- `$mcp.addEndpoint` with an empty `roles` throws an error. Remove `roles` from a tool everyone should see.
+- `require("events")` gives Node's module. For the npm package, write `require("events/")`.
+- `FormData` is the web standard's class: `get()` gives a `File` for a file, and `keys()` lists a name once for each of its values.
+- `$bulkmail.send` ignores the `app` option. It's part of the transaction it's called in.
+- `JSON.stringify` of bytes gives an array of numbers. It used to give base64 text.
+- `localeCompare` sorts in dictionary order. It used to compare character codes.
+- `pockethost pull` stops when it would overwrite files you edited. In scripts, pass `--force` to overwrite them.
 
 ### Added
 
