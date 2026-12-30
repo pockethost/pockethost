@@ -47,6 +47,10 @@ You can look the addresses up again under **Outgoing calls** on the instance's p
 - Other instances in the same region use the same addresses.
 - They can change if we replace the server. For a service that needs an address that never changes, use an API key instead, or send the calls through a proxy that has a fixed address.
 
+## Websites that call your instance
+
+If the instance has a [`PH_CORS_ORIGINS`](/docs/cors) secret, the copy has the same list. In its new region the list applies to every visitor, which the old server doesn't do. A website missing from the list can work today and stop working after the move, so add every website that calls your instance to the copy's list before you complete the migration. The region move shows the list when you test the copy.
+
 ## If the copy works
 
 To make the copy take over:

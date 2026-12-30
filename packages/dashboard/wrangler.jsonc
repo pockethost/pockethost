@@ -1,5 +1,5 @@
 // pockethost.io as a Cloudflare Worker (replaces the Pages project `pockethost`): static assets, plus src/worker.ts
-// for /api/*, proxied to the mothership.
+// for /api/*, proxied to the mothership (except /api/instance-health/, which it answers).
 // Plan: private maintainer notes (dashboard-workers-migration)
 {
   "name": "pockethost-dashboard",

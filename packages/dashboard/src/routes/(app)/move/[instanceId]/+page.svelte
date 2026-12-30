@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation'
   import { page } from '$app/stores'
+  import CorsMoveNotice from '$components/CorsMoveNotice.svelte'
   import DuplicateFindings from '$components/DuplicateFindings.svelte'
   import OutgoingMoveNotice from '$components/OutgoingMoveNotice.svelte'
   import RegionSelect from '$components/RegionSelect.svelte'
@@ -9,6 +10,7 @@
   import { copyStalled, migratedTo, moveCopyState } from '$lib/regionMove'
   import { findingForStartError, startError } from '$lib/startFailure'
   import { client } from '$src/pocketbase-client'
+  import { instanceHealth } from '$util/instanceHealth'
   import { isInstanceFullyOff } from '$util/instancePower'
   import { freeCopyName, freeSuffixedName, nameProblem } from '$util/instanceName'
   import { flagOf, type Region } from '$util/regionGroups'
@@ -441,7 +443,6 @@
   // that error. After a failed check the page keeps probing every 15 seconds (below).
   let destroyed = false
   onDestroy(() => (destroyed = true))
-  const healthUrl = (i: InstanceFields) => `${PUBLIC_HTTP_PROTOCOL}//${INSTANCE_BARE_HOST(i)}/api/health`
   const instanceUrl = (i: InstanceFields) => `${PUBLIC_HTTP_PROTOCOL}//${INSTANCE_BARE_HOST(i)}`
   const check = async (i: InstanceFields, key: string = i.id) => {
     health = { ...health, [key]: 'checking' }
@@ -454,7 +455,7 @@
     let since = 0
     while (!destroyed && Date.now() < until) {
       try {
-        const res = await fetch(healthUrl(i), { cache: 'no-store', signal: AbortSignal.timeout(15_000) })
+        const res = await instanceHealth(i.subdomain, 15_000)
         if (res.ok) {
           originRegion = { ...originRegion, [key]: res.headers.get('X-PocketHost-Origin-Region') ?? '' }
           health = { ...health, [key]: 'ok' }
@@ -491,7 +492,7 @@
     // a quiet probe: the panel stays up until the copy answers, then the full check runs
     const answers = async (i: InstanceFields) => {
       try {
-        return (await fetch(healthUrl(i), { cache: 'no-store', signal: AbortSignal.timeout(10_000) })).ok
+        return (await instanceHealth(i.subdomain, 10_000)).ok
       } catch {
         return false
       }
@@ -894,6 +895,7 @@ pockethost deploy</pre>
                       Try a call to each service that limits access by IP address. It's a real call to the real service.
                     </p>
                   {/if}
+                  <CorsMoveNotice {copy} />
                   <div class="flex flex-wrap gap-2">
                     <wa-button variant="neutral" href={instanceUrl(copy)} target="_blank"
                       >Open {copy.subdomain}</wa-button
@@ -920,6 +922,7 @@ pockethost deploy</pre>
                     {@render partLine('onCopy', `Power on ${displayName} in its new region`)}
                   </ul>
                   <p class="text-sm text-white/60">Anything written to {displayName} since step 5 isn't in the copy.</p>
+                  <CorsMoveNotice {copy} />
                   <div class="rounded-lg border border-red-500/50 bg-red-500/10 p-3 flex flex-col gap-3">
                     <p class="text-sm text-red-300">
                       <strong>This step can't be undone.</strong> Test the copy first.

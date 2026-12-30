@@ -38,6 +38,12 @@ When `PH_CORS_ORIGINS` is set, it replaces any CORS headers your own hooks send.
 
 CORS only affects browsers. It doesn't stop scripts, servers or apps from calling your API. Use [API rules](https://pocketbase.io/docs/api-rules-and-filters/) for access control.
 
+## Moving into a region
+
+When you [move an instance into a region](/docs/duplicate-instance#instances-without-a-region), its `PH_CORS_ORIGINS` secret is copied with it. In the new region the list applies to every visitor. The server for instances without a region doesn't apply it to every visitor, so a website missing from the list can work before the move and stop working after it.
+
+Before you complete the migration, add every website that calls your instance from a browser to the copy's list. You don't need to add `https://pockethost.io` for the move's own checks.
+
 ## Cached files
 
 Cloudflare caches some files, such as images in `pb_public` and files served from `/api/files`, separately for each origin, so CORS works for cached files too. If you change `PH_CORS_ORIGINS`, copies Cloudflare has already cached keep their old CORS header until they expire.
