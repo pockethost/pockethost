@@ -27,12 +27,22 @@ it's built on. The two are always released together, each with its own version n
 ### Added
 
 - `pockethost secrets list`, `secrets set` and `secrets unset` manage an instance's secrets. `set` asks for the value without showing it or reads it from stdin, and leaves the other secrets as they are. A running instance restarts with the change. Values are never printed.
+- `pockethost list` shows the name, power, version and address of every instance your token reaches (`--json` for scripts).
 - `pockethost show` prints an instance's power, addresses, version, settings, webhooks and the names of its secrets (`--json` for scripts).
 - `pockethost power on|off` powers an instance on or off (`--wait` waits until it has stopped).
 - `pockethost rename <new-name>` changes an instance's name, and updates the project's remotes and your saved token to the new address.
 - `pockethost domain set|clear` and `pockethost webhooks list|add|rm` change an instance's custom domain and webhooks.
 - `pockethost create [name]` and `pockethost delete <remote>` create and delete instances.
 - These commands need a PocketHost API token, saved with `pockethost login --token-stdin` or in `POCKETHOST_TOKEN`. A token limited to some instances works only on those (`create` needs one for all instances).
+
+### Changed
+
+- New logins are saved in `~/.config/pockethost`. If yours are already in `~/.config/pocketone`, `pockethost` keeps using that folder.
+
+### Fixed
+
+- Messages that name a command to run say `pockethost`, as in `pockethost link <url>`. They said `pocketone`.
+- Mothership: a read-only API token gets the names of an instance's secrets and no longer their values, and can't filter or sort by them.
 
 ## v5.0.0-alpha.17 (2026-12-30)
 

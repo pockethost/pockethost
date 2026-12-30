@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -239,6 +240,45 @@ func TestInstanceCommandsCustomDomain(t *testing.T) {
 	onPocketHost = true
 	if out, _, err := runCLI("", "show", "--remote="+app.URL); err != nil || !strings.Contains(out, "beta") {
 		t.Errorf("custom domain: %q %v", out, err)
+	}
+}
+
+func TestListCommand(t *testing.T) {
+	h := newCLIHarness(t)
+	t.Setenv("P1_TOKEN", h.token(h.a, "instances:read"))
+	rec := h.record(1)
+	rec.Set("cname", "api.example.com")
+	rec.Set("power", false)
+	rec.Set("version", "0.44.*")
+	must(t, h.app.Save(rec))
+	out, _, err := runCLI("", "list")
+	want := "NAME   POWER      VERSION  ADDRESS\nalpha  on (idle)           https://alpha.pockethost.io\nbeta   off        0.44.*   https://api.example.com\n"
+	if err != nil || out != want {
+		t.Errorf("list: %v\n%s", err, out)
+	}
+	out, _, err = runCLI("", "list", "--json")
+	var v []struct{ Name string }
+	if err != nil || json.Unmarshal([]byte(out), &v) != nil || len(v) != 2 || v[1].Name != "beta" {
+		t.Errorf("list --json: %v\n%s", err, out)
+	}
+	t.Setenv("P1_TOKEN", h.token(h.a, "instances:read="+h.ids[1]))
+	if out, _, err := runCLI("", "list"); err != nil || strings.Contains(out, "alpha") || !strings.Contains(out, "beta") {
+		t.Errorf("a token for beta lists: %v\n%s", err, out)
+	}
+	t.Setenv("P1_TOKEN", "")
+	_, _, err = runCLI("", "list")
+	wantErr(t, err, "set "+tokenEnv)
+
+	t.Setenv("P1_TOKEN", h.token(h.a, "instances")) // more than one page
+	for i := range 201 {
+		id := saveInstance(t, h.app, h.a.Id, false)
+		rec, err := h.app.FindRecordById("instances", id)
+		must(t, err)
+		rec.Set("subdomain", fmt.Sprintf("many-%03d", i))
+		must(t, h.app.Save(rec))
+	}
+	if out, _, err := runCLI("", "list"); err != nil || strings.Count(out, "\n") != 204 {
+		t.Errorf("%d lines, %v", strings.Count(out, "\n"), err)
 	}
 }
 

@@ -98,6 +98,7 @@ These commands manage an instance, and need a PocketHost API token. See [Manage 
 
 | Command                                     | What it does                                                                                  |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `pockethost list`                           | List your instances                                                                           |
 | `pockethost show`                           | Show an instance's power, addresses, version, settings, webhooks and the names of its secrets |
 | `pockethost secrets list`                   | List the names of its secrets                                                                 |
 | `pockethost secrets set <NAME>...`          | Add or change secrets                                                                         |
@@ -186,9 +187,11 @@ These commands change your PocketHost account's instances, so they need a Pocket
 pockethost login --token-stdin          # paste the token, then press Enter
 ```
 
-Or set `POCKETHOST_TOKEN`, as in CI. `show`, `secrets list` and `webhooks list` work with a read-only token. The others need write access. A token limited to some instances works only on those.
+Or set `POCKETHOST_TOKEN`, as in CI. `list`, `show`, `secrets list` and `webhooks list` work with a read-only token. The others need write access. A token limited to some instances works only on those.
 
-The commands use the project's default remote. Add `--remote=<name>` for another one, or `--remote=<URL>` for an instance that isn't linked. `create` and `delete` don't take `--remote`.
+The commands use the project's default remote. Add `--remote=<name>` for another one, or `--remote=<URL>` for an instance that isn't linked. `list`, `create` and `delete` don't take `--remote`.
+
+`pockethost list` shows the name, power, version and address of every instance your token reaches. Add `--json` for scripts. If it finds no token in `POCKETHOST_TOKEN` or saved for the project's default remote, it asks you to paste one.
 
 ### Secrets
 

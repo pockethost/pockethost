@@ -24,7 +24,7 @@ import (
 
 // instanceCommands are the commands for managing an instance (instance_client.go says how they work).
 func instanceCommands() []*cobra.Command {
-	return []*cobra.Command{createCommand(), deleteCommand(), domainCommand(), powerCommand(), renameCommand(), secretsCommand(),
+	return []*cobra.Command{createCommand(), deleteCommand(), domainCommand(), listCommand(), powerCommand(), renameCommand(), secretsCommand(),
 		showCommand(), webhooksCommand()}
 }
 
@@ -99,7 +99,64 @@ func onOff(b bool) string {
 func (c *instanceClient) flag() string { return " --remote=" + c.remote.Name }
 
 // ---------------------------------------------------------------------------------------------------------------
-// show, power
+// list, show, power
+
+func listCommand() *cobra.Command {
+	cmd := &cobra.Command{
+		Use: "list", Aliases: []string{"ls"}, Short: "Lists your PocketHost instances: name, power, version and address",
+		Long: "Lists the instances your PocketHost API token reaches: name, power, version and address. It uses the token in " + tokenEnv +
+			", the one saved for the project's default remote, or one you paste when asked. A read-only token is enough.",
+		Args: cobra.NoArgs, SilenceUsage: true,
+	}
+	asJSON := cmd.Flags().Bool("json", false, "print JSON")
+	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
+		wd, err := os.Getwd()
+		if err != nil {
+			return err
+		}
+		p, err := remoteclient.LoadProject(wd)
+		if err != nil {
+			return err
+		}
+		token, source, err := projectToken(cmd, p, "a PocketHost API token")
+		if err != nil {
+			return err
+		}
+		c := &instanceClient{api: mothershipClient(token, source)}
+		recs, err := c.all(cmd.Context())
+		if err != nil {
+			return err
+		}
+		out := cmd.OutOrStdout()
+		if *asJSON {
+			views := make([]map[string]any, 0, len(recs))
+			for _, r := range recs {
+				views = append(views, r.view())
+			}
+			b, err := json.MarshalIndent(views, "", "  ")
+			if err != nil {
+				return err
+			}
+			_, err = fmt.Fprintln(out, string(b))
+			return err
+		}
+		if len(recs) == 0 {
+			fmt.Fprintln(cmd.ErrOrStderr(), "Your token reaches no instances.")
+			return nil
+		}
+		w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
+		fmt.Fprintln(w, "NAME\tPOWER\tVERSION\tADDRESS")
+		for _, r := range recs {
+			address := instanceURL(r.Subdomain)
+			if r.Cname != "" {
+				address = "https://" + r.Cname
+			}
+			fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.Subdomain, r.powerText(), r.Version, address)
+		}
+		return w.Flush()
+	}
+	return cmd
+}
 
 func showCommand() *cobra.Command {
 	cmd := &cobra.Command{Use: "show", Short: "Shows a PocketHost instance: power, addresses, version, settings, webhooks and the names of its secrets", Args: cobra.NoArgs}
@@ -132,6 +189,18 @@ func (i *instanceRecord) view() map[string]any {
 		"secretNames": append([]string{}, i.Secrets...), "webhooks": hooks}
 }
 
+// powerText is "off", or on with what the instance is doing: "on (running)".
+func (i *instanceRecord) powerText() string {
+	if !i.Power && i.off() {
+		return "off"
+	}
+	status := strings.ToLower(i.Status)
+	if status == "" {
+		status = "idle"
+	}
+	return onOff(i.Power) + " (" + status + ")"
+}
+
 func (i *instanceRecord) print(out io.Writer) error {
 	or := func(s, none string) string {
 		if s == "" {
@@ -139,15 +208,11 @@ func (i *instanceRecord) print(out io.Writer) error {
 		}
 		return s
 	}
-	power := onOff(i.Power)
-	if i.Power || !i.off() {
-		power += " (" + or(strings.ToLower(i.Status), "idle") + ")"
-	}
 	w := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	row := func(k, v string) { fmt.Fprintf(w, "%s\t%s\n", k, v) }
 	row("Name", i.Subdomain)
 	row("ID", i.ID)
-	row("Power", power)
+	row("Power", i.powerText())
 	if i.Suspension != "" {
 		row("Suspended", i.Suspension)
 	}
@@ -343,7 +408,7 @@ func createCommand() *cobra.Command {
 		if *link && p.Get(remoteclient.DefaultName) != nil {
 			return fmt.Errorf("this project already has a remote named %s. Create the instance without --link, then link it with 'pockethost link <url> --name <name>'", remoteclient.DefaultName)
 		}
-		token, source, err := createToken(cmd, p)
+		token, source, err := projectToken(cmd, p, "a PocketHost API token with write access to all instances")
 		if err != nil {
 			return err
 		}
@@ -393,9 +458,9 @@ func createCommand() *cobra.Command {
 	return cmd
 }
 
-// createToken is the token to create an instance with. There's no instance to sign in to yet, so with none in the
-// environment or saved for the project's default remote it asks for one.
-func createToken(cmd *cobra.Command, p *remoteclient.Project) (token, source string, err error) {
+// projectToken is the token for a command that isn't about one instance: the one in the environment, else the one saved
+// for the project's default remote, else it asks for one. need says what kind of token.
+func projectToken(cmd *cobra.Command, p *remoteclient.Project, need string) (token, source string, err error) {
 	r, err := p.Resolve("")
 	if err != nil {
 		r = &remoteclient.Remote{Name: remoteclient.DefaultName} // no remote: only the environment has one
@@ -403,7 +468,7 @@ func createToken(cmd *cobra.Command, p *remoteclient.Project) (token, source str
 	if token, source, err = accountToken(r); err == nil {
 		return token, source, nil
 	}
-	need := "a PocketHost API token with write access to all instances, from " + tokensPage
+	need += ", from " + tokensPage
 	in := cmd.InOrStdin()
 	if !remoteclient.IsTerminal(in) {
 		return "", "", fmt.Errorf("set %s to %s", tokenEnv, need)
@@ -411,7 +476,7 @@ func createToken(cmd *cobra.Command, p *remoteclient.Project) (token, source str
 	fmt.Fprintf(cmd.ErrOrStderr(), "This needs %s.\n", need)
 	token, err = promptHidden(cmd, in, "Paste the token: ")
 	if token = strings.TrimSpace(token); err == nil && token == "" {
-		err = errors.New("no token given, so nothing was created")
+		err = errors.New("no token given")
 	}
 	return token, "pasted token", err
 }

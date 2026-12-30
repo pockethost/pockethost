@@ -1,6 +1,6 @@
 // Command pockethost is PocketHost's binary: the whole PocketOne binary (serve, link, login, deploy, dev, clone, pull,
-// logs, upgrade, ...; pocketone.dev/examples/pocketone/binary), the commands that manage an instance (secrets, show,
-// power, rename, create, delete, domain, webhooks; instance_cmd.go) and PocketHost's server commands, which most users
+// logs, upgrade, ...; pocketone.dev/examples/pocketone/binary), the commands that manage an instance (list, secrets,
+// show, power, rename, create, delete, domain, webhooks; instance_cmd.go) and PocketHost's server commands, which most users
 // never run:
 //
 //	pockethost edge serve [--config pocketone.yaml] [--env-file .env]
@@ -28,6 +28,7 @@ import (
 
 func main() {
 	applyTokenEnv()
+	nameCommand()
 	binary.Main(binary.Options{
 		Version: versionString(),
 		// `pockethost upgrade`: PocketHost's own releases

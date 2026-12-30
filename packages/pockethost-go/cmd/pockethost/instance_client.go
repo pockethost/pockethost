@@ -218,6 +218,25 @@ func (c *instanceClient) find(ctx context.Context, field, value string) (*instan
 	return page.Items[0], nil
 }
 
+// all is every instance the token reaches, by name.
+func (c *instanceClient) all(ctx context.Context) ([]*instanceRecord, error) {
+	const perPage = 200
+	var out []*instanceRecord
+	for n := 1; ; n++ {
+		var page struct {
+			Items []*instanceRecord `json:"items"`
+		}
+		q := url.Values{"sort": {"subdomain,id"}, "perPage": {fmt.Sprint(perPage)}, "page": {fmt.Sprint(n)}, "skipTotal": {"1"}}
+		if err := c.call(ctx, http.MethodGet, "/api/collections/instances/records?"+q.Encode(), nil, &page); err != nil {
+			return nil, err
+		}
+		out = append(out, page.Items...)
+		if len(page.Items) < perPage {
+			return out, nil
+		}
+	}
+}
+
 // reload reads the instance again.
 func (c *instanceClient) reload(ctx context.Context) error {
 	var rec instanceRecord
