@@ -24,6 +24,20 @@ it's built on. The two are always released together, each with its own version n
 
 ## Unreleased
 
+## v5.0.0-alpha.17 (2026-12-30)
+
+### Upgrading
+
+- If an auth collection has a field named `tokenKeyChanged`, rename it before you upgrade. PocketBase now uses that name.
+
+### PocketOne
+
+- Built on PocketOne v0.0.1-alpha.20, with PocketBase v0.44.0.
+- When a change to a user ends their earlier sign-ins, such as a new password, the API's answer includes `tokenKeyChanged: true`.
+- If a collection saves usernames from Google or Microsoft sign-in, new users get one made from their name, such as `johndoe`.
+- PocketBase's all-in-one OAuth2 sign-in asks for confirmation when it was started from another site.
+- Hooks have PocketBase's text helpers in `$inflector`, such as `$inflector.slugify(str, delimiter)`.
+
 ## v5.0.0-alpha.16 (2026-12-29)
 
 ### Upgrading
