@@ -24,6 +24,10 @@ it's built on. The two are always released together, each with its own version n
 
 ## Unreleased
 
+### Added
+
+- The check that runs on a duplicated or moved instance also lists hook and migration files with syntax errors, which stop the app from starting.
+
 ## v5.0.0-alpha.15 (2026-12-27)
 
 ### Upgrading

@@ -18,6 +18,32 @@ func TestPublicAddr(t *testing.T) {
 	}
 }
 
+// A hook file that doesn't parse stops the app from starting, so the check lists it. The copy's strict setting decides
+// what parses.
+func TestRunChecksSyntax(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "pb_hooks", "rich.pb.js"), "{\\rtf1\\ansi\\ansicpg1252\n{\\fonttbl\\f0 Menlo;}\n\\f0 onBootstrap((e) => e.next())}\n")
+	writeFile(t, filepath.Join(dir, "pb_hooks", "sloppy.pb.js"), "var mode = 010\n")
+	writeFile(t, filepath.Join(dir, "pb_hooks", "good.pb.js"), "onBootstrap((e) => e.next())\n")
+	d := fakeSource(Config{EdgeID: "fra-1", ApexDomain: "pockethost.io"}, &fakeFleet{self: "FRA1"}).NewDuplicator(nil)
+	for name, c := range map[string]struct {
+		extension any
+		sloppy    bool
+	}{
+		"default":    {nil, true},
+		"strict off": {map[string]any{"strict": false}, false},
+		"unreadable": {"no", true},
+	} {
+		r := string(d.runChecks(t.Context(), pendingCopy{id: "c", quickjs: quickjsSettings(c.extension)}, dir))
+		if !strings.Contains(r, "syntax-error") || !strings.Contains(r, "rich.pb.js") || strings.Contains(r, "good.pb.js") {
+			t.Errorf("%s: %s", name, r)
+		}
+		if strings.Contains(r, "sloppy.pb.js") != c.sloppy {
+			t.Errorf("%s: sloppy.pb.js: %s", name, r)
+		}
+	}
+}
+
 func TestHeartbeatHasOutgoingAddrs(t *testing.T) {
 	b := NewSource(Config{MothershipURL: "http://127.0.0.1:1", EdgeID: "jnb-1", Region: "jnb"}, nil).heartbeatBody(NewStats())
 	for _, k := range []string{"outgoing_ipv4", "outgoing_ipv6"} {

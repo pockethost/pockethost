@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"pocketone.dev/ext/check"
+	"pocketone.dev/ext/jsvm"
 )
 
 // Duplicate: the mothership makes a new instance with duplicateOf = the source's id and duplicateStatus = "copying".
@@ -80,6 +81,7 @@ func (d *Duplicator) Run(ctx context.Context) {
 type pendingCopy struct {
 	id, source, problem, from, token, sourceVersion string
 	checkOnly                                       bool
+	quickjs                                         jsvm.Settings // the copy's extensions.quickjs
 }
 
 // pending lists this edge's instances still waiting for their copy, oldest first: the copies in the standing set the
@@ -101,7 +103,8 @@ func (d *Duplicator) pending(ctx context.Context) []pendingCopy {
 		p := pendingCopy{id: inst.ID, source: src, problem: inst.Private[fleet.PrivateDuplicateProblem],
 			from: inst.Private[fleet.PrivateDuplicateFrom], token: inst.Private[fleet.PrivateDuplicateToken],
 			sourceVersion: inst.Private[fleet.PrivateDuplicateSourceVersion],
-			checkOnly:     inst.Private[fleet.PrivateDuplicateCheck] == fleet.DuplicateCheckRequested}
+			checkOnly:     inst.Private[fleet.PrivateDuplicateCheck] == fleet.DuplicateCheckRequested,
+			quickjs:       quickjsSettings(inst.Extensions["quickjs"])}
 		copying[p.key()] = true
 		at, done := d.finished[p.key()]
 		if done && p.checkOnly && d.now().Sub(at) >= d.recheckAfter {
@@ -205,7 +208,7 @@ func (d *Duplicator) runChecks(ctx context.Context, p pendingCopy, dir string) j
 	ctx, cancel := context.WithTimeout(ctx, checkBudget)
 	defer cancel()
 	// a copy on another edge than its original calls out from another IP address: list what it connects to
-	opts := check.Options{From: p.sourceVersion, DB: true, Checker: "pockethost",
+	opts := check.Options{From: p.sourceVersion, DB: true, Checker: "pockethost", Syntax: p.quickjs.CheckSyntax,
 		Outgoing: p.from != "", OwnHosts: []string{strings.TrimPrefix(d.s.cfg.ApexDomain, ".")}}
 	r, err := check.Run(ctx, dir, opts)
 	if err != nil && ctx.Err() == nil {
@@ -221,6 +224,15 @@ func (d *Duplicator) runChecks(ctx context.Context, p pendingCopy, dir string) j
 			Findings: []check.Finding{}}
 	}
 	return encodeFindings(r)
+}
+
+// quickjsSettings reads an instance's extensions.quickjs. Without one, or with one that can't be read, it's the defaults.
+func quickjsSettings(v any) jsvm.Settings {
+	var s jsvm.Settings
+	if b, err := json.Marshal(v); err != nil || json.Unmarshal(b, &s) != nil {
+		return jsvm.Settings{}
+	}
+	return s
 }
 
 // encodeFindings caps r to maxFindings and maxFindingsBytes and encodes it.
