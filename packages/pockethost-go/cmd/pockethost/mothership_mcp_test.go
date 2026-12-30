@@ -93,6 +93,7 @@ func newMCPHarness(t *testing.T) *mcpHarness {
 	ev := &core.ServeEvent{App: app, Router: r}
 	if err := app.OnServe().Trigger(ev, func(e *core.ServeEvent) error {
 		registerInstanceRoutes(e)
+		registerSignupRoutes(e)
 		guardInstanceValues(e)
 		mux, err := e.Router.BuildMux()
 		h.handler = mux

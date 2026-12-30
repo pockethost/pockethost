@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"github.com/spf13/cobra"
 	apitokens "pocketone.dev/ext/api-tokens"
@@ -383,6 +384,75 @@ func TestWebhooksCommands(t *testing.T) {
 	}
 	_, _, err = runCLI("", "webhooks", "rm", "/a")
 	wantErr(t, err, "no webhook for /a")
+}
+
+// create against the mothership's own route: the plan's limit, the region, and which tokens may create.
+func TestCreateCommand(t *testing.T) {
+	h := newCLIHarness(t)
+	regions, edges := core.NewBaseCollection("regions"), core.NewBaseCollection("edges")
+	id := regions.Fields.GetByName("id").(*core.TextField)
+	id.Min, id.Max, id.Pattern = 0, 0, ""
+	edges.Fields.Add(&core.TextField{Name: "region"}, &core.TextField{Name: "status"}, &core.DateField{Name: "last_seen"}, &core.TextField{Name: "runtime"})
+	must(t, h.app.Save(regions))
+	must(t, h.app.Save(edges))
+	edgeIDs := map[string]string{}
+	for _, region := range []string{"sjc", "fra"} {
+		r := core.NewRecord(regions)
+		r.Id = region
+		must(t, h.app.Save(r))
+		e := core.NewRecord(edges)
+		e.Set("region", region)
+		e.Set("status", "online")
+		e.Set("last_seen", time.Now().UTC())
+		must(t, h.app.Save(e))
+		edgeIDs[region] = e.Id
+	}
+	inst, err := h.app.FindCollectionByNameOrId("instances")
+	must(t, err)
+	inst.Fields.Add(&core.TextField{Name: "edge"})
+	must(t, h.app.Save(inst))
+	users, err := h.app.FindCollectionByNameOrId("users")
+	must(t, err)
+	users.Fields.Add(&core.NumberField{Name: "subscription_quantity"})
+	must(t, h.app.Save(users))
+	plan := func(n int) {
+		u, err := h.app.FindRecordById("users", h.a.Id)
+		must(t, err)
+		u.Set("subscription_quantity", n)
+		must(t, h.app.Save(u))
+	}
+	plan(4) // alpha, beta and two more
+
+	for _, scope := range []string{"instances:read", "instances=" + h.ids[0]} {
+		t.Setenv("P1_TOKEN", h.token(h.a, scope))
+		_, _, err := runCLI("", "create", "delta")
+		wantErr(t, err)
+	}
+	t.Setenv("P1_TOKEN", h.token(h.a, "instances"))
+	_, _, err = runCLI("", "create", "gamma")
+	wantErr(t, err, "gamma is not available")
+	_, _, err = runCLI("", "create", "delta", "--region=mars")
+	wantErr(t, err, "Unknown region mars")
+	if out, _, err := runCLI("", "create", "delta"); err != nil || !strings.Contains(out, "Created delta: https://delta.pockethost.io") {
+		t.Fatalf("create: %q %v", out, err)
+	}
+	rec, err := h.app.FindFirstRecordByData("instances", "subdomain", "delta")
+	must(t, err)
+	if rec.GetString("edge") != edgeIDs["sjc"] {
+		t.Error("without --region it isn't in sjc")
+	}
+	out, _, err := runCLI("", "create", "--region=fra") // a free name
+	if err != nil || !strings.HasPrefix(out, "Created ") {
+		t.Fatalf("create without a name: %q %v", out, err)
+	}
+	if n, _ := h.app.CountRecords("instances", dbx.HashExp{"edge": edgeIDs["fra"]}); n != 1 {
+		t.Errorf("%d instances in fra", n)
+	}
+	_, _, err = runCLI("", "create", "epsilon")
+	wantErr(t, err, "Your plan includes 4 instances")
+	if out, _, err := runCLI("", "show", "--remote=https://delta.pockethost.io"); err != nil || !strings.Contains(out, "delta") {
+		t.Errorf("show the new one: %q %v", out, err)
+	}
 }
 
 // The mothership registers a domain with Cloudflare before it saves it, so these run against a stand-in.
