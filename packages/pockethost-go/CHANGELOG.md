@@ -24,6 +24,13 @@ it's built on. The two are always released together, each with its own version n
 
 ## Unreleased
 
+## v5.0.0-alpha.16 (2026-12-29)
+
+### Upgrading
+
+- If your hooks call `$app.cron().setTimezone(...)`, a hosted app now uses that time zone, so its cron jobs and automatic backups can run at a different hour. Check their times after the upgrade.
+- If you ejected the `oauth` templates, add the **Go to** link (`{{.ReturnURL}}`) from the built-in `done.tpl` and `error.tpl` to your copies. Without it, those pages show the message only.
+
 ### Added
 
 - The check that runs on a duplicated or moved instance also lists hook and migration files with syntax errors, which stop the app from starting.
