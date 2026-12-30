@@ -24,6 +24,8 @@ it's built on. The two are always released together, each with its own version n
 
 ## Unreleased
 
+## v5.0.0-alpha.18 (2026-12-30)
+
 ### Added
 
 - `pockethost secrets list`, `secrets set` and `secrets unset` manage an instance's secrets. `set` asks for the value without showing it or reads it from stdin, and leaves the other secrets as they are. A running instance restarts with the change. Values are never printed.
