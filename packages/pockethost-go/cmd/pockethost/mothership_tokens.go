@@ -57,6 +57,8 @@ func registerTokens(app core.App) *apitokens.Tokens {
 		panic(err)
 	}
 
+	hideSecretsFromReadTokens(app)
+
 	// A token without scopes would have its owner's full rights on the mothership (billing, keys, other tokens):
 	// PocketHost tokens always carry a scope. The one exception is an MCP connection made through the OAuth consent
 	// page with Full access (bound to /mcp): it acts as its owner, like a dashboard session, through the MCP tools.

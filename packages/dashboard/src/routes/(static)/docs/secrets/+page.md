@@ -28,7 +28,7 @@ In CI, set `POCKETHOST_TOKEN` and send the value on stdin, so it isn't part of t
 printf %s "$STRIPE_KEY" | pockethost secrets set STRIPE_KEY
 ```
 
-The token needs write access, and can be limited to one instance.
+The token needs write access, and can be limited to one instance. A read-only token can list the names of your secrets but can't read their values.
 
 ## When a change takes effect
 

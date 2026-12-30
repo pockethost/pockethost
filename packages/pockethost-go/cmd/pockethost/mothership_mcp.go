@@ -436,7 +436,8 @@ func registerMCPTools(app core.App) {
 // for owners and superusers alike: an instance's superusers field (the owner's synced login: tokenKey and password
 // hash, which sign that user's tokens) is dropped, its secrets keep their names with the values blanked (the
 // pockethost_* tools show the names), and a user's s3 settings and claim hash are dropped, as the admin tools do
-// (userHiddenFields). ext/mcp marks its requests with X-MCP-Tool; REST callers (the dashboard, the edges) are untouched.
+// (userHiddenFields). ext/mcp marks its requests with X-MCP-Tool; REST callers are untouched, except
+// tokens without write access (hideSecretsFromReadTokens).
 func hideOwnerLoginFromMCP(app core.App) {
 	fromMCP := func(info *core.RequestInfo) bool { return info != nil && info.Headers["x_mcp_tool"] != "" }
 	app.OnRecordEnrich("instances").BindFunc(func(e *core.RecordEnrichEvent) error {
@@ -445,13 +446,7 @@ func hideOwnerLoginFromMCP(app core.App) {
 		}
 		if fromMCP(e.RequestInfo) {
 			e.Record.Hide(fieldSuperusers)
-			if names := secretNames(e.Record.Get("secrets")); names != nil {
-				blank := make(map[string]string, len(names))
-				for _, n := range names {
-					blank[n] = ""
-				}
-				e.Record.Set("secrets", blank)
-			}
+			blankSecrets(e.Record)
 		}
 		return nil
 	})

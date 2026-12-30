@@ -82,10 +82,14 @@ func declareScopes(app core.App, values *scopesv1.Values) error {
 // ("instances=abc123"). A dashboard session and an unscoped token aren't limited. Whose the instances are is checked apart
 // from this ([ownedInstance] and the collection's rules).
 func scopeValues(re *core.RequestEvent, scope string) (values []string, all bool) {
-	if re.Auth == nil {
+	return authScopeValues(re.Auth, scope)
+}
+
+func authScopeValues(auth *core.Record, scope string) (values []string, all bool) {
+	if auth == nil {
 		return nil, false
 	}
-	limit, limited := extkit.AuthLimit(re.Auth)
+	limit, limited := extkit.AuthLimit(auth)
 	switch {
 	case !limited:
 		return nil, true
@@ -105,12 +109,16 @@ func mcpAudience(audience string) bool {
 // may act on all of the caller's instances; a token (or MCP connection) holding an instance scope only for some
 // instances may act only on those. write asks for `instances`; reads take either scope.
 func instanceScopeAllows(re *core.RequestEvent, id string, write bool) bool {
+	return authInstanceScopeAllows(re.Auth, id, write)
+}
+
+func authInstanceScopeAllows(auth *core.Record, id string, write bool) bool {
 	names := []string{edge.ScopeInstances}
 	if !write {
 		names = append(names, edge.ScopeInstancesRead)
 	}
 	for _, n := range names {
-		vals, all := scopeValues(re, n)
+		vals, all := authScopeValues(auth, n)
 		if all || (id != "" && slices.Contains(vals, id)) {
 			return true
 		}
@@ -126,6 +134,9 @@ func guardInstanceValues(e *core.ServeEvent) {
 	const prefix = "/api/collections/instances/records"
 	e.Router.BindFunc(func(re *core.RequestEvent) error {
 		p := re.Request.URL.Path
+		if probesSecrets(re) {
+			return apis.NewBadRequestError("This token can't filter or sort by secrets. It needs write access to all your instances.", nil)
+		}
 		if re.Auth == nil || !isRead(re.Request.Method) || !underPath(p, prefix+"/") {
 			return re.Next()
 		}
@@ -162,4 +173,54 @@ func guardInstanceValues(e *core.ServeEvent) {
 		re.Request.URL.RawQuery = q.Encode()
 		return re.Next()
 	})
+}
+
+// hideSecretsFromReadTokens blanks the values of an instance's secrets, and keeps the names, in every record a token sees
+// without write access to that instance. A token with write access reads them: it can deploy code that does anyway, and a
+// client that sends the whole secrets object back must not erase it. Dashboard sessions, superusers and the edges aren't
+// limited by scopes.
+func hideSecretsFromReadTokens(app core.App) {
+	app.OnRecordEnrich("instances").BindFunc(func(e *core.RecordEnrichEvent) error {
+		if err := e.Next(); err != nil {
+			return err
+		}
+		if e.RequestInfo != nil && e.RequestInfo.Auth != nil && !authInstanceScopeAllows(e.RequestInfo.Auth, e.Record.Id, true) {
+			blankSecrets(e.Record)
+		}
+		return nil
+	})
+}
+
+// blankSecrets keeps the names of an instance's secrets and empties the values.
+func blankSecrets(rec *core.Record) {
+	names := secretNames(rec.Get("secrets"))
+	if names == nil {
+		return
+	}
+	blank := make(map[string]string, len(names))
+	for _, n := range names {
+		blank[n] = ""
+	}
+	rec.Set("secrets", blank)
+}
+
+// secretsFieldRe finds the secrets field in a filter, and not a quoted value such as 'secrets-app' or 'my-secrets'.
+var secretsFieldRe = regexp.MustCompile(`(?i)(^|[^a-z0-9_'"-])secrets`)
+
+// probesSecrets reports whether a limited token filters or sorts records by the secrets field, on any collection (a
+// filter reaches instances through relations): which records match would give the values away.
+func probesSecrets(re *core.RequestEvent) bool {
+	if re.Auth == nil || !strings.HasPrefix(re.Request.URL.Path, "/api/collections/") {
+		return false
+	}
+	if _, all := scopeValues(re, edge.ScopeInstances); all {
+		return false
+	}
+	q := re.Request.URL.Query()
+	for _, f := range q["filter"] {
+		if secretsFieldRe.MatchString(f) {
+			return true
+		}
+	}
+	return strings.Contains(strings.ToLower(strings.Join(q["sort"], ",")), "secrets")
 }
