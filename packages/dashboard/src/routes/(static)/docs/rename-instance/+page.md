@@ -11,4 +11,6 @@ The subdomain is unique across all of PocketHost, but you can change it at any t
 
 You can rename an instance while it's running. The rename restarts it.
 
+Rename it in the dashboard, or with `pockethost rename <new-name>` in the [PocketHost CLI](/docs/cli#manage-an-instance).
+
 ![](rename-instance.png)

@@ -19,7 +19,7 @@ When the secret is set, PocketHost starts your instance with `--encryptionEnv=PB
 
 2. **Save the key somewhere safe**, outside PocketHost.
 3. Add a secret named `PB_ENCRYPTION_KEY` with the key as its value.
-4. Restart the instance: power it off, then on. Secrets take effect the next time the instance starts.
+4. Wait a few seconds. A running instance restarts with the new secret.
 
 PocketBase encrypts the settings the next time they're saved, for example when you change something under Settings in the admin UI. Settings that are already stored unencrypted keep working.
 

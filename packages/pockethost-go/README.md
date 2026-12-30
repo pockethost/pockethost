@@ -17,6 +17,12 @@ this, plus PocketHost's server commands, which most users never run (`docker` re
 | `pockethost mothership versions list\|update [minor ...]` | the PocketBase versions sfo-2's Docker instances run (see Versions) |
 | `pockethost --version` (or `-v`) | prints this release and the PocketOne and PocketBase it's built on; reads no config, so it works on an edge from any shell |
 
+It also has the customer commands that manage an instance: `show`, `secrets`, `power`, `rename`, `domain`, `webhooks`,
+`create` and `delete` (`cmd/pockethost/instance_client.go`, `instance_cmd.go`, `instance_secrets_cmd.go`). They call the
+mothership's instance routes, the same ones the dashboard uses, with a PocketHost API token. They refuse a login that
+belongs to the instance itself (a superuser's), and never send it to the mothership. `PH_MOTHERSHIP_URL` points them at
+another mothership for testing. Customer docs: `/docs/cli`.
+
 This package adds what PocketHost needs to run a business on PocketOne, as Go code that **imports** PocketOne (not a
 fork). The Node packages next to it retire as this binary replaces them. When a feature here needs a new hook in
 PocketOne, the hook goes into PocketOne generically.

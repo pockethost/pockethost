@@ -28,6 +28,10 @@ To power off the instance, follow these steps:
 
 When the instance is powered off, no requests will be answered.
 
+## From the command line
+
+With the [PocketHost CLI](/docs/cli#manage-an-instance), run `pockethost power on` or `pockethost power off`.
+
 ## Power and billing
 
 Pay Per PocketBase billing is **per instance**, whether the instance is powered on or off. Powering an instance off stops it from answering requests, but it doesn't free up room for another instance. To make room, delete an instance or [add another](/pricing).

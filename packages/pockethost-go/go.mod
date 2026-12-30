@@ -10,6 +10,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/crypto v0.62.0
 	golang.org/x/sys v0.51.0
+	golang.org/x/term v0.49.0
 	modernc.org/sqlite v1.64.0
 	pocketone.dev/examples/pocketone v0.0.0-20261230114310-a40bb5cf2b8a
 	pocketone.dev/ext/api-tokens v0.0.0-20261230114310-a40bb5cf2b8a
@@ -124,7 +125,6 @@ require (
 	golang.org/x/net v0.65.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
-	golang.org/x/term v0.49.0 // indirect
 	golang.org/x/text v0.45.0 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect

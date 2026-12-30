@@ -46,6 +46,12 @@ func parseCron(expr string) (*cron.Schedule, error) {
 	return cron.NewSchedule(strings.Join(f, " "))
 }
 
+// CheckSchedule is why the edges can't run a webhook on expr, or nil.
+func CheckSchedule(expr string) error {
+	_, err := parseCron(expr)
+	return err
+}
+
 // catchUpDue: the first due minute after lastFired has passed. Never-fired webhooks are left alone.
 func catchUpDue(s *cron.Schedule, lastFired, now time.Time) bool {
 	if lastFired.IsZero() {

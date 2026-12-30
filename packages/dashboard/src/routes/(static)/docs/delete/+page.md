@@ -7,7 +7,7 @@ description: Learn how to delete a PocketBase instance
 
 Deleting an instance will immediately power it down and remove it from your account.
 
-If the instance is running, Delete powers it off first.
+If the instance is running, Delete in the dashboard powers it off first. With the [PocketHost CLI](/docs/cli#create-and-delete), power it off yourself, then run `pockethost delete <remote>`.
 
 Once deleted, you lose access to:
 

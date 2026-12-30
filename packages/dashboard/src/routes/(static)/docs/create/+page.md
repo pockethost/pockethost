@@ -13,4 +13,6 @@ Each PocketHost instance runs on its own unique subdomain. To create a new insta
 2. Choose a region. The picker measures every region from your browser and selects the fastest one for you. Pick the one closest to your users if they're somewhere else. See [Regions](/docs/regions).
 3. Click **Create**.
 
+To create one from the command line, use `pockethost create` in the [PocketHost CLI](/docs/cli#create-and-delete).
+
 Your new PocketBase instance will be up and running in no time.

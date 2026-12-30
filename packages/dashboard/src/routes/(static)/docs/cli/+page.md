@@ -1,11 +1,11 @@
 ---
 title: PocketHost CLI
-description: Install the pockethost CLI (Homebrew, Scoop, the install script or from source), and use it to link a project to an instance, deploy, sync both ways with dev, pull files, read logs and restart
+description: Install the pockethost CLI (Homebrew, Scoop, the install script or from source), and use it to link a project to an instance, deploy, sync both ways with dev, pull files, read logs and restart, and to manage instances and their secrets
 ---
 
 # PocketHost CLI
 
-**`pockethost`** is the PocketHost command-line tool. Link a project folder to your instance, then deploy it, keep it in step while you work, pull files down, read the instance's logs and restart it.
+**`pockethost`** is the PocketHost command-line tool. Link a project folder to your instance, then deploy it, keep it in step while you work, pull files down, read the instance's logs and restart it. It also creates and deletes instances and changes their secrets, power, name, custom domain and webhooks.
 
 `deploy` and `dev` upload over HTTPS: only the files that changed are sent, and your instance swaps them in.
 
@@ -58,7 +58,7 @@ Then install `pockethost` as above and run `pockethost link <instance URL>` in e
 - **Signing in:** in your browser, with an instance superuser, or with a token passed to `link`. In CI, the token goes in `POCKETHOST_TOKEN`, as before.
 - **`dev`** syncs both ways now, so changes made on the instance come down too.
 - **Your data:** `pb_data` is never downloaded or uploaded. Use PocketBase's backups instead (see [Your data](#your-data)).
-- **Instance settings** (power, domains, secrets, webhooks, creating and deleting) are in the [dashboard](/dashboard).
+- **Instance settings:** `secrets`, `power`, `rename`, `domain`, `webhooks`, `create` and `delete` need a PocketHost API token. See [Manage an instance](#manage-an-instance).
 
 ## Quick start
 
@@ -94,7 +94,26 @@ pockethost deploy
 
 `[remote]` is a remote's name (`default` unless you named it with `link --name`) or an instance URL. Without it, commands use the project's default remote. `logs`, `restart` and `status` take the name after `--remote`, as in `pockethost logs --remote=staging`. Without `--remote`, they're for an app running in the folder on your computer. Run any command with `--help` for all its flags.
 
-Everything else about an instance (power, custom domains, secrets, webhooks, settings, creating and deleting) is in the [dashboard](/dashboard).
+These commands manage an instance, and need a PocketHost API token. See [Manage an instance](#manage-an-instance).
+
+| Command                                     | What it does                                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `pockethost show`                           | Show an instance's power, addresses, version, settings, webhooks and the names of its secrets |
+| `pockethost secrets list`                   | List the names of its secrets                                                                 |
+| `pockethost secrets set <NAME>...`          | Add or change secrets                                                                         |
+| `pockethost secrets unset <NAME>...`        | Remove secrets                                                                                |
+| `pockethost power on`                       | Power it on                                                                                   |
+| `pockethost power off`                      | Power it off                                                                                  |
+| `pockethost rename <new-name>`              | Change its name, and so its address                                                           |
+| `pockethost domain set <domain>`            | Set its custom domain                                                                         |
+| `pockethost domain clear`                   | Remove its custom domain                                                                      |
+| `pockethost webhooks list`                  | List its webhooks                                                                             |
+| `pockethost webhooks add <path> <schedule>` | Add a webhook, or change its schedule                                                         |
+| `pockethost webhooks rm <path>`             | Remove a webhook                                                                              |
+| `pockethost create [name]`                  | Create an instance                                                                            |
+| `pockethost delete <remote>`                | Delete an instance and all its data                                                           |
+
+Dev mode, admin sync and auto-vacuum are in the [dashboard](/dashboard).
 
 ## Linking and remotes
 
@@ -159,6 +178,72 @@ pockethost logs --remote                # the last 100 lines, then follow
 
 `pull` never downloads `pb_data`. To get a copy of your data, or to bring an existing `pb_data` in, use backups in the PocketBase admin: see [Your data](#your-data).
 
+## Manage an instance
+
+These commands change your PocketHost account's instances, so they need a PocketHost API token from **[Account → API Tokens](/account/tokens)**. Signing in through your browser or with a superuser's password signs you in to the instance's PocketBase, which isn't enough here. Save a token for a linked instance:
+
+```bash
+pockethost login --token-stdin          # paste the token, then press Enter
+```
+
+Or set `POCKETHOST_TOKEN`, as in CI. `show`, `secrets list` and `webhooks list` work with a read-only token. The others need write access. A token limited to some instances works only on those.
+
+The commands use the project's default remote. Add `--remote=<name>` for another one, or `--remote=<URL>` for an instance that isn't linked. `create` and `delete` don't take `--remote`.
+
+### Secrets
+
+```bash
+pockethost secrets list                 # names only
+pockethost secrets set STRIPE_KEY       # asks for the value and doesn't show it
+pockethost secrets unset STRIPE_KEY
+```
+
+The CLI never prints a secret's value. `set` and `unset` change only the secrets you name.
+
+To set a value from a script or a file, send it on stdin, one secret at a time. A line break at the end is dropped. An empty value is refused, so a variable that isn't set in CI doesn't overwrite your secret:
+
+```bash
+printf %s "$STRIPE_KEY" | pockethost secrets set STRIPE_KEY
+pockethost secrets set APPLE_KEY < AuthKey.p8
+```
+
+`pockethost secrets set NAME=value OTHER=value` sets several at once, but the values end up in your shell's history.
+
+A running instance restarts with the change within a few seconds. A powered-off instance gets it when you power it on. See [Secrets](/docs/secrets) for the names PocketHost uses itself.
+
+### Power, name, domain and webhooks
+
+```bash
+pockethost show                         # add --json for scripts
+pockethost power off --wait             # --wait returns once it has stopped
+pockethost power on
+pockethost rename my-new-name
+pockethost domain set api.example.com
+pockethost domain clear
+pockethost webhooks add /api/cron/nightly "0 3 * * *"
+pockethost webhooks list
+pockethost webhooks rm /api/cron/nightly
+```
+
+- **`rename`** restarts a running instance. The old address stops working, and anyone can take the old name. The CLI updates the address in `.pocketbase/remotes.json` and moves your saved token to it. Commit the changed file.
+- **`domain set`** replaces the custom domain the instance has. Make the CNAME record first. See [Custom Domain](/docs/custom-domain).
+- **`webhooks add`** takes a path on the instance and a cron schedule in UTC, in quotes. If the path already has a webhook, its schedule changes. See [Webhooks](/docs/webhooks).
+
+### Create and delete
+
+```bash
+pockethost create my-app --region=fra --link
+```
+
+`create` needs a token with write access to all instances. If it finds none in `POCKETHOST_TOKEN` or saved for the project's default remote, it asks you to paste one. Without a name, the instance gets a free one. `--region` takes a [region](/docs/regions)'s short code and is `sjc` if you leave it out. `--link` makes the new instance the folder's default remote.
+
+```bash
+pockethost power off --remote=staging --wait
+pockethost delete staging
+```
+
+`delete` takes the name of a linked remote or a URL. The instance must be off. It asks you to type the instance's name, and `--yes` skips that. **All the instance's data is deleted with it.** See [Deleting an Instance](/docs/delete).
+
 ## Packages (`node_modules`)
 
 PocketHost doesn't install npm packages. When your project has a `package.json`, `pockethost deploy` ships your production `node_modules` instead: the packages in `dependencies` and everything they need, never `devDependencies`. Install locally first, then deploy:
@@ -195,7 +280,7 @@ pockethost deploy --restart
 - **In your browser**, when the instance offers it. Add `--device` to sign in on another device with a code (over SSH, say), or `--no-browser` to print the URL.
 - **With one of the instance's superusers**' email and password. The login lasts 30 days, and changing that superuser's password ends it.
 - **With a superuser's token**, for a superuser with multi-factor authentication. In your instance's admin, open the superuser in the `_superusers` collection, choose **Impersonate** and generate a token, then run `pockethost login --token-stdin` and paste it. It can deploy, read and restart until it expires.
-- **With a PocketHost API token** from **[Account → API Tokens](/account/tokens)**: pass it after the URL (`pockethost link <url> <token>`), with `--token`, or with `--token-stdin`. Each token can be limited to specific instances, can be read-only, and can be revoked at any time. `deploy`, `dev` and `restart` need write access; `pull` and `logs` work with a read-only token.
+- **With a PocketHost API token** from **[Account → API Tokens](/account/tokens)**: pass it after the URL (`pockethost link <url> <token>`), with `--token`, or with `--token-stdin`. Each token can be limited to specific instances, can be read-only, and can be revoked at any time. `deploy`, `dev` and `restart` need write access; `pull` and `logs` work with a read-only token. The commands that [manage an instance](#manage-an-instance) accept only this kind of sign-in.
 
 `pockethost link` shows each remote and whether you're signed in. `pockethost logout` forgets a saved login.
 

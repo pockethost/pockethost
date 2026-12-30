@@ -4,9 +4,35 @@ description: Use PocketHost Secrets to securely store API keys and sensitive dat
 ---
 # Secrets
 
-Secrets are created through the PocketHost instance dashboard and are automatically made available in the PocketBase runtime environment, including `pb_hooks`. Use secrets to securely store API keys and other sensitive information that should not be embedded in your source code.
+Secrets are environment variables for your instance. Your `pb_hooks` read them with `$os.getenv('NAME')`. Use secrets to securely store API keys and other sensitive information that should not be embedded in your source code.
+
+## In the dashboard
+
+Add, change and remove secrets in the Secrets section of your instance.
 
 ![](secrets.png)
+
+## From the command line
+
+With the [PocketHost CLI](/docs/cli#secrets) and a PocketHost API token:
+
+```bash
+pockethost secrets list                 # names only
+pockethost secrets set STRIPE_KEY       # asks for the value and doesn't show it
+pockethost secrets unset STRIPE_KEY
+```
+
+In CI, set `POCKETHOST_TOKEN` and send the value on stdin, so it isn't part of the command:
+
+```bash
+printf %s "$STRIPE_KEY" | pockethost secrets set STRIPE_KEY
+```
+
+The token needs write access, and can be limited to one instance.
+
+## When a change takes effect
+
+A running instance restarts with the change within a few seconds. A powered-off instance gets it when you power it on.
 
 ## Reserved names
 
@@ -18,5 +44,3 @@ Some secret names also change how PocketHost runs your instance:
 | `PH_CORS_ORIGINS`   | Limits which websites can call your instance from a browser. Applies within seconds, no restart. See [CORS Origins](/docs/cors). |
 
 PocketHost also sets a few environment variables of its own, such as `PH_INSTANCE_URL`. A secret with the same name is replaced. See [What PocketHost Adds](/docs/whats-added#environment-variables).
-
-Other secrets take effect the next time your instance starts. To apply a change right away, power the instance off and on.

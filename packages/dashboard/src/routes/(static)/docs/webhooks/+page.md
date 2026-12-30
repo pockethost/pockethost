@@ -11,7 +11,7 @@ Webhooks allow you to schedule API calls to your PocketBase instance at specific
 
 ## Overview
 
-Webhooks are configured through the PocketHost dashboard and automatically send HTTP GET requests to your specified endpoints at scheduled intervals. Each webhook consists of:
+Webhooks are configured in the PocketHost dashboard or with [`pockethost webhooks`](/docs/cli#manage-an-instance), and automatically send HTTP GET requests to your specified endpoints at scheduled intervals. Each webhook consists of:
 
 - **API Endpoint**: The URL path within your instance to call
 - **Schedule**: A cron expression defining when the webhook executes

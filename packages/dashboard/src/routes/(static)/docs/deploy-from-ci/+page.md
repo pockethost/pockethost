@@ -104,13 +104,26 @@ PocketHost doesn't run `npm install`. Instead, `pockethost deploy` ships your pr
 
 PocketBase's JavaScript engine has no Node.js built-ins, so packages that use them (`fs`, `crypto`, `Buffer`) won't run there. Packages that only ship ES modules won't load either, since it only understands CommonJS. For one of those, bundle it into a single file in `pb_hooks` with a bundler such as esbuild (`--bundle --format=cjs --platform=neutral`) and `require()` that file.
 
+## Set secrets from CI
+
+The same token can set your instance's [secrets](/docs/secrets). Add a step that sends the value on stdin:
+
+```yaml
+- run: printf %s "$STRIPE_KEY" | pockethost secrets set STRIPE_KEY
+  env:
+    POCKETHOST_TOKEN: ${{ secrets.POCKETHOST_TOKEN }}
+    STRIPE_KEY: ${{ secrets.STRIPE_KEY }}
+```
+
+The instance's other secrets stay as they are. A running instance restarts with the change within a few seconds.
+
 ## Other CI systems
 
 Any CI that can run a shell works the same way: set `POCKETHOST_TOKEN` as a secret environment variable, install `pockethost` with `curl -fsSL https://pockethost.io/install.sh | sh` (or download it from [Releases](https://github.com/pockethost/pockethost/releases)), and run `pockethost deploy`.
 
 ## Security notes
 
-- Scope each token to the instances it deploys. A token can't delete instances, change billing, manage SSH keys or tokens, or sign in to the dashboard.
+- Scope each token to the instances it deploys. A **Deploy + read** token can also change those instances' settings and secrets, and delete them. A token can't change billing, manage SSH keys or tokens, or sign in to the dashboard.
 - Revoke a token at **[Account → API Tokens](/account/tokens)**. It stops working within about 30 seconds.
 - Tokens start with `pbt_` (older ones with `ph_pat_`), which makes a leaked one easy to search for in logs and code.
 

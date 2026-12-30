@@ -50,7 +50,8 @@ func newMCPHarness(t *testing.T) *mcpHarness {
 	inst := core.NewBaseCollection("instances")
 	inst.Fields.Add(&core.TextField{Name: "subdomain"}, &core.BoolField{Name: "power"}, &core.TextField{Name: "version"},
 		&core.JSONField{Name: "secrets"}, &core.TextField{Name: "cname"}, &core.TextField{Name: "status"},
-		&core.TextField{Name: "suspension"}, &core.TextField{Name: "duplicateStatus"})
+		&core.TextField{Name: "suspension"}, &core.TextField{Name: "duplicateStatus"}, &core.JSONField{Name: "webhooks"},
+		&core.BoolField{Name: "dev"}, &core.BoolField{Name: "autoVacuum"})
 	if err := app.Save(inst); err != nil {
 		t.Fatal(err)
 	}

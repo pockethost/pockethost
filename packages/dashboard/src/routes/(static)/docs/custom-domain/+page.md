@@ -32,6 +32,8 @@ Create a CNAME record with your DNS provider:
 3. Enter your custom domain
 4. PocketHost will automatically begin verification
 
+With the [PocketHost CLI](/docs/cli#manage-an-instance), run `pockethost domain set api.yourdomain.com` instead.
+
 ### Step 3: Verification
 
 PocketHost uses Cloudflare's HTTP verification system to confirm domain ownership. Once your CNAME record has propagated (usually within minutes), verification will complete automatically.

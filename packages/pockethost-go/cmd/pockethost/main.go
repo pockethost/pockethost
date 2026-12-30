@@ -1,5 +1,6 @@
 // Command pockethost is PocketHost's binary: the whole PocketOne binary (serve, link, login, deploy, dev, clone, pull,
-// logs, upgrade, ...; pocketone.dev/examples/pocketone/binary) plus PocketHost's server commands, which most users
+// logs, upgrade, ...; pocketone.dev/examples/pocketone/binary), the commands that manage an instance (secrets, show,
+// power, rename, create, delete, domain, webhooks; instance_cmd.go) and PocketHost's server commands, which most users
 // never run:
 //
 //	pockethost edge serve [--config pocketone.yaml] [--env-file .env]
@@ -31,7 +32,7 @@ func main() {
 		Version: versionString(),
 		// `pockethost upgrade`: PocketHost's own releases
 		Upgrade: upgrade.Config{Owner: "pockethost", Repo: "pockethost", ArchivePrefix: "pockethost", ArchiveExecutable: "pockethost"},
-		Commands: []*cobra.Command{
+		Commands: append(instanceCommands(),
 			serverCommand("edge", "Runs a PocketHost edge (operators): edge serve [--config pocketone.yaml] [--env-file .env]",
 				func(args []string) error {
 					if len(args) == 0 || args[0] != "serve" {
@@ -43,8 +44,7 @@ func main() {
 			serverCommand("docker", "Release binaries a docker edge serves (operators): docker seed|update [--config pocketone.yaml]",
 				dockerCmd),
 			serverCommand("mothership", "Runs PocketHost's mothership (operators): mothership serve|migrate|superuser|version|hooks export|versions",
-				func(args []string) error { mothership(args); return nil }),
-		},
+				func(args []string) error { mothership(args); return nil })),
 	})
 }
 
