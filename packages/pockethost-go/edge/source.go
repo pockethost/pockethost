@@ -37,7 +37,7 @@ type Source struct {
 	selfRec  func() string
 
 	routeInit sync.Once
-	rt        *ceedge.Router
+	forward   func(w http.ResponseWriter, r *http.Request, inst pocker.Instance)
 }
 
 // NewSource creates the mothership source. Register s.Lazy on the host (it's a multisite.Extension) so the host

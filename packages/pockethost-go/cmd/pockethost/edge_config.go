@@ -149,7 +149,7 @@ func edgeServeConfig(configPath, envPath string) error {
 	} else {
 		exts = append(exts, pp)
 	}
-	h, err := multisite.FromConfig(multisite.Options{Forward: ceedge.NewRouter(rc).Forward, Resolve: cfg.ResolvePath, Logger: log, Extensions: exts})
+	h, err := multisite.FromConfig(multisite.Options{Forward: edge.NewForward(rc), Resolve: cfg.ResolvePath, Logger: log, Extensions: exts})
 	if err != nil {
 		return err
 	}

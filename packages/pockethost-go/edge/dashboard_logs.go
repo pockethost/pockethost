@@ -28,12 +28,11 @@ var (
 // streams the instance's logs/exec.log as server-sent events. Only the owner's dashboard login may read; the body's
 // instanceId (id or subdomain) must be the instance the host names. CORS stays open: the dashboard calls it from its
 // own origin. files is the runtime's instance.fs/v1; hosts another edge runs (isRemote) go to next, which forwards
-// them.
+// them (see [NewForward]).
 func (b *DeployBackend) DashboardLogs(files func() fsv1.Files, isRemote func(host string) bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if r.URL.Path != "/logs" || (r.Method != http.MethodPost && r.Method != http.MethodOptions) ||
-				(isRemote != nil && isRemote(hostOf(r))) {
+			if !isDashboardLogs(r) || (isRemote != nil && isRemote(hostOf(r))) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -47,6 +46,11 @@ func (b *DeployBackend) DashboardLogs(files func() fsv1.Files, isRemote func(hos
 			}
 		})
 	}
+}
+
+// isDashboardLogs reports whether r is the dashboard's log stream or its preflight.
+func isDashboardLogs(r *http.Request) bool {
+	return r.URL.Path == "/logs" && (r.Method == http.MethodPost || r.Method == http.MethodOptions)
 }
 
 // errHeadersSent: the stream failed after answering; nothing more to write.

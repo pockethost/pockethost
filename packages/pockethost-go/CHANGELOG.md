@@ -24,6 +24,10 @@ it's built on. The two are always released together, each with its own version n
 
 ## Unreleased
 
+### Fixed
+
+- The dashboard's live log view works for an instance whose `PH_CORS_ORIGINS` leaves out `https://pockethost.io`, whichever edge the visitor enters at. It stayed empty when that wasn't the edge that runs the instance.
+
 ## v5.0.0-alpha.18 (2026-12-30)
 
 ### Added

@@ -71,6 +71,19 @@ func RouteConfig(log *slog.Logger) ceedge.RouterConfig {
 	}
 }
 
+// NewForward returns the handler for instances other edges run: ext/edge's Router for cfg. The dashboard's log stream
+// goes without the instance's origin list (PH_CORS_ORIGINS), because the owner edge answers it with open CORS
+// ([DeployBackend.DashboardLogs]) and never passes it to the instance.
+func NewForward(cfg ceedge.RouterConfig) func(w http.ResponseWriter, r *http.Request, inst pocker.Instance) {
+	rt := ceedge.NewRouter(cfg)
+	return func(w http.ResponseWriter, r *http.Request, inst pocker.Instance) {
+		if isDashboardLogs(r) {
+			inst.Access.CORSOrigins = nil // inst is this request's copy
+		}
+		rt.Forward(w, r, inst)
+	}
+}
+
 var _ ceedge.EdgeSource = (*Source)(nil)
 
 // Self implements ext/edge's EdgeSource: this edge's id.
@@ -89,9 +102,9 @@ func (s *Source) Forward(w http.ResponseWriter, r *http.Request, inst pocker.Ins
 	s.routeInit.Do(func() {
 		cfg := RouteConfig(s.log)
 		cfg.Edges = s
-		s.rt = ceedge.NewRouter(cfg)
+		s.forward = NewForward(cfg)
 	})
-	s.rt.Forward(w, r, inst)
+	s.forward(w, r, inst)
 }
 
 func normalizeRequestHost(h string) string {
