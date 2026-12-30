@@ -28,6 +28,16 @@ it's built on. The two are always released together, each with its own version n
 
 - The check that runs on a duplicated or moved instance also lists hook and migration files with syntax errors, which stop the app from starting.
 
+### PocketOne
+
+- Built on PocketOne v0.0.1-alpha.19.
+- A hosted app starts when a hook file adds a console command with `$app.rootCmd.addCommand(...)`, or sets `event.installerFunc = null`. The command is ignored, since a hosted app has no command line.
+- `$app.cron().setTimezone(...)` works in a hosted app.
+- Billing: seven fixes. A refund with a negative amount is refused (it used to refund the full payment), and **Compare with the processors** also corrects the plan, price, dates, customer and email.
+- LLM Search: eight fixes. Words in web pages are no longer split at a link or bold text, and headings such as `## C#` are read right. **Refresh** your sources to read them again.
+- Superdash's test buttons, such as the S3 test and **Send test email**, show the result. They used to say "Not found".
+- `pockethost check` lists hook and migration files with syntax errors.
+
 ## v5.0.0-alpha.15 (2026-12-27)
 
 ### Upgrading
