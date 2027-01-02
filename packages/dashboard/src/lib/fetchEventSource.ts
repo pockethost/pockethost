@@ -1,3 +1,3 @@
-import { fetchEventSource } from '@microsoft/fetch-event-source'
+import { fetchEventSource } from 'fetch-sse-kit'
 
 export { fetchEventSource }
